@@ -47,18 +47,24 @@ end)
 
 -- Startup music
 task.spawn(function()
-	pcall(function()
+	local ok, err = pcall(function()
 		local url = "https://raw.githubusercontent.com/565656ryurei-png/Eito/refs/heads/main/ScreenRecording_10-16-2026%2016-43-36_1.mp3"
 		local data = game:HttpGet(url)
 		writefile("galaxy_music.mp3", data)
 		local sound = Instance.new("Sound")
 		sound.Name = "GalaxyMusic"
 		sound.SoundId = getcustomasset("galaxy_music.mp3")
-		sound.Volume = 1
+		sound.Volume = 2
 		sound.Looped = true
-		sound.Parent = game:GetService("SoundService")
+		sound.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+		local t0 = tick()
+		repeat task.wait(0.2) until sound.IsLoaded or tick() - t0 > 10
 		sound:Play()
+		Library:Notify("Galaxy", "Music playing🎵", 3)
 	end)
+	if not ok then
+		Library:Notify("Galaxy", "Music failed: " .. tostring(err), 5)
+	end
 end)
 local Options = Library.Options
 local Toggles = Library.Toggles
