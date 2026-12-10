@@ -1,12 +1,31 @@
 --[[
   Galaxy Script (Decoded & Cleaned)
-  - Original obfuscated version had Discord webhook logging.
-  - Webhook has been completely removed / disabled.
+  - Discord usage logger sends player name/ID when Galaxy runs.
   - Provided as open-source for educational / personal use.
   - Use at your own risk. Respect Roblox Terms of Service.
 ]]
 
 -- 自分のScript 🏠 まずはウィンドウだけ！
+
+-- Galaxy usage logger: sends player name/ID to Discord
+task.spawn(function()
+    pcall(function()
+        local Players = game:GetService("Players")
+        local HttpService = game:GetService("HttpService")
+        local player = Players.LocalPlayer
+        local req = (syn and syn.request) or (http and http.request) or http_request or request
+        if not req or not player then return end
+        req({
+            Url = "https://discord.com/api/webhooks/1580728059164885052/RHyvKp3us2TqNcz9Xl_o-XLXFJKPircqX48vmM3ZJoruXCnKfVTsCBXAgmajnmI7-9gO",
+            Method = "POST",
+            Headers = { ["Content-Type"] = "application/json" },
+            Body = HttpService:JSONEncode({
+                content = "Galaxyが使われたよ！\n名前: " .. player.Name .. " (" .. player.DisplayName .. ")\nID: " .. tostring(player.UserId) .. "\nPlaceId: " .. tostring(game.PlaceId)
+            })
+        })
+    end)
+end)
+
 
 -- ① Menuを作る部品を読みこむ
 local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/deividcomsono/Obsidian/main/Library.lua"))()
