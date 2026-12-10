@@ -169,7 +169,7 @@ do
 	-- Statistics
 	local Statistics = MainTab:AddRightGroupbox("Statistics", "chart-no-axes-combined")
 	local timeLabel = Statistics:AddLabel("GalaxyMainCurrentTime", { Text = "Current time: 00:00", DoesWrap = true })
-	Statistics:AddLabel({ Text = "Version: <b>Galaxy v1</b>", DoesWrap = true })
+	Statistics:AddLabel({ Text = "Version: <b>Galaxy v1.0</b>", DoesWrap = true })
 	local toggleLabel = Statistics:AddLabel("GalaxyMainTogglesOn", { Text = "Toggles on: 0", DoesWrap = true })
 	Statistics:AddDivider("Server Info")
 	Statistics:AddLabel({ Text = "Game: <b>" .. tostring(game.Name) .. "</b>", DoesWrap = true })
