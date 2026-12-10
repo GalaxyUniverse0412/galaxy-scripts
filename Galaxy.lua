@@ -40,7 +40,7 @@ Library.Scheme.AccentColor = Color3.fromRGB(160, 80, 255)
 
 -- ② ウィンドウを作る（Titleの文字を変えてみてね）
 local Window = Library:CreateWindow({
-	Title = "Galaxy",
+	Title = "Galaxy v1.0",
 	Icon = "rbxassetid://15983965025",
 	Footer = "Made by: Me",
 	NotifySide = "Right",
