@@ -10,6 +10,51 @@
 
 -- ① Menuを作る部品を読みこむ
 local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/deividcomsono/Obsidian/main/Library.lua"))()
+-- Watermark bar: Galaxy v1.0 | fps | ms | players
+task.spawn(function()
+	pcall(function()
+		local Players = game:GetService("Players")
+		local Stats = game:GetService("Stats")
+		local RunService = game:GetService("RunService")
+		local gui = Instance.new("ScreenGui")
+		gui.Name = "GalaxyWatermark"
+		gui.ResetOnSpawn = false
+		gui.DisplayOrder = 999
+		local parentGui = (gethui and gethui()) or Players.LocalPlayer:WaitForChild("PlayerGui")
+		gui.Parent = parentGui
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromOffset(420, 34)
+		label.Position = UDim2.new(0.5, -210, 0, 120)
+		label.ZIndex = 999
+		label.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+		label.BackgroundTransparency = 0.25
+		label.TextColor3 = Color3.new(1, 1, 1)
+		label.Font = Enum.Font.Code
+		label.TextSize = 16
+		label.Parent = gui
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 8)
+		corner.Parent = label
+		local frames, last = 0, tick()
+		local fps = 60
+		RunService.RenderStepped:Connect(function()
+			frames += 1
+			if tick() - last >= 1 then
+				fps = frames
+				frames = 0
+				last = tick()
+			end
+		end)
+		while gui.Parent do
+			local ping = 0
+			pcall(function() ping = math.floor(Stats.Network.ServerStatsItem["Data Ping"]:GetValue()) end)
+			label.Text = string.format("🌙 Galaxy v1.0  |  %d fps  |  %d ms  |  %d/%d players", fps, ping, #Players:GetPlayers(), Players.MaxPlayers)
+			task.wait(0.5)
+		end
+	end)
+end)
+
+
 -- 通知は同じ内容を1回だけ出す（くり返し出ないように）
 do
 	local origNotify = Library.Notify
@@ -51,47 +96,6 @@ local Window = Library:CreateWindow({
 })
 -- 背景を青い星雲の画像にする
 pcall(function() Window:SetBackgroundImage("rbxassetid://135207770") end)
-
--- Watermark bar: Galaxy v1.0 | fps | ms | players
-task.spawn(function()
-	pcall(function()
-		local Players = game:GetService("Players")
-		local Stats = game:GetService("Stats")
-		local RunService = game:GetService("RunService")
-		local gui = Instance.new("ScreenGui")
-		gui.Name = "GalaxyWatermark"
-		gui.ResetOnSpawn = false
-		gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-		local label = Instance.new("TextLabel")
-		label.Size = UDim2.fromOffset(420, 34)
-		label.Position = UDim2.new(0.5, -210, 0, 70)
-		label.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
-		label.BackgroundTransparency = 0.25
-		label.TextColor3 = Color3.new(1, 1, 1)
-		label.Font = Enum.Font.Code
-		label.TextSize = 16
-		label.Parent = gui
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 8)
-		corner.Parent = label
-		local frames, last = 0, tick()
-		local fps = 60
-		RunService.RenderStepped:Connect(function()
-			frames += 1
-			if tick() - last >= 1 then
-				fps = frames
-				frames = 0
-				last = tick()
-			end
-		end)
-		while gui.Parent do
-			local ping = 0
-			pcall(function() ping = math.floor(Stats.Network.ServerStatsItem["Data Ping"]:GetValue()) end)
-			label.Text = string.format("🌙 Galaxy v1.0  |  %d fps  |  %d ms  |  %d/%d players", fps, ping, #Players:GetPlayers(), Players.MaxPlayers)
-			task.wait(0.5)
-		end
-	end)
-end)
 
 -- Stay in first person on startup (do not auto third person)
 _G.GalaxyGen = (_G.GalaxyGen or 0) + 1
