@@ -6866,3 +6866,16 @@ Library:Notify({
 	Description = "Thank you!",
 	Time = 4,
 })
+
+-- Stay in first person on startup (do not auto third person)
+task.spawn(function()
+	for _ = 1, 10 do
+		pcall(function()
+			local lp = game:GetService("Players").LocalPlayer
+			lp.CameraMode = Enum.CameraMode.LockFirstPerson
+			lp.CameraMinZoomDistance = 0
+			lp.CameraMaxZoomDistance = 0
+		end)
+		task.wait(0.5)
+	end
+end)
