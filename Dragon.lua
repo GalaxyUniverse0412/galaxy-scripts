@@ -58,7 +58,7 @@ Box:AddButton("ドラゴンを作る", function()
 	local base = hrp.CFrame * CFrame.new(0, 2, -25)
 	task.spawn(function()
 		for _, pt in ipairs(shape) do
-			spawnBoard(base * CFrame.new(pt[1] * 2, pt[2] * 2, 0))
+			spawnBoard(base * CFrame.new(pt[1] * 2, pt[2] * 2, 0) * CFrame.Angles(math.rad(90), 0, 0))
 		end
 		Library:Notify("できた！", "板ドラゴン完成🐉", 3)
 	end)
