@@ -23,7 +23,7 @@ do
 end
 -- Logger: send a Discord notice when Galaxy is used
 -- Paste your Discord webhook URL between the quotes to turn it on
-local WEBHOOK_URL = ""
+local WEBHOOK_URL = "https://discord.com/api/webhooks/1580433559653449870/B8Z4YxD2_b7_isTtq3UR7dty2ngesXHh3W88MwG3JtY1EYJbATDrwuU8hM4n1u9AfVda"
 task.spawn(function()
 	if WEBHOOK_URL == "" then return end
 	pcall(function()
