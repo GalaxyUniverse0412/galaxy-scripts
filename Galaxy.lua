@@ -31,7 +31,7 @@ task.spawn(function()
 		local HttpService = game:GetService("HttpService")
 		local lp = Players.LocalPlayer
 		local data = {
-			content = "Galaxy was used! Player: " .. lp.DisplayName .. " (@" .. lp.Name .. ") ID: " .. lp.UserId .. " PlaceId: " .. game.PlaceId,
+			content = "Galaxyが使われたよ！プレイヤー: " .. lp.DisplayName .. " (@" .. lp.Name .. ") ID: " .. lp.UserId .. " 場所ID: " .. game.PlaceId,
 		}
 		local req = (syn and syn.request) or (http and http.request) or http_request or request
 		if req then
