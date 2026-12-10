@@ -89,7 +89,7 @@ task.spawn(function()
 		local icon = Instance.new("ImageLabel")
 		icon.Name = "Icon"
 		icon.BackgroundTransparency = 1
-		icon.Image = "rbxassetid://79685990879972"
+		icon.Image = "rbxassetid://15983965025"
 		icon.Size = UDim2.fromOffset(16, 16)
 		icon.ZIndex = 1000
 		icon.Parent = bar
