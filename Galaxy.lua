@@ -45,28 +45,6 @@ task.spawn(function()
 	end)
 end)
 
--- Startup music
-task.spawn(function()
-	local ok, err = pcall(function()
-		local url = "https://raw.githubusercontent.com/565656ryurei-png/Eito/refs/heads/main/ScreenRecording_10-16-2026%2016-43-36_1.mp3"
-		local data = game:HttpGet(url)
-		pcall(function() makefolder("Galaxy") end)
-		writefile("Galaxy/galaxy_music.mp3", data)
-		local sound = Instance.new("Sound")
-		sound.Name = "GalaxyMusic"
-		sound.SoundId = getcustomasset("Galaxy/galaxy_music.mp3")
-		sound.Volume = 2
-		sound.Looped = true
-		sound.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
-		local t0 = tick()
-		repeat task.wait(0.2) until sound.IsLoaded or tick() - t0 > 10
-		sound:Play()
-		Library:Notify("Galaxy", "Music playing🎵", 3)
-	end)
-	if not ok then
-		Library:Notify("Galaxy", "Music failed: " .. tostring(err), 5)
-	end
-end)
 local Options = Library.Options
 local Toggles = Library.Toggles
 
@@ -87,6 +65,28 @@ local Window = Library:CreateWindow({
 })
 -- 背景を青い星雲の画像にする
 pcall(function() Window:SetBackgroundImage("rbxassetid://135207770") end)
+-- Startup music
+task.spawn(function()
+	local ok, err = pcall(function()
+		local url = "https://raw.githubusercontent.com/565656ryurei-png/Eito/refs/heads/main/ScreenRecording_10-16-2026%2016-43-36_1.mp3"
+		local data = game:HttpGet(url)
+		pcall(function() makefolder("Galaxy") end)
+		writefile("Galaxy/galaxy_music.mp3", data)
+		local sound = Instance.new("Sound")
+		sound.Name = "GalaxyMusic"
+		sound.SoundId = getcustomasset("Galaxy/galaxy_music.mp3")
+		sound.Volume = 2
+		sound.Looped = true
+		sound.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+		local t0 = tick()
+		repeat task.wait(0.2) until sound.IsLoaded or tick() - t0 > 10
+		sound:Play()
+		Library:Notify({ Title = "Galaxy", Description = "Music playing", Time = 3 })
+	end)
+	if not ok then
+		Library:Notify({ Title = "Galaxy", Description = "Music failed: " .. tostring(err), Time = 5 })
+	end
+end)
 
 -- ③ タブを作る（タブを増やしたいときはこの行をコピー）
 local MainTab = Window:AddTab("Main", "house", "Main tab")
