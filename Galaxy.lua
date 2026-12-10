@@ -47,6 +47,23 @@ task.spawn(function()
 		if not parent then
 			parent = LocalPlayer:WaitForChild("PlayerGui")
 		end
+		-- 古いバーを全部消す
+		for _, holder in ipairs({parent, LocalPlayer:FindFirstChildOfClass("PlayerGui")}) do
+			if holder then
+				for _, child in ipairs(holder:GetChildren()) do
+					if child.Name == "GalaxyWatermark" or child.Name == "ResonanceWatermark" then
+						pcall(function() child:Destroy() end)
+					end
+				end
+			end
+		end
+		pcall(function()
+			for _, child in ipairs(game:GetService("CoreGui"):GetChildren()) do
+				if child.Name == "GalaxyWatermark" or child.Name == "ResonanceWatermark" then
+					child:Destroy()
+				end
+			end
+		end)
 		gui.Parent = parent
 		getgenv().GalaxyWatermarkGui = gui
 
@@ -90,7 +107,7 @@ task.spawn(function()
 		icon.Name = "Icon"
 		icon.BackgroundTransparency = 1
 		icon.Image = "rbxassetid://15983965025"
-		icon.Size = UDim2.fromOffset(16, 16)
+		icon.Size = UDim2.fromOffset(20, 20)
 		icon.ZIndex = 1000
 		icon.Parent = bar
 
