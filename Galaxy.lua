@@ -1,6 +1,6 @@
--- 自分のスクリプト 🏠 まずはウィンドウだけ！
+-- 自分のScript 🏠 まずはウィンドウだけ！
 
--- ① 画面を作る部品を読みこむ
+-- ① Menuを作る部品を読みこむ
 local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/deividcomsono/Obsidian/main/Library.lua"))()
 -- 通知は同じ内容を1回だけ出す（くり返し出ないように）
 do
@@ -32,7 +32,7 @@ Library.Scheme.AccentColor = Color3.fromRGB(160, 80, 255)
 local Window = Library:CreateWindow({
 	Title = "Galaxy",
 	Icon = "rbxassetid://15983965025",
-	Footer = "作った人: ぼく",
+	Footer = "Made by: Me",
 	NotifySide = "Right",
 	CornerRadius = 8,
 	Size = UDim2.fromOffset(600, 510),
@@ -43,18 +43,18 @@ local Window = Library:CreateWindow({
 pcall(function() Window:SetBackgroundImage("rbxassetid://135207770") end)
 
 -- ③ タブを作る（タブを増やしたいときはこの行をコピー）
-local MainTab = Window:AddTab("メイン", "house", "メインのタブだよ")
-local PlayerTab = Window:AddTab("プレイヤー", "person-standing", "自分のこと")
-local DefenseTab = Window:AddTab("ぼうぎょ", "shield", "守るきのう")
-local TargetTab = Window:AddTab("ターゲット", "crosshair", "相手のこと")
-local AimTab = Window:AddTab("狙う", "mouse", "狙うきのう")
-local KumoTab = Window:AddTab("蜘蛛・ムカデ", "bug", "蜘蛛とムカデのきのう")
-local FunTab = Window:AddTab("たのしい", "party-popper", "たのしいきのう")
-local SettingsTab = Window:AddTab("設定", "settings", "設定のタブだよ")
+local MainTab = Window:AddTab("Main", "house", "Main tab")
+local PlayerTab = Window:AddTab("Player", "person-standing", "About you")
+local DefenseTab = Window:AddTab("Defense", "shield", "Protection features")
+local TargetTab = Window:AddTab("Target", "crosshair", "About targets")
+local AimTab = Window:AddTab("Aim", "mouse", "Aim features")
+local KumoTab = Window:AddTab("Spider & Centipede", "bug", "Spider and centipede features")
+local FunTab = Window:AddTab("Fun", "party-popper", "Fun features")
+local SettingsTab = Window:AddTab("Settings", "settings", "Settings tab")
 
--- それぞれのタブに箱を作っておく（あとで機能を入れる場所）
+-- それぞれのタブに箱を作っておく（あとで機能を入れるPlace）
 
--- メイン（ResonanceのHomeから持ってきたよ）
+-- Main（ResonanceのHomeから持ってきたよ）
 do
 	local Players = game:GetService("Players")
 	local TeleportService = game:GetService("TeleportService")
@@ -63,8 +63,8 @@ do
 	local startTime = tick()
 	local state = { AutoRejoin = false, AutoHop = false, HopSeconds = 30 }
 
-	-- あいさつ
-	local Greetings = MainTab:AddLeftGroupbox("あいさつ", "chess-queen")
+	-- Greetings
+	local Greetings = MainTab:AddLeftGroupbox("Greetings", "chess-queen")
 	pcall(function()
 		Greetings:AddImage("GalaxyMainAvatar", {
 			Image = string.format("rbxthumb://type=AvatarBust&id=%d&w=180&h=180", LocalPlayer.UserId),
@@ -76,41 +76,41 @@ do
 		})
 	end)
 	local hour = tonumber(os.date("%H")) or 12
-	local greeting = "こんばんは"
+	local greeting = "Good evening"
 	if hour >= 5 and hour < 12 then
-		greeting = "おはよう"
+		greeting = "Good morning"
 	elseif hour >= 12 and hour < 17 then
-		greeting = "こんにちは"
+		greeting = "Hello"
 	elseif hour >= 17 and hour < 21 then
-		greeting = "こんばんは"
+		greeting = "Good evening"
 	end
-	Greetings:AddLabel({ Text = string.format("%s、<b>%s</b>！", greeting, LocalPlayer.DisplayName), DoesWrap = true })
+	Greetings:AddLabel({ Text = string.format("%s, <b>%s</b>!", greeting, LocalPlayer.DisplayName), DoesWrap = true })
 	Greetings:AddDivider()
-	Greetings:AddLabel({ Text = "ようこそ <b><font color=\"#c882ff\">Galaxy</font></b> へ", DoesWrap = true })
-	Greetings:AddLabel({ Text = "作った人: ぼく", DoesWrap = true })
+	Greetings:AddLabel({ Text = "Welcome to <b><font color=\"#c882ff\">Galaxy</font></b>", DoesWrap = true })
+	Greetings:AddLabel({ Text = "Made by: Me", DoesWrap = true })
 
-	-- 統計
-	local Statistics = MainTab:AddRightGroupbox("統計", "chart-no-axes-combined")
-	local timeLabel = Statistics:AddLabel("GalaxyMainCurrentTime", { Text = "今の時間: 00:00", DoesWrap = true })
-	Statistics:AddLabel({ Text = "バージョン: <b>Galaxy v1</b>", DoesWrap = true })
-	local toggleLabel = Statistics:AddLabel("GalaxyMainTogglesOn", { Text = "オンのスイッチ: 0", DoesWrap = true })
-	Statistics:AddDivider("サーバー情報")
-	Statistics:AddLabel({ Text = "ゲーム: <b>" .. tostring(game.Name) .. "</b>", DoesWrap = true })
-	local elapsedLabel = Statistics:AddLabel("GalaxyMainElapsed", { Text = "遊んだ時間: 0秒", DoesWrap = true })
+	-- Statistics
+	local Statistics = MainTab:AddRightGroupbox("Statistics", "chart-no-axes-combined")
+	local timeLabel = Statistics:AddLabel("GalaxyMainCurrentTime", { Text = "Current time: 00:00", DoesWrap = true })
+	Statistics:AddLabel({ Text = "Version: <b>Galaxy v1</b>", DoesWrap = true })
+	local toggleLabel = Statistics:AddLabel("GalaxyMainTogglesOn", { Text = "Toggles on: 0", DoesWrap = true })
+	Statistics:AddDivider("Server Info")
+	Statistics:AddLabel({ Text = "Game: <b>" .. tostring(game.Name) .. "</b>", DoesWrap = true })
+	local elapsedLabel = Statistics:AddLabel("GalaxyMainElapsed", { Text = "Elapsed time: 0 seconds", DoesWrap = true })
 	local fpsLabel = Statistics:AddLabel("GalaxyMainFpsPing", { Text = "FPS: 0 | Ping: 0ms", DoesWrap = true })
-	local playersLabel = Statistics:AddLabel("GalaxyMainPlayers", { Text = "プレイヤー: 0人", DoesWrap = true })
+	local playersLabel = Statistics:AddLabel("GalaxyMainPlayers", { Text = "Players: 0", DoesWrap = true })
 
 	task.spawn(function()
 		while true do
 			pcall(function()
-				timeLabel:SetText("今の時間: <b>" .. os.date("%H:%M") .. "</b>")
-				elapsedLabel:SetText(string.format("遊んだ時間: <b>%d秒</b>", math.floor(tick() - startTime)))
-				playersLabel:SetText(string.format("プレイヤー: <b>%d / %d人</b>", #Players:GetPlayers(), Players.MaxPlayers))
+				timeLabel:SetText("Current time: <b>" .. os.date("%H:%M") .. "</b>")
+				elapsedLabel:SetText(string.format("Elapsed time: <b>%d seconds</b>", math.floor(tick() - startTime)))
+				playersLabel:SetText(string.format("Players: <b>%d / %d</b>", #Players:GetPlayers(), Players.MaxPlayers))
 				local on = 0
 				for _, t in pairs(Toggles) do
 					if t and t.Value then on += 1 end
 				end
-				toggleLabel:SetText(string.format("オンのスイッチ: <b>%d</b>", on))
+				toggleLabel:SetText(string.format("Toggles on: <b>%d</b>", on))
 				local fps, ping = 0, 0
 				pcall(function() fps = math.floor(Stats.Workspace.Heartbeat:GetValue()) end)
 				pcall(function() ping = math.floor(Stats.Network.ServerStatsItem["Data Ping"]:GetValue()) end)
@@ -120,15 +120,15 @@ do
 		end
 	end)
 
-	-- スクリプト
-	local ScriptBox = MainTab:AddRightGroupbox("スクリプト", "scroll")
+	-- Script
+	local ScriptBox = MainTab:AddRightGroupbox("Script", "scroll")
 	ScriptBox:AddButton({
-		Text = "スクリプトを閉じる",
+		Text = "Unload Script",
 		Func = function() pcall(function() Library:Unload() end) end,
 		DoubleClick = true,
 	})
 	ScriptBox:AddButton({
-		Text = "入り直す",
+		Text = "Rejoin",
 		Func = function()
 			pcall(function()
 				if game.JobId ~= "" then
@@ -141,31 +141,31 @@ do
 		DoubleClick = true,
 	})
 	ScriptBox:AddButton({
-		Text = "サーバーを変える",
+		Text = "Change Server",
 		Func = function()
 			pcall(function() TeleportService:Teleport(game.PlaceId, LocalPlayer) end)
 		end,
 		DoubleClick = true,
 	})
-	ScriptBox:AddDivider("設定")
+	ScriptBox:AddDivider("Settings")
 	ScriptBox:AddToggle("GalaxyMainAutoRejoin", {
-		Text = "自動で入り直す",
-		Tooltip = "キックされたら自動で入り直すよ",
+		Text = "Auto Rejoin",
+		Tooltip = "Automatically rejoin if kicked",
 		Default = false,
 		Callback = function(v) state.AutoRejoin = v end,
 	})
-	ScriptBox:AddDivider("サーバーを変えるタイマー")
+	ScriptBox:AddDivider("Server Hop Timer")
 	ScriptBox:AddSlider("GalaxyMainAutoHopTime", {
-		Text = "何秒後に変える",
+		Text = "Hop after (seconds)",
 		Default = 30,
 		Min = 10,
 		Max = 360,
 		Rounding = 0,
-		Suffix = "秒",
+		Suffix = "seconds",
 		Callback = function(v) state.HopSeconds = v end,
 	})
 	ScriptBox:AddToggle("GalaxyMainAutoHop", {
-		Text = "自動でサーバーを変える",
+		Text = "Auto Server Hop",
 		Default = false,
 		Callback = function(v)
 			state.AutoHop = v
@@ -186,9 +186,9 @@ do
 end
 
 -- ④ タブの中に箱（グループボックス）を作る
-local Box = MainTab:AddLeftGroupbox("きのう", "sparkles")
+local Box = MainTab:AddLeftGroupbox("Features", "sparkles")
 
--- ⑧ ワールドの空全体を宇宙にする
+-- ⑧ ワールドの空全Bodyを宇宙にする
 local Lighting = game:GetService("Lighting")
 local function setSpaceSky()
 	local sky = Lighting:FindFirstChildOfClass("Sky") or Instance.new("Sky", Lighting)
@@ -200,10 +200,10 @@ local function setSpaceSky()
 	sky.SkyboxRt = img
 	sky.SkyboxUp = img
 end
-setSpaceSky() -- 起動したらすぐ宇宙の空になる
+setSpaceSky() -- 起動したらすぐSpace Skyになる
 
 Box:AddToggle("SpaceSky", {
-	Text = "宇宙の空",
+	Text = "Space Sky",
 	Default = true,
 	Callback = function(value)
 		if value then
@@ -223,7 +223,7 @@ Box:AddToggle("SpaceSky", {
 })
 
 
--- プレイヤーの機能（もらったスクリプトから持ってきたよ）
+-- Playerの機能（もらったScriptから持ってきたよ）
 do
 	local Players = game:GetService("Players")
 	local RunService = game:GetService("RunService")
@@ -233,7 +233,7 @@ do
 	local state = {
 		FOV = 70, WalkSpeed = 16, WalkOn = false, JumpPower = 24, JumpOn = false,
 		SpinSpeed = 15, SpinOn = false, FlySpeed = 50, FlyOn = false,
-		Location = "スポーン", LoopLocation = false, AutoClaim = false,
+		Location = "Spawn", LoopLocation = false, AutoClaim = false,
 		Noclip = false, ThirdPerson = false, InfJump = false,
 		TargetPlayer = nil, Spectate = false, LoopPlayer = false,
 		AutoSpin = false, AnimName = nil, AnimSpeed = 1, AnimOn = false,
@@ -263,10 +263,10 @@ do
 		return dummy
 	end
 
-	-- 値（スライダーとスイッチ）
-	local Values = PlayerTab:AddLeftGroupbox("値", "sliders-horizontal")
+	-- Values（スライダーとスイッチ）
+	local Values = PlayerTab:AddLeftGroupbox("Values", "sliders-horizontal")
 	safe(function() return Values:AddSlider("GalaxyPlayerFOV", {
-		Text = "視野（FOV）", Default = 70, Min = 0, Max = 120, Rounding = 0,
+		Text = "Field of View (FOV)", Default = 70, Min = 0, Max = 120, Rounding = 0,
 		Callback = function(v)
 			state.FOV = v
 			local cam = workspace.CurrentCamera
@@ -275,11 +275,11 @@ do
 	}) end)
 	safe(function() return Values:AddDivider() end)
 	safe(function() return Values:AddSlider("GalaxyPlayerWalkSpeed", {
-		Text = "歩く速さ", Default = 16, Min = 1, Max = 1000, Rounding = 0,
+		Text = "Walk Speed", Default = 16, Min = 1, Max = 1000, Rounding = 0,
 		Callback = function(v) state.WalkSpeed = v end,
 	}) end)
 	safe(function() return Values:AddToggle("GalaxyPlayerWalkOn", {
-		Text = "歩く速さ ON", Default = false,
+		Text = "Walk Speed ON", Default = false,
 		Callback = function(on)
 			state.WalkOn = on
 			disconnect("Walk")
@@ -296,10 +296,10 @@ do
 				if h then h.WalkSpeed = 16 end
 			end
 		end,
-	}):AddKeyPicker("GalaxyPlayerWalkKey", { Default = "None", Text = "歩く速さのキー", SyncToggleState = true }) end)
+	}):AddKeyPicker("GalaxyPlayerWalkKey", { Default = "None", Text = "Walk Speed Key", SyncToggleState = true }) end)
 	safe(function() return Values:AddDivider() end)
 	safe(function() return Values:AddSlider("GalaxyPlayerJumpPower", {
-		Text = "ジャンプの力", Default = 24, Min = 1, Max = 1000, Rounding = 0,
+		Text = "Jump Power", Default = 24, Min = 1, Max = 1000, Rounding = 0,
 		Callback = function(v)
 			state.JumpPower = v
 			local h = humanoid()
@@ -307,20 +307,20 @@ do
 		end,
 	}) end)
 	safe(function() return Values:AddToggle("GalaxyPlayerJumpOn", {
-		Text = "ジャンプの力 ON", Default = false,
+		Text = "Jump Power ON", Default = false,
 		Callback = function(on)
 			state.JumpOn = on
 			local h = humanoid()
 			if h then h.UseJumpPower = true; h.JumpPower = on and state.JumpPower or 24 end
 		end,
-	}):AddKeyPicker("GalaxyPlayerJumpKey", { Default = "None", Text = "ジャンプのキー", SyncToggleState = true }) end)
+	}):AddKeyPicker("GalaxyPlayerJumpKey", { Default = "None", Text = "Jump Key", SyncToggleState = true }) end)
 	safe(function() return Values:AddDivider() end)
 	safe(function() return Values:AddSlider("GalaxyPlayerSpinSpeed", {
-		Text = "回る速さ", Default = 15, Min = 1, Max = 100, Rounding = 0,
+		Text = "Spin Speed", Default = 15, Min = 1, Max = 100, Rounding = 0,
 		Callback = function(v) state.SpinSpeed = v end,
 	}) end)
 	safe(function() return Values:AddToggle("GalaxyPlayerSpinOn", {
-		Text = "回る", Default = false,
+		Text = "Spin", Default = false,
 		Callback = function(on)
 			state.SpinOn = on
 			disconnect("Spin")
@@ -331,10 +331,10 @@ do
 				end)
 			end
 		end,
-	}):AddKeyPicker("GalaxyPlayerSpinKey", { Default = "None", Text = "回るキー", SyncToggleState = true }) end)
+	}):AddKeyPicker("GalaxyPlayerSpinKey", { Default = "None", Text = "Spin Key", SyncToggleState = true }) end)
 	safe(function() return Values:AddDivider() end)
 	safe(function() return Values:AddSlider("GalaxyPlayerFlySpeed", {
-		Text = "飛ぶ速さ", Default = 50, Min = 1, Max = 500, Rounding = 0,
+		Text = "Fly Speed", Default = 50, Min = 1, Max = 500, Rounding = 0,
 		Callback = function(v) state.FlySpeed = v end,
 	}) end)
 	local flyVel, flyGyro = nil, nil
@@ -379,12 +379,12 @@ do
 		end)
 	end
 	safe(function() return Values:AddToggle("GalaxyPlayerFlyOn", {
-		Text = "空を飛ぶ", Default = false,
+		Text = "Fly", Default = false,
 		Callback = function(on)
 			state.FlyOn = on
 			if on then startFly() else stopFly() end
 		end,
-	}):AddKeyPicker("GalaxyPlayerFlyKey", { Default = "None", Text = "飛ぶキー", Mode = "Toggle", SyncToggleState = true }) end)
+	}):AddKeyPicker("GalaxyPlayerFlyKey", { Default = "None", Text = "Fly Key", Mode = "Toggle", SyncToggleState = true }) end)
 	LocalPlayer.CharacterAdded:Connect(function()
 		task.wait(0.5)
 		if state.FlyOn then startFly() end
@@ -392,26 +392,26 @@ do
 		if h and state.JumpOn then h.UseJumpPower = true; h.JumpPower = state.JumpPower end
 	end)
 
-	-- ワープ
+	-- Teleport
 	local locations = {
-		{ name = "スポーン", pos = Vector3.new(1, -6, -2) },
-		{ name = "チューダー家", pos = Vector3.new(-572, -5, 89), plot = "Plot1" },
-		{ name = "ピンク屋根の家", pos = Vector3.new(-525, -5, -165), plot = "Plot2" },
-		{ name = "おばけ屋敷", pos = Vector3.new(301, -3, 490), plot = "Plot3" },
-		{ name = "ガラスの家", pos = Vector3.new(-325, 83, 337) },
-		{ name = "工場", pos = Vector3.new(143, 348, 350) },
-		{ name = "納屋", pos = Vector3.new(-234, 84, -311) },
-		{ name = "青い家", pos = Vector3.new(525, 97, -375), plot = "Plot4" },
-		{ name = "日本の家", pos = Vector3.new(582, 125, -94), plot = "Plot5" },
+		{ name = "Spawn", pos = Vector3.new(1, -6, -2) },
+		{ name = "Tudor House", pos = Vector3.new(-572, -5, 89), plot = "Plot1" },
+		{ name = "Pink Roof House", pos = Vector3.new(-525, -5, -165), plot = "Plot2" },
+		{ name = "Haunted House", pos = Vector3.new(301, -3, 490), plot = "Plot3" },
+		{ name = "Glass House", pos = Vector3.new(-325, 83, 337) },
+		{ name = "Factory", pos = Vector3.new(143, 348, 350) },
+		{ name = "Barn", pos = Vector3.new(-234, 84, -311) },
+		{ name = "Blue House", pos = Vector3.new(525, 97, -375), plot = "Plot4" },
+		{ name = "Japanese House", pos = Vector3.new(582, 125, -94), plot = "Plot5" },
 	}
 	local locationNames, locationByName = {}, {}
 	for _, loc in ipairs(locations) do
 		table.insert(locationNames, loc.name)
 		locationByName[loc.name] = loc
 	end
-	local Warp = PlayerTab:AddRightGroupbox("ワープ", "map-pin")
+	local Warp = PlayerTab:AddRightGroupbox("Teleport", "map-pin")
 	safe(function() return Warp:AddDropdown("GalaxyPlayerLocation", {
-		Text = "場所", Values = locationNames, Default = "スポーン", Multi = false, AllowNull = true, Searchable = true,
+		Text = "Place", Values = locationNames, Default = "Spawn", Multi = false, AllowNull = true, Searchable = true,
 		Callback = function(v) state.Location = v end,
 	}) end)
 	local function teleportTo(pos)
@@ -423,14 +423,14 @@ do
 		end
 	end
 	safe(function() return Warp:AddButton({
-		Text = "ワープする",
+		Text = "Teleport",
 		Func = function()
 			local loc = locationByName[state.Location]
 			if loc then teleportTo(loc.pos) end
 		end,
 	}) end)
 	safe(function() return Warp:AddToggle("GalaxyPlayerLoopLocation", {
-		Text = "場所へくり返しワープ", Default = false,
+		Text = "Loop Teleport to Place", Default = false,
 		Callback = function(on)
 			state.LoopLocation = on
 			disconnect("LoopLocation")
@@ -442,8 +442,8 @@ do
 			end
 		end,
 	}) end)
-	-- 土地（プロット）
-	safe(function() return Warp:AddDivider("土地") end)
+	-- Plot（プロット）
+	safe(function() return Warp:AddDivider("Plot") end)
 	local function findPlot()
 		local loc = locationByName[state.Location]
 		if not loc or not loc.plot then return nil end
@@ -481,12 +481,12 @@ do
 	local function claimPlot()
 		if claiming then return end
 		local plot = findPlot()
-		if not plot then notify("この場所の土地が見つからないよ"); return end
+		if not plot then notify("Plot not found at this place"); return end
 		local plus = plot:FindFirstChild("PlusGrabPart", true)
 		local grabEvents = ReplicatedStorage:FindFirstChild("GrabEvents")
 		local setOwner = grabEvents and grabEvents:FindFirstChild("SetNetworkOwner")
 		local r = root()
-		if not plus or not setOwner or not r then notify("土地を取る部品が見つからないよ"); return end
+		if not plus or not setOwner or not r then notify("Plot claim part not found"); return end
 		claiming = true
 		task.spawn(function()
 			local saved = r.CFrame
@@ -504,23 +504,23 @@ do
 			claiming = false
 		end)
 	end
-	safe(function() return Warp:AddButton({ Text = "土地をもらう", Func = claimPlot }) end)
+	safe(function() return Warp:AddButton({ Text = "Claim Plot", Func = claimPlot }) end)
 	safe(function() return Warp:AddToggle("GalaxyPlayerAutoClaim", {
-		Text = "選んだ土地を自動でもらう", Default = false,
+		Text = "Auto Claim Selected Plot", Default = false,
 		Callback = function(on)
 			state.AutoClaim = on
 			if on then claimPlot() end
 		end,
 	}) end)
-	local ownerLabel = safe(function() return Warp:AddLabel("土地の持ち主: なし") end)
-	local countLabel = safe(function() return Warp:AddLabel("土地の人数: 0") end)
+	local ownerLabel = safe(function() return Warp:AddLabel("Plot owner: None") end)
+	local countLabel = safe(function() return Warp:AddLabel("Plot players: 0") end)
 	task.spawn(function()
 		while true do
 			task.wait(1)
 			pcall(function()
 				local plot = findPlot()
 				local owners = plotOwners(plot)
-				if ownerLabel.SetText then ownerLabel:SetText("土地の持ち主: " .. (#owners > 0 and table.concat(owners, ", ") or "なし")) end
+				if ownerLabel.SetText then ownerLabel:SetText("Plot owner: " .. (#owners > 0 and table.concat(owners, ", ") or "None")) end
 				local loc = locationByName[state.Location]
 				local count = 0
 				if loc then
@@ -530,17 +530,17 @@ do
 						if rr and (rr.Position - loc.pos).Magnitude <= 75 then count += 1 end
 					end
 				end
-				if countLabel.SetText then countLabel:SetText("土地の人数: " .. count) end
+				if countLabel.SetText then countLabel:SetText("Plot players: " .. count) end
 				if state.AutoClaim and plot and #owners == 0 and not claiming then claimPlot() end
 			end)
 		end
 	end)
 
-	-- キャラ
-	local CharacterBox = PlayerTab:AddRightGroupbox("キャラ", "person-standing")
+	-- Character
+	local CharacterBox = PlayerTab:AddRightGroupbox("Character", "person-standing")
 	local noclipParts = {}
 	safe(function() return CharacterBox:AddToggle("GalaxyPlayerNoclip", {
-		Text = "かべぬけ", Default = false,
+		Text = "Noclip", Default = false,
 		Callback = function(on)
 			state.Noclip = on
 			disconnect("Noclip")
@@ -562,13 +562,13 @@ do
 				table.clear(noclipParts)
 			end
 		end,
-	}):AddKeyPicker("GalaxyPlayerNoclipKey", { Default = "None", Text = "かべぬけキー", SyncToggleState = true }) end)
+	}):AddKeyPicker("GalaxyPlayerNoclipKey", { Default = "None", Text = "Noclip Key", SyncToggleState = true }) end)
 	safe(function() return CharacterBox:AddToggle("GalaxyPlayerThirdPerson", {
-		Text = "三人称ビュー", Default = false,
+		Text = "Third Person View", Default = false,
 		Callback = function(on)
 			state.ThirdPerson = on
 			if on then
-				-- カメラだけ三人称にする（体の部品の透明度は変えない。
+				-- カメラだけ三人称にする（Bodyの部品の透明度は変えない。
 				-- 変えると隠れてる白いブロックまで見えてしまう）
 				LocalPlayer.CameraMode = Enum.CameraMode.Classic
 				local cam = workspace.CurrentCamera
@@ -581,9 +581,9 @@ do
 				LocalPlayer.CameraMaxZoomDistance = 0
 			end
 		end,
-	}):AddKeyPicker("GalaxyPlayerThirdPersonKey", { Default = "None", Text = "三人称キー", SyncToggleState = true }) end)
+	}):AddKeyPicker("GalaxyPlayerThirdPersonKey", { Default = "None", Text = "Third Person Key", SyncToggleState = true }) end)
 	safe(function() return CharacterBox:AddToggle("GalaxyPlayerInfJump", {
-		Text = "むげんジャンプ", Default = false,
+		Text = "Infinite Jump", Default = false,
 		Callback = function(on)
 			state.InfJump = on
 			disconnect("InfJump")
@@ -594,10 +594,10 @@ do
 				end)
 			end
 		end,
-	}):AddKeyPicker("GalaxyPlayerInfJumpKey", { Default = "None", Text = "むげんジャンプキー", SyncToggleState = true }) end)
+	}):AddKeyPicker("GalaxyPlayerInfJumpKey", { Default = "None", Text = "Infinite Jump Key", SyncToggleState = true }) end)
 
-	-- プレイヤー
-	local PlayersBox = PlayerTab:AddRightGroupbox("プレイヤー", "users")
+	-- Player
+	local PlayersBox = PlayerTab:AddRightGroupbox("Player", "users")
 	local function playerNames()
 		local names = {}
 		for _, plr in ipairs(Players:GetPlayers()) do
@@ -614,7 +614,7 @@ do
 		return Players:FindFirstChild(name)
 	end
 	local playerDropdown = safe(function() return PlayersBox:AddDropdown("GalaxyPlayerTarget", {
-		Text = "プレイヤー", Values = playerNames(), Default = nil, Multi = false, AllowNull = true, Searchable = true,
+		Text = "Player", Values = playerNames(), Default = nil, Multi = false, AllowNull = true, Searchable = true,
 		Callback = function(v) state.TargetPlayer = v end,
 	}) end)
 	local function refreshPlayers()
@@ -626,7 +626,7 @@ do
 	Players.PlayerRemoving:Connect(function() task.wait(0.1); refreshPlayers() end)
 	task.spawn(function() while true do task.wait(4); refreshPlayers() end end)
 	safe(function() return PlayersBox:AddToggle("GalaxyPlayerSpectate", {
-		Text = "プレイヤーを見る", Default = false,
+		Text = "Spectate Player", Default = false,
 		Callback = function(on)
 			state.Spectate = on
 			disconnect("Spectate")
@@ -647,7 +647,7 @@ do
 	}) end)
 	local function teleportToPlayer()
 		local target = selectedPlayer()
-		if not target then notify("先にプレイヤーを選んでね"); return end
+		if not target then notify("Select a player first"); return end
 		local tc = target.Character
 		local tr = tc and (tc:FindFirstChild("saviHRP") or tc:FindFirstChild("HumanoidRootPart") or tc:FindFirstChild("Head"))
 		local r, h = root(), humanoid()
@@ -655,12 +655,12 @@ do
 			if h then h.Sit = false end
 			teleportTo((tr.CFrame * CFrame.new(0, 0, 3)).Position)
 			r.CFrame = tr.CFrame * CFrame.new(0, 0, 3)
-			notify(target.DisplayName .. " のところへワープしたよ")
+			notify(target.DisplayName .. " - teleported to them")
 		end
 	end
-	safe(function() return PlayersBox:AddButton({ Text = "プレイヤーへワープ", Func = teleportToPlayer }) end)
+	safe(function() return PlayersBox:AddButton({ Text = "Teleport to Player", Func = teleportToPlayer }) end)
 	safe(function() return PlayersBox:AddToggle("GalaxyPlayerLoopPlayer", {
-		Text = "プレイヤーへくり返しワープ", Default = false,
+		Text = "Loop Teleport to Player", Default = false,
 		Callback = function(on)
 			state.LoopPlayer = on
 			disconnect("LoopPlayer")
@@ -681,8 +681,8 @@ do
 		end,
 	}) end)
 
-	-- コイン集め
-	local CoinBox = PlayerTab:AddRightGroupbox("コイン集め", "coins")
+	-- Coin Farm
+	local CoinBox = PlayerTab:AddRightGroupbox("Coin Farm", "coins")
 	local function slotHandles()
 		local result = {}
 		local slots = workspace:FindFirstChild("Slots")
@@ -724,7 +724,7 @@ do
 		end
 	end
 	safe(function() return CoinBox:AddToggle("GalaxyPlayerAutoSpin", {
-		Text = "スロットを自動で回す", Default = false,
+		Text = "Auto Spin Slots", Default = false,
 		Callback = function(on)
 			state.AutoSpin = on
 			if not on then return end
@@ -753,7 +753,7 @@ do
 						if t ~= "0:00" and t ~= "" then spun = true; break end
 					end
 					if spun then
-						notify("スロットを回したよ")
+						notify("Spun a slot")
 						while state.AutoSpin do
 							local t = cooldownText()
 							if t == "0:00" or t == "" then break end
@@ -762,7 +762,7 @@ do
 					else
 						index += 1
 						if index > #slots then
-							notify("スロットが全部こわれてるかも")
+							notify("All slots might be broken")
 							break
 						end
 					end
@@ -770,27 +770,27 @@ do
 			end)
 		end,
 	}) end)
-	local cooldownLabel = safe(function() return CoinBox:AddLabel("待ち時間: --:--") end)
+	local cooldownLabel = safe(function() return CoinBox:AddLabel("Wait time: --:--") end)
 	task.spawn(function()
 		while true do
 			task.wait(1)
 			pcall(function()
-				if cooldownLabel.SetText then cooldownLabel:SetText("待ち時間: " .. cooldownText()) end
+				if cooldownLabel.SetText then cooldownLabel:SetText("Wait time: " .. cooldownText()) end
 			end)
 		end
 	end)
 
-	-- アニメーション
+	-- Animation
 	local animations = {
-		{ name = "頭投げ", id = 35154961 }, { name = "浮く頭", id = 121572214 },
-		{ name = "しゃがむ", id = 182724289 }, { name = "床をはう", id = 282574440 },
-		{ name = "恐竜歩き", id = 204328711 }, { name = "ジャンピングジャック", id = 429681631 },
-		{ name = "ヒーロージャンプ", id = 184574340 }, { name = "気絶", id = 181526230 },
-		{ name = "浮く", id = 313762630 }, { name = "ダブ", id = 183412246 },
-		{ name = "回るダンス", id = 429730430 }, { name = "月ダンス", id = 45834924 },
-		{ name = "パンチ", id = 204062532 }, { name = "おじぎ", id = 204292303 },
-		{ name = "剣たたき", id = 204295235 }, { name = "バレルロール", id = 136801964 },
-		{ name = "こわがる", id = 180612465 }, { name = "腕を回す", id = 259438880 },
+		{ name = "Head Throw", id = 35154961 }, { name = "Floating Head", id = 121572214 },
+		{ name = "Crouch", id = 182724289 }, { name = "Crawl", id = 282574440 },
+		{ name = "Dino Walk", id = 204328711 }, { name = "Jumping Jack", id = 429681631 },
+		{ name = "Hero Jump", id = 184574340 }, { name = "Faint", id = 181526230 },
+		{ name = "Float", id = 313762630 }, { name = "Dab", id = 183412246 },
+		{ name = "Spin Dance", id = 429730430 }, { name = "Moon Dance", id = 45834924 },
+		{ name = "Punch", id = 204062532 }, { name = "Bow", id = 204292303 },
+		{ name = "Sword Slash", id = 204295235 }, { name = "Barrel Roll", id = 136801964 },
+		{ name = "Scared", id = 180612465 }, { name = "Arm Spin", id = 259438880 },
 	}
 	local animNames, animByName = {}, {}
 	for _, anim in ipairs(animations) do
@@ -825,35 +825,35 @@ do
 		track:AdjustSpeed(state.AnimSpeed)
 		currentTrack = track
 	end
-	local AnimBox = PlayerTab:AddLeftGroupbox("アニメーション", "activity")
+	local AnimBox = PlayerTab:AddLeftGroupbox("Animation", "activity")
 	safe(function() return AnimBox:AddDropdown("GalaxyPlayerAnimation", {
-		Text = "アニメーション", Values = animNames, Default = 1, Multi = false, Searchable = true,
+		Text = "Animation", Values = animNames, Default = 1, Multi = false, Searchable = true,
 		Callback = function(v)
 			state.AnimName = v
 			if state.AnimOn then playAnimation() end
 		end,
 	}) end)
 	safe(function() return AnimBox:AddSlider("GalaxyPlayerAnimSpeed", {
-		Text = "アニメーションの速さ", Default = 1, Min = 1, Max = 100, Rounding = 0,
+		Text = "Animation Speed", Default = 1, Min = 1, Max = 100, Rounding = 0,
 		Callback = function(v)
 			state.AnimSpeed = v
 			if currentTrack then pcall(function() currentTrack:AdjustSpeed(v) end) end
 		end,
 	}) end)
 	safe(function() return AnimBox:AddToggle("GalaxyPlayerAnimOn", {
-		Text = "アニメーションを再生", Default = false,
+		Text = "Play Animation", Default = false,
 		Callback = function(on)
 			state.AnimOn = on
 			if on then playAnimation() else stopAnimation() end
 		end,
-	}):AddKeyPicker("GalaxyPlayerAnimKey", { Default = "None", Text = "アニメーションキー", SyncToggleState = true }) end)
+	}):AddKeyPicker("GalaxyPlayerAnimKey", { Default = "None", Text = "Animation Key", SyncToggleState = true }) end)
 	LocalPlayer.CharacterAdded:Connect(function()
 		currentTrack = nil
 		if state.AnimOn then task.wait(0.5); playAnimation() end
 	end)
 end
 
--- ⑨ ぼうぎょの機能（XOCU Premiumから持ってきたよ）
+-- ⑨ Defenseの機能（XOCU Premiumから持ってきたよ）
 do
 	local LocalPlayer = game:GetService("Players").LocalPlayer
 
@@ -862,14 +862,14 @@ do
 	local function SetToggleState(flag, value) ToggleStates[flag] = value end
 	local function GetToggleState(flag) return ToggleStates[flag] or false end
 
-	-- リセットする（元のスクリプトに無かったので作った）
+	-- リセットする（元のScriptに無かったので作った）
 	local function ResetPlayer(plr)
 		local char = plr and plr.Character
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
 		if hum then hum.Health = 0 end
 	end
 
-	-- XOCUの書き方（CreateToggleなど）をGalaxyの画面に合わせる変換機
+	-- XOCUの書き方（CreateToggleなど）をGalaxyのMenuに合わせる変換機
 	local counter = 0
 	local function wrapGroupbox(groupbox)
 		local block = {}
@@ -916,7 +916,7 @@ do
 					Tooltip = info.Tooltip, Callback = info.Callback,
 				})
 			end)
-			if not ok then warn("ぼうぎょ toggle失敗:", info.Name, el) return dummy() end
+			if not ok then warn("Defense toggle failed:", info.Name, el) return dummy() end
 			return wrapEl(el)
 		end
 		function block:CreateDropdown(info)
@@ -928,14 +928,14 @@ do
 					Tooltip = info.Tooltip, Callback = info.Callback,
 				})
 			end)
-			if not ok then warn("ぼうぎょ dropdown失敗:", info.Name, el) return dummy() end
+			if not ok then warn("Defense dropdown failed:", info.Name, el) return dummy() end
 			return wrapEl(el, values)
 		end
 		function block:CreateButton(info)
 			local ok, el = pcall(function()
 				return groupbox:AddButton({ Text = info.Name, Func = info.Callback, Tooltip = info.Tooltip })
 			end)
-			if not ok then warn("ぼうぎょ button失敗:", info.Name, el) return dummy() end
+			if not ok then warn("Defense button failed:", info.Name, el) return dummy() end
 			return wrapEl(el)
 		end
 		function block:CreateKeybind(info)
@@ -946,7 +946,7 @@ do
 					Callback = function() if info.Callback then info.Callback() end end,
 				})
 			end)
-			if not ok then warn("ぼうぎょ keybind失敗:", info.Name, el) return dummy() end
+			if not ok then warn("Defense keybind failed:", info.Name, el) return dummy() end
 			return wrapEl(el)
 		end
 		function block:CreateSlider(info)
@@ -957,7 +957,7 @@ do
 					Tooltip = info.Tooltip, Callback = info.Callback,
 				})
 			end)
-			if not ok then warn("ぼうぎょ slider失敗:", info.Name, el) return dummy() end
+			if not ok then warn("Defense slider failed:", info.Name, el) return dummy() end
 			return wrapEl(el)
 		end
 		function block:CreateInput(info)
@@ -968,17 +968,17 @@ do
 					Finished = info.Finished, Tooltip = info.Tooltip, Callback = info.Callback,
 				})
 			end)
-			if not ok then warn("ぼうぎょ input失敗:", info.Name, el) return dummy() end
+			if not ok then warn("Defense input failed:", info.Name, el) return dummy() end
 			return wrapEl(el)
 		end
 		return block
 	end
 
-	-- ぼうぎょタブの箱（左と右）
-	local DefenseGroup = wrapGroupbox(DefenseTab:AddLeftGroupbox("ぼうぎょメイン", "shield"))
-	local DefenseExtra = wrapGroupbox(DefenseTab:AddRightGroupbox("ぼうぎょ追加", "shield"))
+	-- Defenseタブの箱（左と右）
+	local DefenseGroup = wrapGroupbox(DefenseTab:AddLeftGroupbox("Defense Main", "shield"))
+	local DefenseExtra = wrapGroupbox(DefenseTab:AddRightGroupbox("Defense Extra", "shield"))
 
-	-- ↓↓ ここからXOCU Premiumのぼうぎょの準備と機能 ↓↓
+	-- ↓↓ ここからXOCU PremiumのDefenseの準備と機能 ↓↓
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 local PS = game:GetService("Players")
@@ -992,7 +992,7 @@ local CE = RS:WaitForChild("CharacterEvents", 3)
 local BeingHeld = Player:WaitForChild("IsHeld", 3)
 local StruggleEvent = CE and CE:WaitForChild("Struggle", 5)
 function notify(title, content, duration)
-	Library:Notify({ Title = title or "お知らせ", Description = content or "", Time = duration or 5 })
+	Library:Notify({ Title = title or "Notice", Description = content or "", Time = duration or 5 })
 end
 local paintPartsBackup = {}
 local paintConnections = {}
@@ -1073,7 +1073,7 @@ local function spawnBlobman()
 			blob.Head.CFrame = CFrame.new(0, 50000, 0)
 			blob.Head.Anchored = true
 		end
-		notify("成功", "ブロブマンを出した！", 3)
+		notify("Success", "Spawned a Blobman!", 3)
 	end
 end
 local function startAntiGucci()
@@ -1286,7 +1286,7 @@ do
     local spawnTick = nil
 
     DefenseGroup:CreateToggle({
-        Name = "座らないグッチ（つかみ対策）",
+        Name = "No-Sit Gucci (Anti-Grab)",
         Flag = "SeatlessGucciAntiGrab",
         Default = false,
         Callback = function(Value)
@@ -1512,7 +1512,7 @@ do
     end
 
     DefenseGroup:CreateToggle({
-        Name = "つかみ対策 最強",
+        Name = "Anti-Grab Strongest",
         Flag = "AntiGrab",
         Default = false,
         Callback = function(Value)
@@ -1561,9 +1561,9 @@ local humconnection
 local LocalPlayer = game.Players.LocalPlayer
 
 local gucciTypes = {
-    ['ブロブマン'] = 'CreatureBlobman',
-    ['トラクター'] = 'TractorGreen',
-    ['サンタのそり'] = 'SantaSleigh'
+    ['Blobman'] = 'CreatureBlobman',
+    ['Tractor'] = 'TractorGreen',
+    ['Santa Sleigh'] = 'SantaSleigh'
 }
 
 local selectedGucciType = 'CreatureBlobman'
@@ -1785,17 +1785,17 @@ end
 characterAddedConnection = LocalPlayer.CharacterAdded:Connect(onCharacterAdded)
 
 DefenseGroup:CreateDropdown({
-    Name = "グッチの種類",
-    Items = {"ブロブマン", "トラクター", "サンタのそり"},
-    Default = "ブロブマン",
+    Name = "Gucci Type",
+    Items = {"Blobman", "Tractor", "Santa Sleigh"},
+    Default = "Blobman",
     Callback = function(Value)
         selectedGucciType = gucciTypes[Value] or 'CreatureBlobman'
     end
 })
 
 DefenseGroup:CreateToggle({
-    Name = "［グッチ］つかみ対策",
-    Tooltip = 'だれにも触られなくなるよ',
+    Name = "[Gucci] Anti-Grab",
+    Tooltip = 'Nobody can touch you',
     Default = false,
     Callback = function(Value)
         GUE = Value
@@ -1814,7 +1814,7 @@ DefenseGroup:CreateToggle({
 
 local autoGucciActiveTrain =  false
 DefenseGroup:CreateToggle({
-	Name = "グッチ対策（電車）",
+	Name = "Anti-Gucci (Train)",
         Flag = "Anti Gucci (Train)",
 	Default = false,
 	Callback = function(Value)
@@ -1822,14 +1822,14 @@ DefenseGroup:CreateToggle({
 		autoGucciActiveTrain = Value
 		if Value then
 			startAntiGucciTrain()
-			notify("システム", "グッチ作動中", 3)
+			notify("System", "Gucci Active", 3)
 			task.spawn(function()
 				while autoGucciActiveTrain do
 					local trainFolder = (workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("AlwaysHereTweenedObjects"))
 					local trainExists = trainFolder and trainFolder:FindFirstChild("Train")
 					if not trainExists then
 						stopAntiGucciTrain()
-						notify("システム", "電車がなくなった", 3)
+						notify("System", "Train is gone", 3)
 						local retries = 0
 						repeat
 							task.wait(0.2)
@@ -1838,7 +1838,7 @@ DefenseGroup:CreateToggle({
 						until (trainFolder and trainFolder:FindFirstChild("Train")) or retries > 25 or not autoGucciActiveTrain
 						if autoGucciActiveTrain and trainFolder and trainFolder:FindFirstChild("Train") then
 							startAntiGucciTrain()
-							notify("システム", "電車が戻った", 3)
+							notify("System", "Train is back", 3)
 						end
 					end
 					task.wait(0.5)
@@ -1847,7 +1847,7 @@ DefenseGroup:CreateToggle({
 		else
 			autoGucciActiveTrain = false
 			stopAntiGucciTrain()
-			notify("システム", "グッチをオフにした", 3)
+			notify("System", "Turned Gucci off", 3)
 		end
 	end
 })
@@ -1893,7 +1893,7 @@ do
     end
 
     DefenseGroup:CreateToggle({
-        Name = "ラグドール対策（ブロブ上）",
+        Name = "Anti-Ragdoll (On Blob)",
         Flag = "AntiRagdoll",
         Default = false,
         Callback = function(Value)
@@ -1913,7 +1913,7 @@ end
 
 
 DefenseGroup:CreateToggle({
-    Name = "雪玉対策",
+    Name = "Anti-Snowball",
     Flag = "LoopRagdoll",
     Default = false,
     Callback = function(Value)
@@ -1940,7 +1940,7 @@ antiblobConnection = nil
 truePosPart = nil
 
 DefenseGroup:CreateToggle({
-    Name = "自動リセット",
+    Name = "Auto Reset",
         Flag = "Auto Reset",
     Default = false,
     Callback = function(v)
@@ -1955,7 +1955,7 @@ DefenseGroup:CreateToggle({
                     local hum = char and char:FindFirstChildOfClass("Humanoid")
                     
                     if hum then
-                        Library:Notify("自動リセット［BAN防止］", 4)
+                        Library:Notify("Auto Reset [Anti-Ban]", 4)
                         -- Break Joint/Health is more reliable for "Defense" than ChangeState
                         char:BreakJoints() 
                         hum.Health = 0
@@ -1966,7 +1966,7 @@ DefenseGroup:CreateToggle({
     end
 })
 DefenseGroup:CreateToggle({
-    Name = "自動で抜ける",
+    Name = "Auto Leave",
     Flag = "Auto Leave",
     Default = false,
     Callback = function(v)
@@ -2000,7 +2000,7 @@ DefenseGroup:CreateToggle({
     end
 })
 DefenseGroup:CreateToggle({
-    Name = "落ちない",
+    Name = "Anti-Fall",
         Flag = "Anti Void",
     Default = false,
     Callback = function(v)
@@ -2033,7 +2033,7 @@ function CheckBlob(blob, myHRP, myAttach, humanoid, source)
         local align = detector:FindFirstChild(side .. "AlignOrientation")
 
         if weld and weld:IsA("AlignPosition") and weld.Attachment0 == myAttach then
-            local msg = source .. " → " .. side .. " つかみ"
+            local msg = source .. " → " .. side .. " Grab"
             local now = tick()
 
             if not notifyCooldowns[msg] or (now - notifyCooldowns[msg]) >= 2 then
@@ -2199,7 +2199,7 @@ function AntiBlobF()
 end
 
 DefenseGroup:CreateToggle({
-    Name = "ブロブ対策",
+    Name = "Anti-Blob",
     Flag = "AntiBlobKick",
     Default = false,
     Callback = function(Value)
@@ -2269,7 +2269,7 @@ end
 local auraConnection = nil
 
 DefenseGroup:CreateToggle({
-    Name = "ブロブマン対策オーラ",
+    Name = "Anti-Blobman Aura",
     Flag = "Anti-Blobman Aura",
     Default = false,
     Callback = function(enabled)
@@ -2340,7 +2340,7 @@ local function antiExplodeF()
 	end)
 end
 DefenseGroup:CreateToggle({
-	Name = "爆発対策",
+	Name = "Anti-Explosion",
         Flag = "Anti Explosion", 
 	Default = false,
 	Callback = function(on)
@@ -2400,7 +2400,7 @@ local function hookBurn(char)
 	end)
 end
 DefenseGroup:CreateToggle({
-	Name = "燃えない",
+	Name = "Anti-Fire",
         Flag = "Anti Burn",
 	Default = false,
 	Callback = function(on)
@@ -2415,7 +2415,7 @@ DefenseGroup:CreateToggle({
 
 local antiStickyT = false
 DefenseGroup:CreateToggle({
-	Name = "くっつき対策",
+	Name = "Anti-Sticky",
         Flag = "Anti Sticky",
 	Default = false,
 	Callback = function(Value)
@@ -2428,7 +2428,7 @@ DefenseGroup:CreateToggle({
 })
 
 DefenseGroup:CreateToggle({
-	Name = "ラグ対策",
+	Name = "Anti-Lag",
         Flag = "Anti Lag",
 	Default = false,
 	Callback = function(Value)
@@ -2443,7 +2443,7 @@ DefenseGroup:CreateToggle({
 })
 
 DefenseGroup:CreateToggle({
-	Name = "ペイント対策",
+	Name = "Anti-Paint",
         Flag = "Anti Paint",
 	Default = false,
 	Callback = function(state)
@@ -2464,7 +2464,7 @@ do
 
     local defenseEnabled = false
     local defenseConnection = nil
-    local defenseMode = "飛ばす"
+    local defenseMode = "Fling"
     local crazyline = false
     local crazylineTask = nil
 
@@ -2687,21 +2687,21 @@ do
             if not attacker then
                 return
             end
-            if defenseMode == "飛ばす" then
+            if defenseMode == "Fling" then
                 performFling(attacker)
-            elseif defenseMode == "キル" then
+            elseif defenseMode == "Kill" then
                 performKill(attacker)
-            elseif defenseMode == "天国へ送る" then
+            elseif defenseMode == "Send to Heaven" then
                 performHeaven(attacker)
-            elseif defenseMode == "キック" then
+            elseif defenseMode == "Kick" then
                 performKick(attacker)
-            elseif defenseMode == "ラグドール" then
+            elseif defenseMode == "Ragdoll" then
                 performRagdoll(attacker)
-            elseif defenseMode == "地獄へ" then
+            elseif defenseMode == "To Hell" then
                 performHell(attacker)
-            elseif defenseMode == "遠くへ" then
+            elseif defenseMode == "Far Away" then
                 performChina(attacker)
-            elseif defenseMode == "ラインでつかむ" then
+            elseif defenseMode == "Grab with Line" then
                 if not crazylineTask then
                     crazyline = true
                     crazylineTask = task.spawn(performSpamGrabLines)
@@ -2740,7 +2740,7 @@ do
     end)
 
     DefenseGroup:CreateToggle({
-        Name = "反撃",
+        Name = "Counter Attack",
         Default = false,
         Callback = function(Value)
             defenseEnabled = Value
@@ -2753,9 +2753,9 @@ do
     })
 
     DefenseGroup:CreateDropdown({
-        Name = "攻撃のしかた",
-        Items = {"飛ばす", "キル", "天国へ送る", "キック", "ラグドール", "地獄へ", "遠くへ", "ラインでつかむ"},
-        Default = "飛ばす",
+        Name = "Attack Method",
+        Items = {"Fling", "Kill", "Send to Heaven", "Kick", "Ragdoll", "To Hell", "Far Away", "Grab with Line"},
+        Default = "Fling",
         Callback = function(Value)
             defenseMode = Value
         end
@@ -2779,7 +2779,7 @@ local function SetupPlatform()
 end
 
 DefenseExtra:CreateToggle({
-    Name = "台へワープON",
+    Name = "Warp to Plot ON",
     Flag = "PlatformTPToggle",
     Default = false,
     Callback = function(Value)
@@ -2794,7 +2794,7 @@ DefenseExtra:CreateToggle({
 })
 
 DefenseExtra:CreateKeybind({
-    Name = "台へワープ実行",
+    Name = "Warp to Plot Now",
     Flag = "PlatformTPKey",
     Default = "X",
     Callback = function()
@@ -2820,7 +2820,7 @@ DefenseExtra:CreateKeybind({
 })
 
 DefenseExtra:CreateButton({
-    Name = "足を消す",
+    Name = "Remove Legs",
         Flag = "Delete Legs",
     Callback = function()
         local char = Player.Character
@@ -2859,36 +2859,36 @@ DefenseExtra:CreateButton({
 do
 
     local ToyList = {
-        ["ココナッツ"] = "FoodCoconut",
-        ["バナナ"] = "FoodBanana",
-        ["ポテト"] = "FoodFrenchFries",
-        ["肉の串"] = "FoodMeatStick",
-        ["うんち"] = "PoopPile",
-        ["ドーナツ"] = "FoodDonut",
-        ["ケーキ"] = "FoodCakePink",
-        ["バーガー"] = "FoodHamburger",
-        ["ピザ"] = "FoodPizzaCheese",
-        ["ホットドッグ"] = "FoodHotdog",
-        ["きのこ"] = "FoodMushroomPoison",
-        ["バンジョー"] = "InstrumentGuitarBanjo",
-        ["バイオリン"] = "InstrumentGuitarViolin",
-        ["ウクレレ"] = "InstrumentGuitarUkulele",
-        ["サックス"] = "InstrumentWoodwindSaxophone",
-        ["ブブゼラ"] = "InstrumentBrassVuvuzela",
-        ["ボンゴ"] = "InstrumentDrumBongos",
-        ["マイク"] = "InstrumentVoiceMicrophone",
-        ["ペパロニ"] = "FoodPizzaPepperoni",
-        ["ピアノ"] = "InstrumentPianoMelodica",
-        ["パン"] = "FoodBread",
-        ["たまご"] = "FoodDippyEgg",
-        ["マヨネーズ"] = "FoodMayonnaise",
-        ["白いマグ"] = "CupMugWhite",
-        ["オカリナ"] = "InstrumentWoodwindOcarina",
-        ["光るうんち"] = "PoopPileSparkle",
-        ["茶色いマグ"] = "CupMugBrown",
-        ["トランペット"] = "InstrumentBrassTrumpet",
-        ["スネア"] = "InstrumentDrumSnare",
-        ["リラ"] = "InstrumentGuitarLyre",
+        ["Coconut"] = "FoodCoconut",
+        ["Banana"] = "FoodBanana",
+        ["Potato"] = "FoodFrenchFries",
+        ["Meat Skewer"] = "FoodMeatStick",
+        ["Poop"] = "PoopPile",
+        ["Donut"] = "FoodDonut",
+        ["Cake"] = "FoodCakePink",
+        ["Burger"] = "FoodHamburger",
+        ["Pizza"] = "FoodPizzaCheese",
+        ["Hot Dog"] = "FoodHotdog",
+        ["Mushroom"] = "FoodMushroomPoison",
+        ["Banjo"] = "InstrumentGuitarBanjo",
+        ["Violin"] = "InstrumentGuitarViolin",
+        ["Ukulele"] = "InstrumentGuitarUkulele",
+        ["Saxophone"] = "InstrumentWoodwindSaxophone",
+        ["Vuvuzela"] = "InstrumentBrassVuvuzela",
+        ["Bongo"] = "InstrumentDrumBongos",
+        ["Microphone"] = "InstrumentVoiceMicrophone",
+        ["Pepperoni"] = "FoodPizzaPepperoni",
+        ["Piano"] = "InstrumentPianoMelodica",
+        ["Bread"] = "FoodBread",
+        ["Egg"] = "FoodDippyEgg",
+        ["Mayonnaise"] = "FoodMayonnaise",
+        ["White Mug"] = "CupMugWhite",
+        ["Ocarina"] = "InstrumentWoodwindOcarina",
+        ["Glowing Poop"] = "PoopPileSparkle",
+        ["Brown Mug"] = "CupMugBrown",
+        ["Trumpet"] = "InstrumentBrassTrumpet",
+        ["Snare"] = "InstrumentDrumSnare",
+        ["Lyre"] = "InstrumentGuitarLyre",
     }
 
     local DropdownValues = {}
@@ -2897,7 +2897,7 @@ do
     end
     table.sort(DropdownValues)
 
-    local SelectedToy = ToyList["バーガー"]
+    local SelectedToy = ToyList["Burger"]
     local instantLagActive = false
     local instantLagTask = nil
 
@@ -2916,16 +2916,16 @@ do
     fixEndGrab()
 
     DefenseExtra:CreateDropdown({
-        Name = "入力ラグのおもちゃ",
+        Name = "Input Lag Toy",
         Items = DropdownValues,
-        Default = "バーガー",
+        Default = "Burger",
         Callback = function(Value)
             SelectedToy = ToyList[Value]
         end
     })
 
     DefenseExtra:CreateToggle({
-        Name = "入力ラグ対策",
+        Name = "Anti Input Lag",
         Default = false,
         Callback = function(Value)
             instantLagActive = Value
@@ -3002,7 +3002,7 @@ do
 end
 
 DefenseExtra:CreateToggle({
-        Name = "PCLDをこわす",
+        Name = "Destroy PCLD",
         Default = false,
         Callback = function(Value)
             local hkExpectDeath = false
@@ -3047,9 +3047,9 @@ do
     MyPCLD = nil
     pcldConn = nil
     ToyList = {
-        ["ちょうちん"] = "JapaneseLantern",
-        ["スプレー缶"]        = "SprayCanWD",
-        ["こわいろうそく"]    = "SpookyCandle1",
+        ["Lantern"] = "JapaneseLantern",
+        ["Spray Can"]        = "SprayCanWD",
+        ["Scary Candle"]    = "SpookyCandle1",
     }
 
     DropdownValues = {}
@@ -3058,13 +3058,13 @@ do
     end
     table.sort(DropdownValues)
 
-    local SelectedToy = ToyList["こわいろうそく"] or ToyList[DropdownValues[1]]
+    local SelectedToy = ToyList["Scary Candle"] or ToyList[DropdownValues[1]]
 
     DefenseExtra:CreateDropdown({
-        Name = "キック対策アイテム",
+        Name = "Anti-Kick Item",
         Flag = "Input Lag Item",
         Items = DropdownValues,
-        Default = "こわいろうそく", 
+        Default = "Scary Candle", 
         Callback = function(Value)
             SelectedToy = ToyList[Value]
         end
@@ -3247,7 +3247,7 @@ end
     -- ANTI-KICK ITEM TOGGLE
     -- =========================================================================
     DefenseExtra:CreateToggle({
-        Name = "キック対策［アイテム］",
+        Name = "Anti-Kick [Item]",
         Flag = "AntiKickItemFlag",
         Default = false,
         Callback = function(Val)
@@ -3348,7 +3348,7 @@ end
 
 do
     DefenseExtra:CreateToggle({
-    Name = "キック対策（手裏剣）",
+    Name = "Anti-Kick (Shuriken)",
     Flag = "ShurikenAntiKick",
     Default = false,
     Callback = function(Value)
@@ -3616,7 +3616,7 @@ end)
         end
 
         DefenseExtra:CreateToggle({
-            Name = "キック対策（えんぴつ）",
+            Name = "Anti-Kick (Pencil)",
             Default = false,
             Callback = function(Value)
                 pencilAntiKickActive = Value
@@ -3671,7 +3671,7 @@ do
         local savedPos = nil
 
         DefenseExtra:CreateToggle({
-            Name = "ブロブマンにやられない",
+            Name = "Blobman Protection",
             Default = false,
             Callback = function(Value)
                 if Value then
@@ -3716,7 +3716,7 @@ do
         local ocnGroovPos = nil
 
         DefenseExtra:CreateToggle({
-            Name = "位置を固定",
+            Name = "Position Lock",
             Default = false,
             Callback = function(Value)
                 if Value then
@@ -3767,7 +3767,7 @@ do
         local savedPos = nil
 
         DefenseExtra:CreateToggle({
-            Name = "連続キル対策",
+            Name = "Anti Loop Kill",
             Default = false,
             Callback = function(Value)
                 if Value then
@@ -3810,7 +3810,7 @@ do
         local savedPos = nil
 
         DefenseExtra:CreateToggle({
-            Name = "連続ワープ（強）",
+            Name = "Anti Loop Teleport (Strong)",
             Default = false,
             Callback = function(Value)
                 if Value then
@@ -3855,7 +3855,7 @@ do
         local savedPos = nil
 
         DefenseExtra:CreateToggle({
-            Name = "連続ワープ",
+            Name = "Anti Loop Teleport",
             Default = false,
             Callback = function(Value)
                 if Value then
@@ -3901,7 +3901,7 @@ end
 
 
 
--- ターゲットの機能（Lotus HUBのTargetタブから持ってきたよ）
+-- Targetの機能（Lotus HUBのTargetタブから持ってきたよ）
 do
 	local Players = game:GetService("Players")
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -3909,7 +3909,7 @@ do
 	local Workspace = game:GetService("Workspace")
 	local LocalPlayer = Players.LocalPlayer
 
-	-- Lotusの設定（必要な分だけ）
+	-- LotusのSettings（必要な分だけ）
 	local CFG = {
 		selectedTargetPlayer = nil, kickTargetName = nil,
 		kickHeight = 15, kickLagEnabled = true,
@@ -3920,7 +3920,7 @@ do
 	local function safe(fn) local ok, r = pcall(fn) if ok then return r end end
 	local function notify(text) pcall(function() Library:Notify(text, 2) end) end
 
-	-- リモートは使うときに探す（無いゲームでも落ちない）
+	-- リモートは使うときに探す（無いゲームでもAnti-Fall）
 	local function getRemote(folderName, remoteName)
 		local folder = ReplicatedStorage:FindFirstChild(folderName)
 		return folder and folder:FindFirstChild(remoteName) or nil
@@ -3941,17 +3941,17 @@ do
 		return char, hrp, hum
 	end
 
-	-- プレイヤーの名前リスト（表示用）
+	-- Playerの名前リスト（表示用）
 	local function GetPlayerListDisplay()
 		local list = {}
 		for _, p in ipairs(Players:GetPlayers()) do
 			if p ~= LocalPlayer then table.insert(list, p.DisplayName .. " @" .. p.Name) end
 		end
-		if #list == 0 then table.insert(list, "プレイヤーがいないよ") end
+		if #list == 0 then table.insert(list, "No players") end
 		return list
 	end
 	local function ExtractUsername(displayValue)
-		if not displayValue or displayValue == "" or displayValue == "プレイヤーがいないよ" then return nil end
+		if not displayValue or displayValue == "" or displayValue == "No players" then return nil end
 		return displayValue:match("@(.+)$")
 	end
 
@@ -3975,7 +3975,7 @@ do
 		return name and Players:FindFirstChild(name) or nil
 	end
 
-	-- キックの仕組み（LotusのNon-Blobman Kick）
+	-- Kickの仕組み（LotusのNon-Blobman Kick）
 	local kickRunning = false
 	local function cleanupKickAlign(targetRoot)
 		if not targetRoot then return end
@@ -4052,7 +4052,7 @@ do
 						pcall(function() character:PivotTo(targetRootPart.CFrame * CFrame.new(0, 2, 4)) end)
 						RunService.Heartbeat:Wait()
 					else
-						-- キック中は自分を固定する（動くと持ち上げがずれる）
+						-- Kick中は自分を固定する（動くと持ち上げがずれる）
 						pcall(function() rootPart.Anchored = true end)
 						local kickHeight = CFG.kickHeight or 22
 						local kickPosition = (rootPart.CFrame * CFrame.new(0, kickHeight, 0)).Position
@@ -4140,13 +4140,13 @@ do
 	end
 
 	local loopOn = false
-	-- 方式の処理（LotusのTarget Methods）
+	-- Methodsの処理（LotusのTarget Methods）
 	local function targetKick(player, keepGoing)
 		player = player or getTargetPlayer()
-		if not player then notify("相手がいないよ") return end
+		if not player then notify("No target") return end
 		if kickRunning and CFG.kickTargetName == player.Name then return end
-		notify("キックするよ: " .. player.DisplayName)
-		-- 先にラグドールにすると持ち上げやすくなる
+		notify("Kicking: " .. player.DisplayName)
+		-- 先にRagdollにすると持ち上げやすくなる
 		pcall(function()
 			local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 			local rag = getRemote("CharacterEvents", "RagdollRemote")
@@ -4185,7 +4185,7 @@ do
 	end
 	local function breakPlayerInfRagdoll(player)
 		player = player or getTargetPlayer()
-		if not player or not player.Character then notify("相手がいないよ") return end
+		if not player or not player.Character then notify("No target") return end
 		local hrp = player.Character:FindFirstChild("HumanoidRootPart")
 		local hum = player.Character:FindFirstChildOfClass("Humanoid")
 		if not hrp then return end
@@ -4204,11 +4204,11 @@ do
 				RunService.Heartbeat:Wait()
 			end
 		end)
-		notify("こわす（むげんラグドール）")
+		notify("Break (Infinite Ragdoll)")
 	end
 	local function deleteSeatables()
 		local folder = Workspace:FindFirstChild(LocalPlayer.Name .. "SpawnedInToys")
-		if not folder then notify("おもちゃのフォルダがないよ") return end
+		if not folder then notify("No toys folder") return end
 		local n = 0
 		for _, m in ipairs(folder:GetChildren()) do
 			if m:IsA("Model") then
@@ -4219,10 +4219,10 @@ do
 				end
 			end
 		end
-		notify("すわれる物を消したよ: " .. tostring(n))
+		notify("Deleted seatables: " .. tostring(n))
 	end
 
-	-- グッチを直す（自分と相手のおもちゃを掃除する）
+	-- Fix Gucci（自分と相手のおもちゃを掃除する）
 	local function fixGucciRemover()
 		local n = 0
 		local function scrubFolder(folder)
@@ -4261,11 +4261,11 @@ do
 				end
 			end
 		end
-		notify("グッチを直したよ: " .. tostring(n))
+		notify("Fixed Gucci: " .. tostring(n))
 		return n
 	end
 
-	-- キック対策のくっつきを消す
+	-- Kick対策のくっつきを消す
 	local function removeAntiKickSticky()
 		local n = 0
 		local folder = Workspace:FindFirstChild(LocalPlayer.Name .. "SpawnedInToys")
@@ -4290,13 +4290,13 @@ do
 				end
 			end
 		end
-		notify("キック対策を消したよ: " .. tostring(n))
+		notify("Removed anti-kick sticky: " .. tostring(n))
 	end
 
-	-- 相手の持ってる物を消す
+	-- 相手のRemove Held Tools
 	local function removeHeldToolsTarget()
 		local tp = getTargetPlayer()
-		if not tp then notify("相手がいないよ") return end
+		if not tp then notify("No target") return end
 		local n = 0
 		if tp.Character then
 			for _, t in ipairs(tp.Character:GetChildren()) do
@@ -4309,19 +4309,19 @@ do
 				if t:IsA("Tool") then pcall(function() t:Destroy() end) n += 1 end
 			end
 		end
-		notify("持ってる物を消したよ: " .. tostring(n))
+		notify("Removed held tools: " .. tostring(n))
 	end
 
 	-- 箱を作る（Lotusと同じ4つの箱）
-	local TargetBox = TargetTab:AddLeftGroupbox("ターゲット", "crosshair")
-	local ApplyBox = TargetTab:AddLeftGroupbox("実行", "play")
-	local MethodBox = TargetTab:AddRightGroupbox("方式設定", "settings-2")
-	local GucciBox = TargetTab:AddRightGroupbox("グッチ・ツール", "shield")
+	local TargetBox = TargetTab:AddLeftGroupbox("Target", "crosshair")
+	local ApplyBox = TargetTab:AddLeftGroupbox("Apply", "play")
+	local MethodBox = TargetTab:AddRightGroupbox("Method Settings", "settings-2")
+	local GucciBox = TargetTab:AddRightGroupbox("Gucci / Tools", "shield")
 
-	-- 相手をえらぶ
+	-- Select Target
 	local targetDD = safe(function()
 		return TargetBox:AddDropdown("GalaxyLotusTargetPlayer", {
-			Text = "相手をえらぶ",
+			Text = "Select Target",
 			Values = GetPlayerListDisplay(),
 			Default = 1,
 			Callback = function(Value)
@@ -4342,30 +4342,30 @@ do
 	end
 	safe(function()
 		return TargetBox:AddButton({
-			Text = "プレイヤーを更新",
+			Text = "Refresh Players",
 			Func = function()
 				pcall(function() targetDD:SetValues(GetPlayerListDisplay()) end)
 			end,
 		})
 	end)
 
-	-- 方式をえらぶ（中身の名前はLotusのまま）
+	-- Methodsをえらぶ（中身の名前はLotusのまま）
 	local methodNames = {
-		["キック"] = "Kick",
-		["たおす"] = "Kill",
-		["落とす"] = "Void",
-		["グッチを消す"] = "Remove Gucci",
-		["キック対策を消す"] = "Remove Anti-Kick Sticky",
-		["持ってる物を消す"] = "Remove Held Tools",
-		["こわす"] = "Break Player",
+		["Kick"] = "Kick",
+		["Kill"] = "Kill",
+		["Void"] = "Void",
+		["Remove Gucci"] = "Remove Gucci",
+		["Remove Anti-Kick Sticky"] = "Remove Anti-Kick Sticky",
+		["Remove Held Tools"] = "Remove Held Tools",
+		["Break Player"] = "Break Player",
 	}
 	local methods = { Kick = true }
 	safe(function()
 		return MethodBox:AddDropdown("GalaxyLotusTargetMethods", {
-			Text = "方式",
-			Values = { "キック", "たおす", "落とす", "グッチを消す", "キック対策を消す", "持ってる物を消す", "こわす" },
+			Text = "Methods",
+			Values = { "Kick", "Kill", "Void", "Remove Gucci", "Remove Anti-Kick Sticky", "Remove Held Tools", "Break Player" },
 			Multi = true,
-			Default = { ["キック"] = true },
+			Default = { ["Kick"] = true },
 			Callback = function(val)
 				methods = {
 					Kick = false, Kill = false, Void = false,
@@ -4387,27 +4387,27 @@ do
 	end)
 	safe(function()
 		return MethodBox:AddSlider("GalaxyLotusTargetKickHeight", {
-			Text = "キックの高さ", Default = CFG.kickHeight or 15, Min = 0, Max = 28, Rounding = 0,
+			Text = "Kick Height", Default = CFG.kickHeight or 15, Min = 0, Max = 28, Rounding = 0,
 			Callback = function(v) CFG.kickHeight = v end,
 		})
 	end)
 	safe(function()
 		return MethodBox:AddToggle("GalaxyLotusTargetKickLag", {
-			Text = "キックのラグ", Default = CFG.kickLagEnabled ~= false,
+			Text = "Kick Lag", Default = CFG.kickLagEnabled ~= false,
 			Callback = function(v) CFG.kickLagEnabled = v end,
 		})
 	end)
 	safe(function()
 		return MethodBox:AddToggle("GalaxyLotusTargetInfRagdoll", {
-			Text = "こわす？[むげんラグドール]", Default = false,
+			Text = "Break? [Infinite Ragdoll]", Default = false,
 			Callback = function(v) CFG._resoInfRagdoll = v end,
 		})
 	end)
 
-	-- 選んだ方式を実行する
+	-- 選んだMethodsをApplyする
 	local function applyMethods()
 		local tp = getTargetPlayer()
-		if not tp then notify("先に相手をえらんでね") return end
+		if not tp then notify("Select a target first") return end
 		if methods.Kick then targetKick(tp, loopOn) end
 		if methods.Kill then targetKill(tp) end
 		if methods.Void then targetVoid(tp) end
@@ -4417,13 +4417,13 @@ do
 		if methods["Break Player"] or CFG._resoInfRagdoll then
 			breakPlayerInfRagdoll(tp)
 		end
-		if not loopOn then notify("実行したよ") end
+		if not loopOn then notify("Applied") end
 	end
 
 	local loopTh = nil
 	safe(function()
 		return ApplyBox:AddToggle("GalaxyLotusTargetLoopApply", {
-			Text = "くり返し実行", Default = false,
+			Text = "Loop Apply", Default = false,
 			Callback = function(v)
 				loopOn = v
 				if loopTh then pcall(task.cancel, loopTh) loopTh = nil end
@@ -4440,32 +4440,32 @@ do
 			end,
 		})
 	end)
-	safe(function() return ApplyBox:AddButton({ Text = "1回だけ実行", Func = applyMethods }) end)
+	safe(function() return ApplyBox:AddButton({ Text = "Apply Once", Func = applyMethods }) end)
 	safe(function()
 		return ApplyBox:AddButton({
-			Text = "空の場所へワープ",
+			Text = "TP to Void Platform",
 			Func = function()
 				local _, hrp = getCharInfo()
 				if hrp then pcall(function() hrp.CFrame = CFrame.new(0, 5000, 0) end) end
-				notify("空の場所へワープしたよ")
+				notify("Teleported to the void platform")
 			end,
 		})
 	end)
 
-	safe(function() return GucciBox:AddButton({ Text = "グッチを直す", Func = fixGucciRemover }) end)
-	safe(function() return GucciBox:AddButton({ Text = "キック対策を消す[くっつき]", Func = removeAntiKickSticky }) end)
-	safe(function() return GucciBox:AddButton({ Text = "持ってる物を消す", Func = removeHeldToolsTarget }) end)
-	safe(function() return GucciBox:AddButton({ Text = "すわれる物を消す", Func = deleteSeatables }) end)
+	safe(function() return GucciBox:AddButton({ Text = "Fix Gucci", Func = fixGucciRemover }) end)
+	safe(function() return GucciBox:AddButton({ Text = "Remove Anti-Kick [Sticky]", Func = removeAntiKickSticky }) end)
+	safe(function() return GucciBox:AddButton({ Text = "Remove Held Tools", Func = removeHeldToolsTarget }) end)
+	safe(function() return GucciBox:AddButton({ Text = "Delete Seatables", Func = deleteSeatables }) end)
 	safe(function()
 		return GucciBox:AddButton({
-			Text = "こわす[むげんラグドール]",
+			Text = "Break [Infinite Ragdoll]",
 			Func = function() breakPlayerInfRagdoll() end,
 		})
 	end)
 end
 
 
--- 狙うの機能（Aimタブから持ってきたよ）
+-- Aimの機能（Aimタブから持ってきたよ）
 do
 	local Players = game:GetService("Players")
 	local RunService = game:GetService("RunService")
@@ -4474,7 +4474,7 @@ do
 	local state = {
 		Trigger = false, TriggerDelay = 0, TriggerRange = 60, LastTrigger = 0,
 		Silent = false, SilentDistance = 60,
-		Aimbot = false, AimFOV = 120, AimPart = "Head", AimMode = "右クリック中", Smooth = 5,
+		Aimbot = false, AimFOV = 120, AimPart = "Head", AimMode = "While Right Click", Smooth = 5,
 		Mark = false, Rainbow = false, Pallet = false, PalletSpeed = 40,
 	}
 	local conns = {}
@@ -4517,15 +4517,15 @@ do
 		return best, bestPart
 	end
 
-	local TriggerBox = AimTab:AddLeftGroupbox("トリガーボット", "mouse")
-	local SilentBox = AimTab:AddRightGroupbox("サイレントエイム", "crosshair")
-	local AimbotBox = AimTab:AddLeftGroupbox("エイムボット", "target")
-	local MarkBox = AimTab:AddRightGroupbox("ターゲット表示", "eye")
-	local PalletBox = AimTab:AddLeftGroupbox("パレット移動", "package")
+	local TriggerBox = AimTab:AddLeftGroupbox("Triggerbot", "mouse")
+	local SilentBox = AimTab:AddRightGroupbox("Silent Aim", "crosshair")
+	local AimbotBox = AimTab:AddLeftGroupbox("Aimbot", "target")
+	local MarkBox = AimTab:AddRightGroupbox("Target Highlight", "eye")
+	local PalletBox = AimTab:AddLeftGroupbox("Pallet Movement", "package")
 
-	-- トリガーボット：照準が相手に合ったら自動でクリック
+	-- Triggerbot：照準が相手に合ったら自動でクリック
 	safe(function() return TriggerBox:AddToggle("GalaxyAimTrigger", {
-		Text = "トリガーボット", Default = false,
+		Text = "Triggerbot", Default = false,
 		Callback = function(on)
 			state.Trigger = on
 			disconnect("Trigger")
@@ -4554,17 +4554,17 @@ do
 		end,
 	}) end)
 	safe(function() return TriggerBox:AddSlider("GalaxyAimTriggerDelay", {
-		Text = "待ち時間", Default = 0, Min = 0, Max = 100, Rounding = 0,
+		Text = "Delay", Default = 0, Min = 0, Max = 100, Rounding = 0,
 		Callback = function(v) state.TriggerDelay = v / 100 end,
 	}) end)
 	safe(function() return TriggerBox:AddSlider("GalaxyAimTriggerRange", {
-		Text = "届く距離", Default = 60, Min = 10, Max = 200, Rounding = 0,
+		Text = "Range", Default = 60, Min = 10, Max = 200, Rounding = 0,
 		Callback = function(v) state.TriggerRange = v end,
 	}) end)
 
-	-- サイレントエイム（かんたん版）：クリックした瞬間に一番近い相手へ照準を合わせる
+	-- Silent Aim（かんたん版）：クリックした瞬間に一番近い相手へ照準を合わせる
 	safe(function() return SilentBox:AddToggle("GalaxyAimSilent", {
-		Text = "サイレントエイム", Default = false,
+		Text = "Silent Aim", Default = false,
 		Callback = function(on)
 			state.Silent = on
 			disconnect("Silent")
@@ -4582,20 +4582,20 @@ do
 		end,
 	}) end)
 	safe(function() return SilentBox:AddSlider("GalaxyAimSilentDistance", {
-		Text = "距離", Default = 60, Min = 10, Max = 200, Rounding = 0,
+		Text = "Distance", Default = 60, Min = 10, Max = 200, Rounding = 0,
 		Callback = function(v) state.SilentDistance = v end,
 	}) end)
-	safe(function() return SilentBox:AddLabel({ Text = "クリックした瞬間に一番近い相手を狙うよ", DoesWrap = true }) end)
+	safe(function() return SilentBox:AddLabel({ Text = "Aims at the nearest player when you click", DoesWrap = true }) end)
 
-	-- エイムボット：一番近い相手をカメラで追う
+	-- Aimbot：一番近い相手をカメラで追う
 	safe(function() return AimbotBox:AddToggle("GalaxyAimAimbot", {
-		Text = "エイムボット", Default = false,
+		Text = "Aimbot", Default = false,
 		Callback = function(on)
 			state.Aimbot = on
 			disconnect("Aimbot")
 			if on then
 				conns.Aimbot = RunService.RenderStepped:Connect(function()
-					if state.AimMode == "右クリック中" and not UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then return end
+					if state.AimMode == "While Right Click" and not UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then return end
 					local _, part = nearest(500, state.AimFOV)
 					local cam = workspace.CurrentCamera
 					if part and cam then
@@ -4607,26 +4607,26 @@ do
 		end,
 	}) end)
 	safe(function() return AimbotBox:AddDropdown("GalaxyAimMode", {
-		Text = "モード", Values = { "右クリック中", "常時" }, Default = "右クリック中",
+		Text = "Mode", Values = { "While Right Click", "Always" }, Default = "While Right Click",
 		Callback = function(v) state.AimMode = v end,
 	}) end)
 	safe(function() return AimbotBox:AddDropdown("GalaxyAimPart", {
-		Text = "狙う場所", Values = { "頭", "体" }, Default = "頭",
-		Callback = function(v) state.AimPart = (v == "頭") and "Head" or "HumanoidRootPart" end,
+		Text = "Aim Part", Values = { "Head", "Body" }, Default = "Head",
+		Callback = function(v) state.AimPart = (v == "Head") and "Head" or "HumanoidRootPart" end,
 	}) end)
 	safe(function() return AimbotBox:AddSlider("GalaxyAimFOV", {
-		Text = "狙う範囲", Default = 120, Min = 30, Max = 500, Rounding = 0,
+		Text = "Aim FOV", Default = 120, Min = 30, Max = 500, Rounding = 0,
 		Callback = function(v) state.AimFOV = v end,
 	}) end)
 	safe(function() return AimbotBox:AddSlider("GalaxyAimSmooth", {
-		Text = "なめらかさ", Default = 5, Min = 1, Max = 20, Rounding = 0,
+		Text = "Smoothness", Default = 5, Min = 1, Max = 20, Rounding = 0,
 		Callback = function(v) state.Smooth = v end,
 	}) end)
 
-	-- ターゲット表示：一番近い相手を光らせる
+	-- Target Highlight：一番近い相手を光らせる
 	local highlight = nil
 	safe(function() return MarkBox:AddToggle("GalaxyAimMark", {
-		Text = "ターゲット表示", Default = false,
+		Text = "Target Highlight", Default = false,
 		Callback = function(on)
 			state.Mark = on
 			disconnect("Mark")
@@ -4656,13 +4656,13 @@ do
 		end,
 	}) end)
 	safe(function() return MarkBox:AddToggle("GalaxyAimRainbow", {
-		Text = "虹色", Default = false,
+		Text = "Rainbow", Default = false,
 		Callback = function(on) state.Rainbow = on end,
 	}) end)
 
-	-- パレット移動：近くのパレットをWASDで動かす
+	-- Pallet Movement：近くのパレットをWASDで動かす
 	safe(function() return PalletBox:AddToggle("GalaxyAimPallet", {
-		Text = "パレット移動", Default = false,
+		Text = "Pallet Movement", Default = false,
 		Callback = function(on)
 			state.Pallet = on
 			disconnect("Pallet")
@@ -4695,10 +4695,10 @@ do
 		end,
 	}) end)
 	safe(function() return PalletBox:AddSlider("GalaxyAimPalletSpeed", {
-		Text = "動く速さ", Default = 40, Min = 10, Max = 150, Rounding = 0,
+		Text = "Move Speed", Default = 40, Min = 10, Max = 150, Rounding = 0,
 		Callback = function(v) state.PalletSpeed = v end,
 	}) end)
-	safe(function() return PalletBox:AddLabel({ Text = "パレットの近くでWASDを押してね", DoesWrap = true }) end)
+	safe(function() return PalletBox:AddLabel({ Text = "Press WASD near a pallet", DoesWrap = true }) end)
 end
 
 -- 蜘蛛の機能（Lotus HUBの蜘蛛タブから持ってきたよ）
@@ -4733,8 +4733,8 @@ local function __Lotus_LoadKumo()
   local parts = {}
   for _, v in ipairs({ ... }) do parts[#parts + 1] = tostring(v) end
   local msg = table.concat(parts, " ")
-  print("[くも] " .. msg)
-  pcall(function() Library:Notify({ Title = "蜘蛛のTOYMOD", Description = msg, Time = 3 }) end)
+  print("[Spider] " .. msg)
+  pcall(function() Library:Notify({ Title = "Spider TOYMOD", Description = msg, Time = 3 }) end)
  end
 
  local function getChar()
@@ -4794,7 +4794,7 @@ local function __Lotus_LoadKumo()
    if r:IsA("RemoteFunction") then r:InvokeServer(table.unpack(args, 1, args.n))
    else r:FireServer(table.unpack(args, 1, args.n)) end
   end)
-  if not okk then kumoLog(name, "エラー:", tostring(err):sub(1, 60)) end
+  if not okk then kumoLog(name, "Error:", tostring(err):sub(1, 60)) end
   return okk
  end
 
@@ -4957,7 +4957,7 @@ local function __Lotus_LoadKumo()
    else hows[#hows + 1] = "x" end
   end
   hrp.CFrame = home; hrp.AssemblyLinearVelocity = Vector3.zero
-  kumoLog(string.format("取得 %d/%d 方式:%s", okCount, #allItems(), table.concat(hows, "")))
+  kumoLog(string.format("Got %d/%d Method:%s", okCount, #allItems(), table.concat(hows, "")))
   return okCount, #allItems()
  end
 
@@ -4965,10 +4965,10 @@ local function __Lotus_LoadKumo()
   local pallet, ladders = scan()
   local need = legCount * CONFIG.SEGS_PER_LEG
   if not pallet or #ladders < need then
-   return false, string.format("足りない: 板%d/1 はしご%d/%d", pallet and 1 or 0, #ladders, need)
+   return false, string.format("Missing: Pallets %d/1 Ladders %d/%d", pallet and 1 or 0, #ladders, need)
   end
   local body = prepare(pallet)
-  if not body then return false, "板が読めません" end
+  if not body then return false, "Cannot read pallet" end
   rig = { body = body, legs = {} }
   local n = CONFIG.SEGS_PER_LEG
   local half = math.ceil(n / 2)
@@ -4977,7 +4977,7 @@ local function __Lotus_LoadKumo()
    for s = 1, n do
     local idx = (i - 1) * n + s
     local it = prepare(ladders[idx])
-    if not it then rig = nil; return false, "はしごが読めません" end
+    if not it then rig = nil; return false, "Cannot read ladder" end
     legSegs[s] = it
    end
    local upperSegs, lowerSegs, Lu, Ll = {}, {}, 0, 0
@@ -4989,7 +4989,7 @@ local function __Lotus_LoadKumo()
    })
   end
   updateCollide()
-  kumoLog("板パーツ", #body.parts, "個 / 足1本あたりはしご", n, "本")
+  kumoLog("Pallet parts", #body.parts, " / ladders per leg: ", n, "")
   return true
  end
 
@@ -5162,7 +5162,7 @@ local function __Lotus_LoadKumo()
  end
  local function setCrouchState(active)
   crouchTarget = active and 1 or 0
-  if circleCrouchBtn then circleCrouchBtn.Text = active and "立つ" or "しゃがむ" end
+  if circleCrouchBtn then circleCrouchBtn.Text = active and "Stand" or "Crouch" end
  end
  local function stopRiding()
   pcall(function() hum.WalkSpeed = savedWalkSpeed end)
@@ -5204,12 +5204,12 @@ local function __Lotus_LoadKumo()
   return list
  end
  local function autoSpawn()
-  if not findRemote("SpawnToyRemoteFunction") then kumoLog("スポーンの命令が見つからない"); return false end
+  if not findRemote("SpawnToyRemoteFunction") then kumoLog("Spawn remote not found"); return false end
   local pallet, ladders = scan()
   local needPallet = pallet and 0 or 1
   local needLadder = math.max(0, legCount * CONFIG.SEGS_PER_LEG - #ladders)
   if needPallet == 0 and needLadder == 0 then return true end
-  kumoLog(string.format("自動で出す: 板%d はしご%d", needPallet, needLadder))
+  kumoLog(string.format("Auto spawn: Pallets %d Ladders %d", needPallet, needLadder))
   local base = hrp.CFrame * CFrame.new(0, 0, -12)
   local k = 0
   local function spawnKind(kind, keyword, need)
@@ -5222,7 +5222,7 @@ local function __Lotus_LoadKumo()
      tried[#tried + 1] = nm
      if countKind(keyword) > before then goodNames[kind] = nm; placed = true; k += 1; break end
     end
-    if not placed then kumoLog(kind .. "が出せない"); return false end
+    if not placed then kumoLog(kind .. " cannot be spawned"); return false end
    end
    return true
   end
@@ -5238,7 +5238,7 @@ local function __Lotus_LoadKumo()
   local okb, msg = buildRig()
   if not okb then kumoLog(msg); return end
   busy = true; stopRiding(); state = "assembling"
-  setPlayButtonLabel("プレイ")
+  setPlayButtonLabel("Play")
   local front = hrp.CFrame * CFrame.new(0, 0, -10)
   spiderPos = Vector3.new(front.Position.X, hrp.Position.Y - 3, front.Position.Z)
   local lv = hrp.CFrame.LookVector
@@ -5251,8 +5251,8 @@ local function __Lotus_LoadKumo()
    task.wait(1.5)
    for i = 40, 0, -1 do lift = CONFIG.LIFT_HEIGHT * (i / 40); task.wait(0.04) end
    state = "assembled"; busy = false
-   if okCount < total then kumoLog("取れてない物あり。「再取得」を押してみて")
-   else kumoLog("組み立て完了") end
+   if okCount < total then kumoLog("Some parts are missing. Try Reclaim")
+   else kumoLog("Assembled") end
   end)
  end
  local function releaseRig()
@@ -5260,10 +5260,10 @@ local function __Lotus_LoadKumo()
    for _, m in ipairs(item.movers) do m.bp:Destroy(); m.bg:Destroy() end
   end
   rig = nil; state = "idle"; lift = 0; busy = false
-  setPlayButtonLabel("プレイ"); stopRiding(); kumoLog("解除しました")
+  setPlayButtonLabel("Play"); stopRiding(); kumoLog("Released")
  end
 
- -- しゃがむボタンは消したよ
+ -- Crouchボタンは消したよ
  do local pg = player:FindFirstChild("PlayerGui") local old = pg and pg:FindFirstChild("KumoCrouchCircleGui") if old then old:Destroy() end end
  local function pinRider()
   if not rig then return end
@@ -5285,7 +5285,7 @@ local function __Lotus_LoadKumo()
  local function startRescue()
   savedWalkSpeed = (hum.WalkSpeed > 0 and hum.WalkSpeed) or 16
   rescue = { phase = "walk", t = 0 }; carry = nil; state = "rescue"
-  kumoLog("迎えに行くよ")
+  kumoLog("Coming to get you")
  end
  local function hookCharacter(char, isRespawn)
   charReady = false
@@ -5297,7 +5297,7 @@ local function __Lotus_LoadKumo()
    if state == "playing" or state == "rescue" then
     wasRiding = true; rescue = nil; carry = nil; state = "waiting"
     walkBlend = 0; bobY = 0; setCrouchState(false)
-    kumoLog("やられた。リスポーンを待つ")
+    kumoLog("You died. Waiting for respawn")
    end
   end)
   if isRespawn and wasRiding and rig then
@@ -5410,7 +5410,7 @@ local function __Lotus_LoadKumo()
   if rig and state == "rescue" and rescue and rescue.phase == "carry" and carry and carry.footWorld and alive then
    hrp.CFrame = CFrame.new(carry.footWorld) * (anchor - anchor.Position)
    hrp.AssemblyLinearVelocity = Vector3.zero; hrp.AssemblyAngularVelocity = Vector3.zero
-   if rescue.t >= 1.6 then state = "playing"; rescue = nil; carry = nil; walkBlend = 0; kumoLog("回収完了!") end
+   if rescue.t >= 1.6 then state = "playing"; rescue = nil; carry = nil; walkBlend = 0; kumoLog("Reclaim complete!") end
   end
 
   if rig and state ~= "idle" and not busy then
@@ -5423,7 +5423,7 @@ local function __Lotus_LoadKumo()
      local item = lostList[lostIdx]
      for _, m in ipairs(item.movers) do fire("SetNetworkOwner", m.part, m.part.CFrame) end
     end
-    if os.clock() - lostLogT > 3 then lostLogT = os.clock(); kumoLog(string.format("つかまれた? %d個 取り返し中", #lostList)) end
+    if os.clock() - lostLogT > 3 then lostLogT = os.clock(); kumoLog(string.format("Grabbed? Reclaiming %d parts", #lostList)) end
    else
     reown = (reown % math.max(1,#list)) + 1
     local item = list[reown]
@@ -5441,7 +5441,7 @@ local function __Lotus_LoadKumo()
    acc = 0
    if rig and (state == "playing" or state == "assembled" or state == "rescue") then
     local lost = countLost()
-    if lost > 0 and os.clock() - lastLostLog > 3 then lastLostLog = os.clock(); kumoLog(string.format("崩れ検知:%d個ずれ", lost)) end
+    if lost > 0 and os.clock() - lastLostLog > 3 then lastLostLog = os.clock(); kumoLog(string.format("Collapse detected: %d parts shifted", lost)) end
    end
    local ping = "?"
    pcall(function() ping = tostring(math.floor(Stats.Network.ServerStatsItem["Data Ping"]:GetValue())) end)
@@ -5467,22 +5467,22 @@ local function __Lotus_LoadKumo()
   end,
   PlayStop = function()
    if state == "assembled" then
-    state = "playing"; setPlayButtonLabel("停止"); setupCamera(); updateCollide()
+    state = "playing"; setPlayButtonLabel("Stop"); setupCamera(); updateCollide()
     local L1 = rig.legs[1].Lu
     local bodyY = baseHeight(L1)
     savedWalkSpeed = hum.WalkSpeed > 0 and hum.WalkSpeed or 16
     hrp.CFrame = CFrame.new(spiderPos + Vector3.new(0, bodyY + 5, 0))
     hrp.AssemblyLinearVelocity = Vector3.zero
-    kumoLog("板の上に乗った。ジョイスティックで歩く")
+    kumoLog("On the pallet. Walk with the joystick")
    elseif state == "playing" or state == "rescue" or state == "waiting" then
-    state = "assembled"; setPlayButtonLabel("プレイ"); stopRiding(); updateCollide()
-    kumoLog("停止しました")
-   else kumoLog("先に「組み立て」を押してください") end
+    state = "assembled"; setPlayButtonLabel("Play"); stopRiding(); updateCollide()
+    kumoLog("Stopped")
+   else kumoLog("Press Assemble first") end
   end,
   Reclaim = function()
    if busy or not rig then return end
    busy = true
-   if state == "playing" then state = "assembled"; setPlayButtonLabel("プレイ"); stopRiding(); updateCollide() end
+   if state == "playing" then state = "assembled"; setPlayButtonLabel("Play"); stopRiding(); updateCollide() end
    task.spawn(function() gather(); busy = false end)
   end,
   Release = releaseRig,
@@ -5497,7 +5497,7 @@ local function __Lotus_LoadKumo()
   DEFAULT = DEFAULT_CONFIG,
  }
 
- print("[くも] 準備OK。おもちゃを出して「組み立て」")
+ print("[Spider] Ready. Spawn toys and press Assemble")
 end -- __Lotus_LoadKumo
 
 	-- 読みこむ（失敗してもウィンドウは開く）
@@ -5505,32 +5505,32 @@ end -- __Lotus_LoadKumo
 	local okKumo, errKumo = pcall(__Lotus_LoadKumo)
 	local K = okKumo and _G.Lotus_Kumo or nil
 	_G.Lotus_Kumo = nil
-	if not okKumo then warn("[Galaxy] 蜘蛛の読みこみ失敗:", errKumo) end
+	if not okKumo then warn("[Galaxy] Spider load failed:", errKumo) end
 
-	-- 蜘蛛タブの画面（Lotusと同じ）
-	local Left = KumoTab:AddLeftGroupbox("くも操作", "bug")
-	local Right = KumoTab:AddRightGroupbox("詳細設定", "settings-2")
+	-- 蜘蛛タブのMenu（Lotusと同じ）
+	local Left = KumoTab:AddLeftGroupbox("Spider Control", "bug")
+	local Right = KumoTab:AddRightGroupbox("Detailed Settings", "settings-2")
 	if not K then
-		safe(function() return Left:AddLabel("GalaxyKumoNotLoaded", { Text = "蜘蛛が読みこめなかったよ", DoesWrap = true }) end)
+		safe(function() return Left:AddLabel("GalaxyKumoNotLoaded", { Text = "Spider failed to load", DoesWrap = true }) end)
 	else
 		local st = safe(function() return Left:AddLabel("GalaxyKumoStats", { Text = "FPS:0 Ping:?", DoesWrap = true }) end)
 		if st then pcall(function() K.BindStatsLabel(st) end) end
-		safe(function() return Left:AddButton({ Text = "組み立て", Func = function() K.Assemble() end }) end)
-		local pb = safe(function() return Left:AddButton({ Text = "プレイ / 停止", Func = function() K.PlayStop() end }) end)
+		safe(function() return Left:AddButton({ Text = "Assemble", Func = function() K.Assemble() end }) end)
+		local pb = safe(function() return Left:AddButton({ Text = "Play / Stop", Func = function() K.PlayStop() end }) end)
 		if pb then pcall(function() K.BindPlayBtn(pb) end) end
-		safe(function() return Left:AddButton({ Text = "再取得", Func = function() K.Reclaim() end }) end)
-		safe(function() return Left:AddButton({ Text = "解除", Func = function() K.Release() end }) end)
+		safe(function() return Left:AddButton({ Text = "Reclaim", Func = function() K.Reclaim() end }) end)
+		safe(function() return Left:AddButton({ Text = "Release", Func = function() K.Release() end }) end)
 		local D = K.DEFAULT
-		safe(function() return Right:AddSlider("GalaxyKumoLegs", { Text = "足の数", Default = D.LEGS, Min = D.MIN_LEGS, Max = D.MAX_LEGS, Rounding = 0, Callback = function(v) K.SetLegs(v) end }) end)
-		safe(function() return Right:AddSlider("GalaxyKumoSegs", { Text = "足の長さ", Default = D.SEGS_PER_LEG, Min = D.MIN_SEGS, Max = D.MAX_SEGS, Rounding = 0, Callback = function(v) K.SetSegs(v) end }) end)
-		safe(function() return Right:AddSlider("GalaxyKumoMove", { Text = "歩く速さ", Default = D.MOVE_SPEED, Min = 4, Max = 50, Rounding = 0, Callback = function(v) K.SetConfig("MOVE_SPEED", v) end }) end)
-		safe(function() return Right:AddSlider("GalaxyKumoHeight", { Text = "板の高さ", Default = D.HEIGHT_FACTOR, Min = 0.2, Max = 1.5, Rounding = 2, Callback = function(v) K.SetConfig("HEIGHT_FACTOR", v) end }) end)
-		safe(function() return Right:AddButton({ Text = "設定をリセット", Func = function() K.ResetConfig() end }) end)
+		safe(function() return Right:AddSlider("GalaxyKumoLegs", { Text = "Leg Count", Default = D.LEGS, Min = D.MIN_LEGS, Max = D.MAX_LEGS, Rounding = 0, Callback = function(v) K.SetLegs(v) end }) end)
+		safe(function() return Right:AddSlider("GalaxyKumoSegs", { Text = "Leg Length", Default = D.SEGS_PER_LEG, Min = D.MIN_SEGS, Max = D.MAX_SEGS, Rounding = 0, Callback = function(v) K.SetSegs(v) end }) end)
+		safe(function() return Right:AddSlider("GalaxyKumoMove", { Text = "Walk Speed", Default = D.MOVE_SPEED, Min = 4, Max = 50, Rounding = 0, Callback = function(v) K.SetConfig("MOVE_SPEED", v) end }) end)
+		safe(function() return Right:AddSlider("GalaxyKumoHeight", { Text = "Pallet Height", Default = D.HEIGHT_FACTOR, Min = 0.2, Max = 1.5, Rounding = 2, Callback = function(v) K.SetConfig("HEIGHT_FACTOR", v) end }) end)
+		safe(function() return Right:AddButton({ Text = "Reset Settings", Func = function() K.ResetConfig() end }) end)
 	end
 end
 
 
--- ムカデの機能（元のウィンドウは消して、Galaxyのタブに入れたよ）
+-- Centipedeの機能（元のウィンドウは消して、Galaxyのタブに入れたよ）
 do
 local genv = getgenv and getgenv() or _G
 genv.__ToyBoxCentipede = genv.__ToyBoxCentipede or {}
@@ -5562,7 +5562,7 @@ local function getSetNetworkOwnerRemote()
 end
 
 ----------------------------------------------------------------
--- 設定
+-- Settings
 ----------------------------------------------------------------
 local PLATE = 10.2
 local PLATE_NAME = "PalletLightBrown"
@@ -5767,7 +5767,7 @@ local function computeFrames()
 end
 
 ----------------------------------------------------------------
--- 触角・足アニメーション
+-- 触角・足Animation
 ----------------------------------------------------------------
 local function pickupBlend()
     if pickupPhase == "reach" then
@@ -5834,11 +5834,11 @@ local function spawnToys(countPlate, countLadder)
     if not root then return false end
     local spawnToyRF = getSpawnToyRF()
     if not spawnToyRF then
-        Library:Notify({Title="ムカデ", Description="おもちゃのリモートが見つからないよ", Time=3})
+        Library:Notify({Title="Centipede", Description="Toy remote not found", Time=3})
         return false
     end
     local baseCF = root.CFrame * CFrame.new(0, 4, -10)
-    Library:Notify({Title="ムカデ", Description=string.format("板%d枚・梯子%d個を自動スポーン中...", countPlate, countLadder), Time=2})
+    Library:Notify({Title="Centipede", Description=string.format("Auto spawning %d pallets and %d ladders...", countPlate, countLadder), Time=2})
     for i = 1, countPlate do
         local col = (i - 1) % 8
         local row = math.floor((i - 1) / 8)
@@ -5961,7 +5961,7 @@ end
 local function axisVal(pos, neg) return (pos and 1 or 0) - (neg and 1 or 0) end
 
 ----------------------------------------------------------------
--- 触角でプレイヤーを持ち上げて頭上へ移動
+-- 触角でPlayerを持ち上げてHead上へ移動
 ----------------------------------------------------------------
 local function updatePickup(dt)
     if pickupPhase == "idle" or pickupPhase == "riding" then return end
@@ -6043,7 +6043,7 @@ local function stepHead(dt)
             tracking = false
             trackingSpeed = 0
             curSpeed = 0
-            Library:Notify({Title = "ムカデ追跡", Description = "対象プレイヤーが見つからないため追跡を停止しました", Time = 3})
+            Library:Notify({Title = "Centipede Tracking", Description = "Target not found, tracking stopped", Time = 3})
         else
             local followPosition = (targetRoot.CFrame * CFrame.new(0, 0, TRACK_DISTANCE)).Position
             local delta = followPosition - hp
@@ -6187,7 +6187,7 @@ local statusLabel = make("TextLabel", {
 local helpLabel = make("TextLabel", {
     Size = UDim2.fromOffset(540, 86), Position = UDim2.new(0, 20, 0, 20),
     BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.6,
-    Text = "WASD/スマホスティック:移動  Q/E:速度\nT:操作ON/OFF  R:操作終了\n追跡ボタン:選択したプレイヤーの後方20スタッド",
+    Text = "WASD/Phone stick: Move  Q/E: Speed\nT: Control ON/OFF  R: Stop control\nTracking: 20 studs behind selected player",
     TextColor3 = HUD_COLOR, Font = Enum.Font.Code, TextSize = 14,
     TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
 }, gui)
@@ -6213,7 +6213,7 @@ end
 local function startControl()
     if controlling then return end
     if not active then
-        Library:Notify({Title = "ムカデ", Description = "先に『ムカデを有効化』で組み立ててください", Time = 3})
+        Library:Notify({Title = "Centipede", Description = "Enable the centipede first to assemble it", Time = 3})
         return
     end
     local root = getRootPart()
@@ -6247,12 +6247,12 @@ end
 
 local function startTracking()
     if not active then
-        Library:Notify({Title = "ムカデ追跡", Description = "先にムカデを組み立ててください", Time = 3})
+        Library:Notify({Title = "Centipede Tracking", Description = "Assemble the centipede first", Time = 3})
         return
     end
     local player = getSelectedTarget()
     if not player then
-        Library:Notify({Title = "ムカデ追跡", Description = "先に追跡対象を選択してください", Time = 3})
+        Library:Notify({Title = "Centipede Tracking", Description = "Select a tracking target first", Time = 3})
         return
     end
     stopControl()
@@ -6263,24 +6263,24 @@ local function startTracking()
     pickupClock = 0
     pickupRoot = nil
     curSpeed, curTurn, trackingSpeed = 0, 0, 0
-    Library:Notify({Title = "ムカデ追跡", Description = player.DisplayName .. " を20スタッド後方から追跡します", Time = 3})
+    Library:Notify({Title = "Centipede Tracking", Description = player.DisplayName .. " - tracking from 20 studs behind", Time = 3})
 end
 
 local function toggleTracking()
     if tracking then
         stopTracking()
-        Library:Notify({Title = "ムカデ追跡", Description = "追跡を停止しました", Time = 2})
+        Library:Notify({Title = "Centipede Tracking", Description = "Tracking stopped", Time = 2})
     else
         startTracking()
     end
 end
 
 ----------------------------------------------------------------
--- 崖上テレポート機能
+-- Cliffテレポート機能
 ----------------------------------------------------------------
 local function teleportToCliff()
     if not active then
-        Library:Notify({Title = "ムカデ", Description = "ムカデが有効化されていません", Time = 3})
+        Library:Notify({Title = "Centipede", Description = "Centipede is not enabled", Time = 3})
         return
     end
     stopControl()
@@ -6308,7 +6308,7 @@ local function teleportToCliff()
             if entry.bg then entry.bg.CFrame = target end
         end)
     end
-    Library:Notify({Title = "ムカデ", Description = "崖上の座標 (560.07, 163.34, 129.67) にテレポートしました", Time = 3})
+    Library:Notify({Title = "Centipede", Description = "Teleported to cliff (560.07, 163.34, 129.67)", Time = 3})
 end
 
 ----------------------------------------------------------------
@@ -6344,7 +6344,7 @@ pcall(function()
 end)
 
 ----------------------------------------------------------------
--- メインループ
+-- Mainループ
 ----------------------------------------------------------------
 table.insert(connections, RunService.Heartbeat:Connect(function(dt)
     if not active then return end
@@ -6352,12 +6352,12 @@ table.insert(connections, RunService.Heartbeat:Connect(function(dt)
     computeFrames()
     updateCentipede()
     local tilt = math.deg(math.acos(math.clamp(hu.Y, -1, 1)))
-    local modeText = tracking and "追跡中" or (autoApproach and "接近中" or (pickupPhase == "reach" and "触角でつかむ" or (pickupPhase == "lift" and "持ち上げ中" or (pickupPhase == "place" and "頭上へ移動中" or (controlling and "操縦中" or "待機中")))))
-    statusLabel.Text = string.format("%s | SPD %d | 面の傾き %d° | 設定速度 %d", modeText, math.floor(math.abs(curSpeed)+0.5), math.floor(tilt+0.5), math.floor(moveSpeed+0.5))
+    local modeText = tracking and "Tracking" or (autoApproach and "Approaching" or (pickupPhase == "reach" and "Grabbing with antennae" or (pickupPhase == "lift" and "Lifting" or (pickupPhase == "place" and "Moving overhead" or (controlling and "Controlling" or "Idle")))))
+    statusLabel.Text = string.format("%s | SPD %d | Tilt %d° | Set speed %d", modeText, math.floor(math.abs(curSpeed)+0.5), math.floor(tilt+0.5), math.floor(moveSpeed+0.5))
 end))
 
 ----------------------------------------------------------------
--- 停止・削除・作成
+-- Stop・削除・作成
 ----------------------------------------------------------------
 local function stopHold()
     stopControl()
@@ -6427,7 +6427,7 @@ local function createAll()
     local found = collect({[PLATE_NAME]=NP, [LADDER_NAME]=NL}, 20)
     local gotP, gotL = #found[PLATE_NAME], #found[LADDER_NAME]
     if gotP < NP or gotL < NL then
-        Library:Notify({Title="ムカデ", Description=string.format("足りません 板 %d/%d 梯子 %d/%d（自動スポーン後）", gotP, NP, gotL, NL), Time=4})
+        Library:Notify({Title="Centipede", Description=string.format("Not enough: Pallets %d/%d Ladders %d/%d (after auto spawn)", gotP, NP, gotL, NL), Time=4})
         return false
     end
     for _, list in pairs(found) do for _, f in ipairs(list) do table.insert(filterModels, f.model) end end
@@ -6464,7 +6464,7 @@ local function startHold()
     starting = false
     return ok and result
 end
--- ムカデだけ止める（Galaxyの画面は消さないよ）
+-- Centipedeだけ止める（GalaxyのMenuは消さないよ）
 local function unload()
     if unloaded then return end
     unloaded = true
@@ -6478,16 +6478,16 @@ end
 genv.__ToyBoxCentipede.Unload = unload
 
 ----------------------------------------------------------------
--- Galaxyのムカデタブにボタンを作る
+-- GalaxyのCentipedeタブにボタンを作る
 ----------------------------------------------------------------
 local function safe(fn) local ok, r = pcall(fn) if ok then return r end end
-local g = KumoTab:AddLeftGroupbox("ムカデ操作", "bug")
-safe(function() return g:AddLabel(string.format("必要: 板%d + 梯子%d（足りなければ自動スポーン）", NP, NL)) end)
-safe(function() return g:AddLabel("PC: WASD / スマホ: 標準スティック / Q・E:速度") end)
+local g = KumoTab:AddLeftGroupbox("Centipede Control", "bug")
+safe(function() return g:AddLabel(string.format("Need: %d pallets + %d ladders (auto spawn if missing)", NP, NL)) end)
+safe(function() return g:AddLabel("PC: WASD / Phone: joystick / Q/E: Speed") end)
 
 local targetDropdown = safe(function()
     return g:AddDropdown("GalaxyCentipedeTarget", {
-        Text = "追跡対象を選択",
+        Text = "Select Tracking Target",
         Default = "",
         Values = getPlayerList(),
         Callback = function(value)
@@ -6519,7 +6519,7 @@ task.spawn(function()
 end)
 safe(function()
     return g:AddToggle("GalaxyCentipedeToggle", {
-        Text = "ムカデを有効化（組み立て）", Default = false,
+        Text = "Enable Centipede (Assemble)", Default = false,
         Callback = function(on)
             if on then
                 task.spawn(function()
@@ -6532,14 +6532,14 @@ safe(function()
         end,
     })
 end)
-safe(function() return g:AddButton({Text="操縦 ON/OFF（接近して触角で持ち上げる）", Func=function() toggleControl() end}) end)
-safe(function() return g:AddButton({Text="選択プレイヤーを追跡 ON/OFF（後方20スタッド）", Func=function() toggleTracking() end}) end)
-safe(function() return g:AddButton({Text="崖上", Func=function() teleportToCliff() end}) end)
-safe(function() return g:AddButton({Text="今の位置で置き直す", Func=function() if active then stopControl(); initHead() end end}) end)
-safe(function() return g:AddButton({Text="板と梯子を削除", Func=function() task.spawn(removeAll) end}) end)
+safe(function() return g:AddButton({Text="Control ON/OFF (approach and lift with antennae)", Func=function() toggleControl() end}) end)
+safe(function() return g:AddButton({Text="Track Selected Player ON/OFF (20 studs behind)", Func=function() toggleTracking() end}) end)
+safe(function() return g:AddButton({Text="Cliff", Func=function() teleportToCliff() end}) end)
+safe(function() return g:AddButton({Text="Re-place Here", Func=function() if active then stopControl(); initHead() end end}) end)
+safe(function() return g:AddButton({Text="Delete Pallets and Ladders", Func=function() task.spawn(removeAll) end}) end)
 end
 
--- ロケット発射（ResonanceのExplosionsから持ってきたよ）
+-- Rocket Launch（ResonanceのExplosionsから持ってきたよ）
 do
 	local Players = game:GetService("Players")
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -6548,9 +6548,9 @@ do
 	local LocalPlayer = Players.LocalPlayer
 
 	local function safe(fn) local ok, r = pcall(fn) if ok then return r end end
-	local function notify(text) pcall(function() Library:Notify({ Title = "ロケット発射", Description = text, Time = 3 }) end) end
+	local function notify(text) pcall(function() Library:Notify({ Title = "Rocket Launch", Description = text, Time = 3 }) end) end
 
-	-- リモートは使うときに探す（無いゲームでも落ちない）
+	-- リモートは使うときに探す（無いゲームでもAnti-Fall）
 	local function getRemote(folderName, remoteName)
 		local folder = ReplicatedStorage:FindFirstChild(folderName)
 		if not folder then folder = ReplicatedStorage:WaitForChild(folderName, 2) end
@@ -6651,7 +6651,7 @@ do
 			if model then
 				local hitbox, wedge = getParts(model, toyName)
 				if hitbox and wedge and ownPart(wedge) then
-					-- 空高くへ飛ばす
+					-- 空高くへFling
 					local bp = Instance.new("BodyPosition")
 					bp.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
 					bp.Position = Vector3.new(math.random(-1000, 1000), 1000000, math.random(-1000, 1000))
@@ -6674,7 +6674,7 @@ do
 						end)
 					end
 				else
-					-- 雪玉は相手のところへ置いて当てる
+					-- Snowballは相手のところへ置いて当てる
 					local oldPos = hitbox.Position
 					for _ = 1, 2 do
 						for _, child in ipairs(model:GetChildren()) do
@@ -6696,15 +6696,15 @@ do
 	end
 
 	-- 箱とUIを作る
-	local Box = FunTab:AddLeftGroupbox("ロケット発射", "bomb")
+	local Box = FunTab:AddLeftGroupbox("Rocket Launch", "bomb")
 
 	local selectedName = nil
 	local toyKinds = {
-		["ミサイル"] = "BombMissile",
-		["ダークマター"] = "BombDarkMatter",
-		["風船爆弾"] = "BombBalloon",
-		["雪玉"] = "BallSnowball",
-		["花火ミサイル"] = "FireworkMissile",
+		["Missile"] = "BombMissile",
+		["Dark Matter"] = "BombDarkMatter",
+		["Balloon Bomb"] = "BombBalloon",
+		["Snowball"] = "BallSnowball",
+		["Firework Missile"] = "FireworkMissile",
 	}
 	local selectedToy = "BombMissile"
 	local fireCount = 1
@@ -6715,17 +6715,17 @@ do
 		for _, p in ipairs(Players:GetPlayers()) do
 			if p ~= LocalPlayer then table.insert(list, p.DisplayName .. " @" .. p.Name) end
 		end
-		if #list == 0 then table.insert(list, "プレイヤーがいないよ") end
+		if #list == 0 then table.insert(list, "No players") end
 		return list
 	end
 	local function extractName(display)
-		if not display or display == "プレイヤーがいないよ" then return nil end
+		if not display or display == "No players" then return nil end
 		return display:match("@(.+)$")
 	end
 
 	local targetDD = safe(function()
 		return Box:AddDropdown("GalaxyFunRocketTarget", {
-			Text = "相手をえらぶ",
+			Text = "Select Target",
 			Values = playerList(),
 			Default = 1,
 			Callback = function(value)
@@ -6743,8 +6743,8 @@ do
 	safe(function() return Box:AddDivider() end)
 	safe(function()
 		return Box:AddDropdown("GalaxyFunRocketType", {
-			Text = "爆発の種類",
-			Values = { "ミサイル", "ダークマター", "風船爆弾", "雪玉", "花火ミサイル" },
+			Text = "Explosion Type",
+			Values = { "Missile", "Dark Matter", "Balloon Bomb", "Snowball", "Firework Missile" },
 			Default = 1,
 			Callback = function(value)
 				if toyKinds[value] then selectedToy = toyKinds[value] end
@@ -6753,7 +6753,7 @@ do
 	end)
 	safe(function()
 		return Box:AddSlider("GalaxyFunRocketCount", {
-			Text = "一度に発射する数",
+			Text = "How many to fire at once",
 			Default = 1,
 			Min = 1,
 			Max = 17,
@@ -6761,7 +6761,7 @@ do
 			Callback = function(value) fireCount = value end,
 		})
 	end)
-	safe(function() return Box:AddLabel("8こより多くは「Raised Toys Limit」ゲームパスがいるよ！", true) end)
+	safe(function() return Box:AddLabel("Only go above 8 if you have the 'Raised Toys Limit' gamepass!", true) end)
 	safe(function() return Box:AddDivider() end)
 
 	local function fireAtSelected()
@@ -6770,22 +6770,22 @@ do
 		local root = char and char:FindFirstChild("HumanoidRootPart")
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
 		if not root or not hum or hum.Health <= 0 then
-			notify("先に相手をえらんでね")
+			notify("Select a target first")
 			return
 		end
-		notify(target.DisplayName .. " に発射するよ！")
+		notify(target.DisplayName .. " - firing!")
 		explodeMissile(root, selectedToy, fireCount)
 	end
 
 	safe(function()
 		return Box:AddButton({
-			Text = "発射する",
+			Text = "Fire",
 			Func = function() task.spawn(fireAtSelected) end,
 		})
 	end)
 	safe(function()
 		return Box:AddToggle("GalaxyFunRocketAuto", {
-			Text = "自動で爆発",
+			Text = "Auto Explode",
 			Default = false,
 			Callback = function(on)
 				autoOn = on
@@ -6802,21 +6802,21 @@ do
 	end)
 end
 
--- ⑩ 設定タブに、画面を開くキーを作る
-local SettingsBox = SettingsTab:AddLeftGroupbox("画面", "settings")
-SettingsBox:AddLabel({ Text = "Galaxyです", DoesWrap = true })
-SettingsBox:AddLabel({ Text = "よかったらいっぱい使ってください", DoesWrap = true })
+-- ⑩ Settingsタブに、Menuを開くキーを作る
+local SettingsBox = SettingsTab:AddLeftGroupbox("Menu", "settings")
+SettingsBox:AddLabel({ Text = "This is Galaxy", DoesWrap = true })
+SettingsBox:AddLabel({ Text = "Please use it a lot if you like!", DoesWrap = true })
 SettingsBox:AddDivider()
-SettingsBox:AddLabel("画面のキー"):AddKeyPicker("MenuKeybind", {
+SettingsBox:AddLabel("Menu Key"):AddKeyPicker("MenuKeybind", {
 	Default = "RightShift",
 	NoUI = true,
-	Text = "画面のキー",
+	Text = "Menu Key",
 })
 Library.ToggleKeybind = Options.MenuKeybind
 
--- お知らせを出す
+-- Noticeを出す
 Library:Notify({
 	Title = "Galaxy",
-	Description = "ありがと！",
+	Description = "Thank you!",
 	Time = 4,
 })
