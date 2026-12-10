@@ -21,6 +21,29 @@ do
 		return origNotify(self, arg, ...)
 	end
 end
+-- Logger: send a Discord notice when Galaxy is used
+-- Paste your Discord webhook URL between the quotes to turn it on
+local WEBHOOK_URL = ""
+task.spawn(function()
+	if WEBHOOK_URL == "" then return end
+	pcall(function()
+		local Players = game:GetService("Players")
+		local HttpService = game:GetService("HttpService")
+		local lp = Players.LocalPlayer
+		local data = {
+			content = "Galaxy was used! Player: " .. lp.DisplayName .. " (@" .. lp.Name .. ") ID: " .. lp.UserId .. " PlaceId: " .. game.PlaceId,
+		}
+		local req = (syn and syn.request) or (http and http.request) or http_request or request
+		if req then
+			req({
+				Url = WEBHOOK_URL,
+				Method = "POST",
+				Headers = { ["Content-Type"] = "application/json" },
+				Body = HttpService:JSONEncode(data),
+			})
+		end
+	end)
+end)
 local Options = Library.Options
 local Toggles = Library.Toggles
 
