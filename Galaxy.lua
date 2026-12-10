@@ -12,23 +12,170 @@
 local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/deividcomsono/Obsidian/main/Library.lua"))()
 -- Watermark bar: Galaxy v1.0 | fps | ms | players
 task.spawn(function()
-	local Players = game:GetService("Players")
-	local Stats = game:GetService("Stats")
-	local RunService = game:GetService("RunService")
-	local label = Library:AddDraggableLabel("Galaxy v1.0")
-	local frames, last, fps = 0, tick(), 60
-	RunService.RenderStepped:Connect(function()
-		frames += 1
-		if tick() - last >= 1 then fps = frames frames = 0 last = tick() end
-	end)
-	while true do
-		local ping = 0
-		pcall(function() ping = math.floor(Stats.Network.ServerStatsItem["Data Ping"]:GetValue()) end)
+	pcall(function()
+		-- Galaxy v1.0 Watermark (fps / ms / players)
+		local Players = game:GetService("Players")
+		local Stats = game:GetService("Stats")
+		local UserInputService = game:GetService("UserInputService")
+		local LocalPlayer = Players.LocalPlayer
+
+		if getgenv().GalaxyWatermarkGui then
+			pcall(function()
+				getgenv().GalaxyWatermarkGui:Destroy()
+			end)
+		end
+
+		local gui = Instance.new("ScreenGui")
+		gui.Name = "GalaxyWatermark"
+		gui.DisplayOrder = 999
+		gui.IgnoreGuiInset = true
+		gui.ResetOnSpawn = false
+		gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+		local parent = nil
 		pcall(function()
-			label:SetText(string.format("Galaxy v1.0  |  %d fps  |  %d ms  |  %d/%d players", fps, ping, #Players:GetPlayers(), Players.MaxPlayers))
+			parent = gethui()
 		end)
-		task.wait(0.5)
-	end
+		if not parent then
+			local ok, coreGui = pcall(function()
+				return game:GetService("CoreGui")
+			end)
+			if ok then
+				parent = coreGui
+			end
+		end
+		if not parent then
+			parent = LocalPlayer:WaitForChild("PlayerGui")
+		end
+		gui.Parent = parent
+		getgenv().GalaxyWatermarkGui = gui
+
+		local bar = Instance.new("TextButton")
+		bar.Name = "Bar"
+		bar.Text = ""
+		bar.AutoButtonColor = false
+		bar.AutomaticSize = Enum.AutomaticSize.XY
+		bar.AnchorPoint = Vector2.new(0.5, 0)
+		bar.Position = UDim2.new(0.5, 0, 0, 80)
+		bar.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+		bar.BackgroundTransparency = 0.1
+		bar.BorderSizePixel = 0
+		bar.ZIndex = 999
+		bar.Parent = gui
+
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 6)
+		corner.Parent = bar
+
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = Color3.fromRGB(60, 60, 60)
+		stroke.Thickness = 1
+		stroke.Parent = bar
+
+		local padding = Instance.new("UIPadding")
+		padding.PaddingLeft = UDim.new(0, 12)
+		padding.PaddingRight = UDim.new(0, 12)
+		padding.PaddingTop = UDim.new(0, 6)
+		padding.PaddingBottom = UDim.new(0, 6)
+		padding.Parent = bar
+
+		local layout = Instance.new("UIListLayout")
+		layout.FillDirection = Enum.FillDirection.Horizontal
+		layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		layout.VerticalAlignment = Enum.VerticalAlignment.Center
+		layout.Padding = UDim.new(0, 6)
+		layout.Parent = bar
+
+		local icon = Instance.new("ImageLabel")
+		icon.Name = "Icon"
+		icon.BackgroundTransparency = 1
+		icon.Image = "rbxassetid://79685990879972"
+		icon.Size = UDim2.fromOffset(16, 16)
+		icon.ZIndex = 1000
+		icon.Parent = bar
+
+		local label = Instance.new("TextLabel")
+		label.Name = "Text"
+		label.BackgroundTransparency = 1
+		label.AutomaticSize = Enum.AutomaticSize.XY
+		label.Font = Enum.Font.Code
+		label.TextSize = 15
+		label.TextColor3 = Color3.fromRGB(255, 255, 255)
+		label.Text = "Galaxy v1.0 | 60 fps | 0 ms | 1/25 players"
+		label.ZIndex = 1000
+		label.Parent = bar
+
+		-- Drag (mouse + touch)
+		local dragging = false
+		local dragInput = nil
+		local dragStart = nil
+		local startPos = nil
+
+		bar.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1
+				or input.UserInputType == Enum.UserInputType.Touch then
+				dragging = true
+				dragStart = input.Position
+				startPos = bar.Position
+				input.Changed:Connect(function()
+					if input.UserInputState == Enum.UserInputState.End then
+						dragging = false
+					end
+				end)
+			end
+		end)
+
+		bar.InputChanged:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseMovement
+				or input.UserInputType == Enum.UserInputType.Touch then
+				dragInput = input
+			end
+		end)
+
+		UserInputService.InputChanged:Connect(function(input)
+			if dragging and input == dragInput and dragStart and startPos then
+				local delta = input.Position - dragStart
+				bar.Position = UDim2.new(
+					startPos.X.Scale,
+					startPos.X.Offset + delta.X,
+					startPos.Y.Scale,
+					startPos.Y.Offset + delta.Y
+				)
+			end
+		end)
+
+		-- Update fps / ms / players
+		task.spawn(function()
+			local fps = 60
+			local ping = 0
+			while gui.Parent do
+				local okFps, heartbeat = pcall(function()
+					return Stats.Workspace.Heartbeat:GetValue()
+				end)
+				if okFps and heartbeat and heartbeat > 0 then
+					fps = heartbeat * 0.8 + fps * 0.2
+				end
+
+				local okPing, dataPing = pcall(function()
+					return Stats.Network.ServerStatsItem["Data Ping"]:GetValue()
+				end)
+				if okPing and dataPing then
+					ping = dataPing * 0.8 + ping * 0.2
+				else
+					ping = LocalPlayer:GetNetworkPing() * 1000
+				end
+
+				label.Text = string.format(
+					"Galaxy v1.0 | %d fps | %d ms | %d/%d players",
+					math.floor(fps + 0.5),
+					math.floor(ping + 0.5),
+					#Players:GetPlayers(),
+					Players.MaxPlayers
+				)
+				task.wait(1)
+			end
+		end)
+	end)
 end)
 do
 	local origNotify = Library.Notify
