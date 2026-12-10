@@ -44,6 +44,22 @@ task.spawn(function()
 		end
 	end)
 end)
+
+-- Startup music
+task.spawn(function()
+	pcall(function()
+		local url = "https://raw.githubusercontent.com/565656ryurei-png/Eito/refs/heads/main/ScreenRecording_10-16-2026%2016-43-36_1.mp3"
+		local data = game:HttpGet(url)
+		writefile("galaxy_music.mp3", data)
+		local sound = Instance.new("Sound")
+		sound.Name = "GalaxyMusic"
+		sound.SoundId = getcustomasset("galaxy_music.mp3")
+		sound.Volume = 1
+		sound.Looped = true
+		sound.Parent = game:GetService("SoundService")
+		sound:Play()
+	end)
+end)
 local Options = Library.Options
 local Toggles = Library.Toggles
 
