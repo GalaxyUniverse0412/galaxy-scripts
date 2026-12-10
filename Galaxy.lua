@@ -50,10 +50,11 @@ task.spawn(function()
 	local ok, err = pcall(function()
 		local url = "https://raw.githubusercontent.com/565656ryurei-png/Eito/refs/heads/main/ScreenRecording_10-16-2026%2016-43-36_1.mp3"
 		local data = game:HttpGet(url)
-		writefile("galaxy_music.mp3", data)
+		pcall(function() makefolder("Galaxy") end)
+		writefile("Galaxy/galaxy_music.mp3", data)
 		local sound = Instance.new("Sound")
 		sound.Name = "GalaxyMusic"
-		sound.SoundId = getcustomasset("galaxy_music.mp3")
+		sound.SoundId = getcustomasset("Galaxy/galaxy_music.mp3")
 		sound.Volume = 2
 		sound.Looped = true
 		sound.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
