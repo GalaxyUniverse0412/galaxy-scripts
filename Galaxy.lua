@@ -65,6 +65,23 @@ local Window = Library:CreateWindow({
 })
 -- 背景を青い星雲の画像にする
 pcall(function() Window:SetBackgroundImage("rbxassetid://135207770") end)
+
+-- Stay in first person on startup (do not auto third person)
+task.spawn(function()
+	for _ = 1, 60 do
+		local thirdOn = false
+		pcall(function() thirdOn = Toggles.GalaxyPlayerThirdPerson.Value end)
+		if not thirdOn then
+			pcall(function()
+				local lp = game:GetService("Players").LocalPlayer
+				lp.CameraMode = Enum.CameraMode.LockFirstPerson
+				lp.CameraMinZoomDistance = 0
+				lp.CameraMaxZoomDistance = 0
+			end)
+		end
+		task.wait(0.5)
+	end
+end)
 -- Startup music
 task.spawn(function()
 	local ok, err = pcall(function()
@@ -6867,15 +6884,3 @@ Library:Notify({
 	Time = 4,
 })
 
--- Stay in first person on startup (do not auto third person)
-task.spawn(function()
-	for _ = 1, 10 do
-		pcall(function()
-			local lp = game:GetService("Players").LocalPlayer
-			lp.CameraMode = Enum.CameraMode.LockFirstPerson
-			lp.CameraMinZoomDistance = 0
-			lp.CameraMaxZoomDistance = 0
-		end)
-		task.wait(0.5)
-	end
-end)
