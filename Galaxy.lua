@@ -67,9 +67,11 @@ local Window = Library:CreateWindow({
 pcall(function() Window:SetBackgroundImage("rbxassetid://135207770") end)
 
 -- Stay in first person on startup (do not auto third person)
+_G.GalaxyGen = (_G.GalaxyGen or 0) + 1
+local myGen = _G.GalaxyGen
 task.spawn(function()
 	local forcedOff = false
-	while true do
+	while _G.GalaxyGen == myGen do
 		if not forcedOff then
 			pcall(function()
 				if Toggles.GalaxyPlayerThirdPerson then
