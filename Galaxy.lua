@@ -68,7 +68,16 @@ pcall(function() Window:SetBackgroundImage("rbxassetid://135207770") end)
 
 -- Stay in first person on startup (do not auto third person)
 task.spawn(function()
+	local forcedOff = false
 	while true do
+		if not forcedOff then
+			pcall(function()
+				if Toggles.GalaxyPlayerThirdPerson then
+					Toggles.GalaxyPlayerThirdPerson:SetValue(false)
+					forcedOff = true
+				end
+			end)
+		end
 		local thirdOn = false
 		pcall(function() thirdOn = Toggles.GalaxyPlayerThirdPerson.Value end)
 		if not thirdOn then
