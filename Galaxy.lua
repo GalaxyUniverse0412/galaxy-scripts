@@ -79,7 +79,7 @@ task.spawn(function()
 			end)
 		end
 		local thirdOn = false
-		pcall(function() thirdOn = Toggles.GalaxyPlayerThirdPerson.Value end)
+		thirdOn = _G.GalaxyThirdPerson == true
 		if not thirdOn then
 			pcall(function()
 				local lp = game:GetService("Players").LocalPlayer
@@ -643,6 +643,7 @@ do
 		Text = "Third Person View", Default = false,
 		Callback = function(on)
 			state.ThirdPerson = on
+			_G.GalaxyThirdPerson = on
 			if on then
 				-- カメラだけ三人称にする（Bodyの部品の透明度は変えない。
 				-- 変えると隠れてる白いブロックまで見えてしまう）
