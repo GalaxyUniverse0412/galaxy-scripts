@@ -68,7 +68,7 @@ pcall(function() Window:SetBackgroundImage("rbxassetid://135207770") end)
 
 -- Stay in first person on startup (do not auto third person)
 task.spawn(function()
-	for _ = 1, 60 do
+	while true do
 		local thirdOn = false
 		pcall(function() thirdOn = Toggles.GalaxyPlayerThirdPerson.Value end)
 		if not thirdOn then
@@ -77,6 +77,10 @@ task.spawn(function()
 				lp.CameraMode = Enum.CameraMode.LockFirstPerson
 				lp.CameraMinZoomDistance = 0
 				lp.CameraMaxZoomDistance = 0
+				local cam = workspace.CurrentCamera
+				if cam then cam.CameraType = Enum.CameraType.Custom end
+				local hum = lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
+				if hum then hum.CameraOffset = Vector3.zero end
 			end)
 		end
 		task.wait(0.5)
