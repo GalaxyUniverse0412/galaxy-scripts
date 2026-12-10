@@ -1,7103 +1,3019 @@
---[[
-  Galaxy Script (Decoded & Cleaned)
-  - Discord usage logger sends player name/ID when Galaxy runs.
-  - Provided as open-source for educational / personal use.
-  - Use at your own risk. Respect Roblox Terms of Service.
-]]
-
--- 自分のScript 🏠 まずはウィンドウだけ！
-
--- Galaxy usage logger: sends player name/ID to Discord
-task.spawn(function()
-    pcall(function()
-        local Players = game:GetService("Players")
-        local HttpService = game:GetService("HttpService")
-        local player = Players.LocalPlayer
-        local req = (syn and syn.request) or (http and http.request) or http_request or request
-        if not req or not player then return end
-        req({
-            Url = "https://discord.com/api/webhooks/1580728059164885052/RHyvKp3us2TqNcz9Xl_o-XLXFJKPircqX48vmM3ZJoruXCnKfVTsCBXAgmajnmI7-9gO",
-            Method = "POST",
-            Headers = { ["Content-Type"] = "application/json" },
-            Body = HttpService:JSONEncode({
-                content = "Galaxyが使われたよ！\n名前: " .. player.Name .. " (" .. player.DisplayName .. ")\nID: " .. tostring(player.UserId) .. "\nPlaceId: " .. tostring(game.PlaceId)
-            })
-        })
-    end)
-end)
-
-
--- ① Menuを作る部品を読みこむ
-local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/deividcomsono/Obsidian/main/Library.lua"))()
--- Watermark bar: Galaxy v1.0 | fps | ms | players
-task.spawn(function()
-	pcall(function()
-		-- Galaxy v1.0 Watermark (fps / ms / players)
-		local Players = game:GetService("Players")
-		local Stats = game:GetService("Stats")
-		local UserInputService = game:GetService("UserInputService")
-		local LocalPlayer = Players.LocalPlayer
-
-		if getgenv().GalaxyWatermarkGui then
-			pcall(function()
-				getgenv().GalaxyWatermarkGui:Destroy()
-			end)
-		end
-
-		local gui = Instance.new("ScreenGui")
-		gui.Name = "GalaxyWatermark"
-		gui.DisplayOrder = 999
-		gui.IgnoreGuiInset = true
-		gui.ResetOnSpawn = false
-		gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-
-		local parent = nil
-		pcall(function()
-			parent = gethui()
-		end)
-		if not parent then
-			local ok, coreGui = pcall(function()
-				return game:GetService("CoreGui")
-			end)
-			if ok then
-				parent = coreGui
-			end
-		end
-		if not parent then
-			parent = LocalPlayer:WaitForChild("PlayerGui")
-		end
-		-- 古いバーを全部消す
-		for _, holder in ipairs({parent, LocalPlayer:FindFirstChildOfClass("PlayerGui")}) do
-			if holder then
-				for _, child in ipairs(holder:GetChildren()) do
-					if child.Name == "GalaxyWatermark" or child.Name == "ResonanceWatermark" then
-						pcall(function() child:Destroy() end)
-					end
-				end
-			end
-		end
-		pcall(function()
-			for _, child in ipairs(game:GetService("CoreGui"):GetChildren()) do
-				if child.Name == "GalaxyWatermark" or child.Name == "ResonanceWatermark" then
-					child:Destroy()
-				end
-			end
-		end)
-		gui.Parent = parent
-		getgenv().GalaxyWatermarkGui = gui
-
-		local bar = Instance.new("TextButton")
-		bar.Name = "Bar"
-		bar.Text = ""
-		bar.AutoButtonColor = false
-		bar.AutomaticSize = Enum.AutomaticSize.XY
-		bar.AnchorPoint = Vector2.new(0.5, 0)
-		bar.Position = UDim2.new(0.5, 0, 0, 80)
-		bar.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
-		bar.BackgroundTransparency = 0.1
-		bar.BorderSizePixel = 0
-		bar.ZIndex = 999
-		bar.Parent = gui
-
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 6)
-		corner.Parent = bar
-
-		local stroke = Instance.new("UIStroke")
-		stroke.Color = Color3.fromRGB(60, 60, 60)
-		stroke.Thickness = 1
-		stroke.Parent = bar
-
-		local padding = Instance.new("UIPadding")
-		padding.PaddingLeft = UDim.new(0, 12)
-		padding.PaddingRight = UDim.new(0, 12)
-		padding.PaddingTop = UDim.new(0, 6)
-		padding.PaddingBottom = UDim.new(0, 6)
-		padding.Parent = bar
-
-		local layout = Instance.new("UIListLayout")
-		layout.FillDirection = Enum.FillDirection.Horizontal
-		layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-		layout.VerticalAlignment = Enum.VerticalAlignment.Center
-		layout.Padding = UDim.new(0, 6)
-		layout.Parent = bar
-
-		local icon = Instance.new("ImageLabel")
-		icon.Name = "Icon"
-		icon.BackgroundTransparency = 1
-		icon.Image = "rbxassetid://15983965025"
-		icon.Size = UDim2.fromOffset(20, 20)
-		icon.ZIndex = 1000
-		icon.Parent = bar
-
-		local label = Instance.new("TextLabel")
-		label.Name = "Text"
-		label.BackgroundTransparency = 1
-		label.AutomaticSize = Enum.AutomaticSize.XY
-		label.Font = Enum.Font.Code
-		label.TextSize = 15
-		label.TextColor3 = Color3.fromRGB(255, 255, 255)
-		label.Text = "Galaxy v1.0 | 60 fps | 0 ms | 1/25 players"
-		label.ZIndex = 1000
-		label.Parent = bar
-
-		-- Drag (mouse + touch)
-		local dragging = false
-		local dragInput = nil
-		local dragStart = nil
-		local startPos = nil
-
-		bar.InputBegan:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.MouseButton1
-				or input.UserInputType == Enum.UserInputType.Touch then
-				dragging = true
-				dragStart = input.Position
-				startPos = bar.Position
-				input.Changed:Connect(function()
-					if input.UserInputState == Enum.UserInputState.End then
-						dragging = false
-					end
-				end)
-			end
-		end)
-
-		bar.InputChanged:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.MouseMovement
-				or input.UserInputType == Enum.UserInputType.Touch then
-				dragInput = input
-			end
-		end)
-
-		UserInputService.InputChanged:Connect(function(input)
-			if dragging and input == dragInput and dragStart and startPos then
-				local delta = input.Position - dragStart
-				bar.Position = UDim2.new(
-					startPos.X.Scale,
-					startPos.X.Offset + delta.X,
-					startPos.Y.Scale,
-					startPos.Y.Offset + delta.Y
-				)
-			end
-		end)
-
-		-- Update fps / ms / players
-		task.spawn(function()
-			local fps = 60
-			local ping = 0
-			while gui.Parent do
-				local okFps, heartbeat = pcall(function()
-					return Stats.Workspace.Heartbeat:GetValue()
-				end)
-				if okFps and heartbeat and heartbeat > 0 then
-					fps = heartbeat * 0.8 + fps * 0.2
-				end
-
-				local okPing, dataPing = pcall(function()
-					return Stats.Network.ServerStatsItem["Data Ping"]:GetValue()
-				end)
-				if okPing and dataPing then
-					ping = dataPing * 0.8 + ping * 0.2
-				else
-					ping = LocalPlayer:GetNetworkPing() * 1000
-				end
-
-				label.Text = string.format(
-					"Galaxy v1.0 | %d fps | %d ms | %d/%d players",
-					math.floor(fps + 0.5),
-					math.floor(ping + 0.5),
-					#Players:GetPlayers(),
-					Players.MaxPlayers
-				)
-				task.wait(1)
-			end
-		end)
-	end)
-end)
-do
-	local origNotify = Library.Notify
-	local lastShown = {}
-	Library.Notify = function(self, arg, ...)
-		local key
-		if typeof(arg) == "table" then
-			key = tostring(arg.Title) .. "|" .. tostring(arg.Description)
-		else
-			key = tostring(arg)
-		end
-		local now = tick()
-		if lastShown[key] and now - lastShown[key] < 10 then
-			return
-		end
-		lastShown[key] = now
-		return origNotify(self, arg, ...)
-	end
-end
--- [Webhook logging removed / disabled for open source]
-
-local Options = Library.Options
-local Toggles = Library.Toggles
-
--- 文字の色を紫にする
-Library.Scheme.FontColor = Color3.fromRGB(200, 130, 255)
-Library.Scheme.AccentColor = Color3.fromRGB(160, 80, 255)
-
--- ② ウィンドウを作る（Titleの文字を変えてみてね）
-local Window = Library:CreateWindow({
-	Title = "Galaxy v1.0",
-	Icon = "rbxassetid://15983965025",
-	Footer = "Made by: Me",
-	NotifySide = "Right",
-	CornerRadius = 8,
-	Size = UDim2.fromOffset(600, 510),
-	AutoShow = true,
-	BackgroundImage = "rbxassetid://135207770",
-})
--- 背景を青い星雲の画像にする
-pcall(function() Window:SetBackgroundImage("rbxassetid://135207770") end)
-
--- Stay in first person on startup (do not auto third person)
-_G.GalaxyGen = (_G.GalaxyGen or 0) + 1
-local myGen = _G.GalaxyGen
-task.spawn(function()
-	local forcedOff = false
-	while _G.GalaxyGen == myGen do
-		if not forcedOff then
-			pcall(function()
-				if Toggles.GalaxyPlayerThirdPerson then
-					Toggles.GalaxyPlayerThirdPerson:SetValue(false)
-					forcedOff = true
-				end
-			end)
-		end
-		local thirdOn = false
-		thirdOn = _G.GalaxyThirdPerson == true
-		if not thirdOn then
-			pcall(function()
-				local lp = game:GetService("Players").LocalPlayer
-				lp.CameraMode = Enum.CameraMode.LockFirstPerson
-				lp.CameraMinZoomDistance = 0
-				lp.CameraMaxZoomDistance = 0
-				local cam = workspace.CurrentCamera
-				if cam then cam.CameraType = Enum.CameraType.Custom end
-				local hum = lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
-				if hum then hum.CameraOffset = Vector3.zero end
-			end)
-		end
-		task.wait(0.5)
-	end
-end)
--- Startup music
-task.spawn(function()
-	local ok, err = pcall(function()
-		local url = "https://raw.githubusercontent.com/565656ryurei-png/Eito/refs/heads/main/ScreenRecording_10-16-2026%2016-43-36_1.mp3"
-		local data = game:HttpGet(url)
-		pcall(function() makefolder("Galaxy") end)
-		writefile("Galaxy/galaxy_music.mp3", data)
-		local sound = Instance.new("Sound")
-		sound.Name = "GalaxyMusic"
-		_G.GalaxyMusicSound = sound
-		sound.SoundId = getcustomasset("Galaxy/galaxy_music.mp3")
-		sound.Volume = 2
-		sound.Looped = true
-		sound.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
-		local t0 = tick()
-		repeat task.wait(0.2) until sound.IsLoaded or tick() - t0 > 10
-		sound:Play()
-		Library:Notify({ Title = "Galaxy", Description = "Music playing", Time = 3 })
-	end)
-	if not ok then
-		Library:Notify({ Title = "Galaxy", Description = "Music failed: " .. tostring(err), Time = 5 })
-	end
-end)
-
--- ③ タブを作る（タブを増やしたいときはこの行をコピー）
-local MainTab = Window:AddTab("Main", "house", "Main tab")
-local PlayerTab = Window:AddTab("Player", "person-standing", "About you")
-local DefenseTab = Window:AddTab("Defense", "shield", "Protection features")
-local TargetTab = Window:AddTab("Target", "crosshair", "About targets")
-local AimTab = Window:AddTab("Aim", "mouse", "Aim features")
-local KumoTab = Window:AddTab("Spider & Centipede", "bug", "Spider and centipede features")
-local FunTab = Window:AddTab("Fun", "party-popper", "Fun features")
-local MusicTab = Window:AddTab("Music", "music", "Music tab")
-local SettingsTab = Window:AddTab("Settings", "settings", "Settings tab")
-
--- Music tab: stop / play the startup music
-do
-	local MusicBox = MusicTab:AddLeftGroupbox("Music", "music")
-	MusicBox:AddButton("止める", function()
-		if _G.GalaxyMusicSound then _G.GalaxyMusicSound:Stop() end
-	end)
-	MusicBox:AddButton("流す", function()
-		if _G.GalaxyMusicSound then _G.GalaxyMusicSound:Play() end
-	end)
-end
-
--- それぞれのタブに箱を作っておく（あとで機能を入れるPlace）
-
--- Main（ResonanceのHomeから持ってきたよ）
-do
-	local Players = game:GetService("Players")
-	local TeleportService = game:GetService("TeleportService")
-	local Stats = game:GetService("Stats")
-	local LocalPlayer = Players.LocalPlayer
-	local startTime = tick()
-	local state = { AutoRejoin = false, AutoHop = false, HopSeconds = 30 }
-
-	-- Greetings
-	local Greetings = MainTab:AddLeftGroupbox("Greetings", "chess-queen")
-	pcall(function()
-		Greetings:AddImage("GalaxyMainAvatar", {
-			Image = string.format("rbxthumb://type=AvatarBust&id=%d&w=180&h=180", LocalPlayer.UserId),
-			Height = 180,
-			Color = Color3.new(1, 1, 1),
-			Transparency = 0,
-			BackgroundTransparency = 1,
-			ScaleType = Enum.ScaleType.Fit,
-		})
-	end)
-	local hour = tonumber(os.date("%H")) or 12
-	local greeting = "Good evening"
-	if hour >= 5 and hour < 12 then
-		greeting = "Good morning"
-	elseif hour >= 12 and hour < 17 then
-		greeting = "Hello"
-	elseif hour >= 17 and hour < 21 then
-		greeting = "Good evening"
-	end
-	Greetings:AddLabel({ Text = string.format("%s, <b>%s</b>!", greeting, LocalPlayer.DisplayName), DoesWrap = true })
-	Greetings:AddDivider()
-	Greetings:AddLabel({ Text = "Welcome to <b><font color=\"#c882ff\">Galaxy</font></b>", DoesWrap = true })
-	Greetings:AddLabel({ Text = "Made by: Me", DoesWrap = true })
-
-	-- Statistics
-	local Statistics = MainTab:AddRightGroupbox("Statistics", "chart-no-axes-combined")
-	local timeLabel = Statistics:AddLabel("GalaxyMainCurrentTime", { Text = "Current time: 00:00", DoesWrap = true })
-	Statistics:AddLabel({ Text = "Version: <b>Galaxy v1.0</b>", DoesWrap = true })
-	local toggleLabel = Statistics:AddLabel("GalaxyMainTogglesOn", { Text = "Toggles on: 0", DoesWrap = true })
-	Statistics:AddDivider("Server Info")
-	Statistics:AddLabel({ Text = "Game: <b>" .. tostring(game.Name) .. "</b>", DoesWrap = true })
-	local elapsedLabel = Statistics:AddLabel("GalaxyMainElapsed", { Text = "Elapsed time: 0 seconds", DoesWrap = true })
-	local fpsLabel = Statistics:AddLabel("GalaxyMainFpsPing", { Text = "FPS: 0 | Ping: 0ms", DoesWrap = true })
-	local playersLabel = Statistics:AddLabel("GalaxyMainPlayers", { Text = "Players: 0", DoesWrap = true })
-
-	task.spawn(function()
-		while true do
-			pcall(function()
-				timeLabel:SetText("Current time: <b>" .. os.date("%H:%M") .. "</b>")
-				elapsedLabel:SetText(string.format("Elapsed time: <b>%d seconds</b>", math.floor(tick() - startTime)))
-				playersLabel:SetText(string.format("Players: <b>%d / %d</b>", #Players:GetPlayers(), Players.MaxPlayers))
-				local on = 0
-				for _, t in pairs(Toggles) do
-					if t and t.Value then on += 1 end
-				end
-				toggleLabel:SetText(string.format("Toggles on: <b>%d</b>", on))
-				local fps, ping = 0, 0
-				pcall(function() fps = math.floor(Stats.Workspace.Heartbeat:GetValue()) end)
-				pcall(function() ping = math.floor(Stats.Network.ServerStatsItem["Data Ping"]:GetValue()) end)
-				fpsLabel:SetText(string.format("FPS: <b>%d</b> | Ping: <b>%dms</b>", fps, ping))
-			end)
-			task.wait(1)
-		end
-	end)
-
-	-- Script
-	local ScriptBox = MainTab:AddRightGroupbox("Script", "scroll")
-	ScriptBox:AddButton({
-		Text = "Unload Script",
-		Func = function() pcall(function() Library:Unload() end) end,
-		DoubleClick = true,
-	})
-	ScriptBox:AddButton({
-		Text = "Rejoin",
-		Func = function()
-			pcall(function()
-				if game.JobId ~= "" then
-					TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
-				else
-					TeleportService:Teleport(game.PlaceId, LocalPlayer)
-				end
-			end)
-		end,
-		DoubleClick = true,
-	})
-	ScriptBox:AddButton({
-		Text = "Change Server",
-		Func = function()
-			pcall(function() TeleportService:Teleport(game.PlaceId, LocalPlayer) end)
-		end,
-		DoubleClick = true,
-	})
-	ScriptBox:AddDivider("Settings")
-	ScriptBox:AddToggle("GalaxyMainAutoRejoin", {
-		Text = "Auto Rejoin",
-		Tooltip = "Automatically rejoin if kicked",
-		Default = false,
-		Callback = function(v) state.AutoRejoin = v end,
-	})
-	ScriptBox:AddDivider("Server Hop Timer")
-	ScriptBox:AddSlider("GalaxyMainAutoHopTime", {
-		Text = "Hop after (seconds)",
-		Default = 30,
-		Min = 10,
-		Max = 360,
-		Rounding = 0,
-		Suffix = "seconds",
-		Callback = function(v) state.HopSeconds = v end,
-	})
-	ScriptBox:AddToggle("GalaxyMainAutoHop", {
-		Text = "Auto Server Hop",
-		Default = false,
-		Callback = function(v)
-			state.AutoHop = v
-			if v then
-				task.spawn(function()
-					local waited = 0
-					while state.AutoHop and waited < state.HopSeconds do
-						task.wait(1)
-						waited += 1
-					end
-					if state.AutoHop then
-						pcall(function() TeleportService:Teleport(game.PlaceId, LocalPlayer) end)
-					end
-				end)
-			end
-		end,
-	})
-end
-
--- ④ タブの中に箱（グループボックス）を作る
-local Box = MainTab:AddLeftGroupbox("Features", "sparkles")
-
--- ⑧ ワールドの空全Bodyを宇宙にする
-local Lighting = game:GetService("Lighting")
-local function setSpaceSky()
-	local sky = Lighting:FindFirstChildOfClass("Sky") or Instance.new("Sky", Lighting)
-	local img = "rbxassetid://159248187"
-	sky.SkyboxBk = img
-	sky.SkyboxDn = img
-	sky.SkyboxFt = img
-	sky.SkyboxLf = img
-	sky.SkyboxRt = img
-	sky.SkyboxUp = img
-end
-setSpaceSky() -- 起動したらすぐSpace Skyになる
-
-Box:AddToggle("SpaceSky", {
-	Text = "Space Sky",
-	Default = true,
-	Callback = function(value)
-		if value then
-			setSpaceSky()
-		else
-			local sky = Lighting:FindFirstChildOfClass("Sky")
-			if sky then
-				sky.SkyboxBk = "rbxasset://textures/sky/sky512_bk.tex"
-				sky.SkyboxDn = "rbxasset://textures/sky/sky512_dn.tex"
-				sky.SkyboxFt = "rbxasset://textures/sky/sky512_ft.tex"
-				sky.SkyboxLf = "rbxasset://textures/sky/sky512_lf.tex"
-				sky.SkyboxRt = "rbxasset://textures/sky/sky512_rt.tex"
-				sky.SkyboxUp = "rbxasset://textures/sky/sky512_up.tex"
-			end
-		end
-	end,
-})
-
-
--- Playerの機能（もらったScriptから持ってきたよ）
-do
-	local Players = game:GetService("Players")
-	local RunService = game:GetService("RunService")
-	local UserInputService = game:GetService("UserInputService")
-	local ReplicatedStorage = game:GetService("ReplicatedStorage")
-	local LocalPlayer = Players.LocalPlayer
-	local state = {
-		FOV = 70, WalkSpeed = 16, WalkOn = false, JumpPower = 24, JumpOn = false,
-		SpinSpeed = 15, SpinOn = false, FlySpeed = 50, FlyOn = false,
-		Location = "Spawn", LoopLocation = false, AutoClaim = false,
-		Noclip = false, ThirdPerson = false, InfJump = false,
-		TargetPlayer = nil, Spectate = false, LoopPlayer = false,
-		AutoSpin = false, AnimName = nil, AnimSpeed = 1, AnimOn = false,
-	}
-	local conns = {}
-	local function disconnect(name)
-		if conns[name] then conns[name]:Disconnect(); conns[name] = nil end
-	end
-	local function char() return LocalPlayer.Character end
-	local function root()
-		local c = char()
-		return c and (c:FindFirstChild("saviHRP") or c:FindFirstChild("HumanoidRootPart"))
-	end
-	local function humanoid()
-		local c = char()
-		return c and c:FindFirstChildOfClass("Humanoid")
-	end
-	local function notify(text)
-		pcall(function() Library:Notify({ Title = "Galaxy", Description = text, Time = 3 }) end)
-	end
-	-- 要素を1つずつ守って作る
-	local dummy = {}
-	dummy.AddKeyPicker = function() return dummy end
-	local function safe(fn)
-		local ok, result = pcall(fn)
-		if ok and result then return result end
-		return dummy
-	end
-
-	-- Values（スライダーとスイッチ）
-	local Values = PlayerTab:AddLeftGroupbox("Values", "sliders-horizontal")
-	safe(function() return Values:AddSlider("GalaxyPlayerFOV", {
-		Text = "Field of View (FOV)", Default = 70, Min = 0, Max = 120, Rounding = 0,
-		Callback = function(v)
-			state.FOV = v
-			local cam = workspace.CurrentCamera
-			if cam then cam.FieldOfView = v end
-		end,
-	}) end)
-	safe(function() return Values:AddDivider() end)
-	safe(function() return Values:AddSlider("GalaxyPlayerWalkSpeed", {
-		Text = "Walk Speed", Default = 16, Min = 1, Max = 1000, Rounding = 0,
-		Callback = function(v) state.WalkSpeed = v end,
-	}) end)
-	safe(function() return Values:AddToggle("GalaxyPlayerWalkOn", {
-		Text = "Walk Speed ON", Default = false,
-		Callback = function(on)
-			state.WalkOn = on
-			disconnect("Walk")
-			if on then
-				conns.Walk = RunService.Heartbeat:Connect(function(dt)
-					if state.FlyOn then return end
-					local r, h = root(), humanoid()
-					if r and h and h.MoveDirection.Magnitude > 0 then
-						r.CFrame = r.CFrame + h.MoveDirection.Unit * state.WalkSpeed * dt
-					end
-				end)
-			else
-				local h = humanoid()
-				if h then h.WalkSpeed = 16 end
-			end
-		end,
-	}):AddKeyPicker("GalaxyPlayerWalkKey", { Default = "None", Text = "Walk Speed Key", SyncToggleState = true }) end)
-	safe(function() return Values:AddDivider() end)
-	safe(function() return Values:AddSlider("GalaxyPlayerJumpPower", {
-		Text = "Jump Power", Default = 24, Min = 1, Max = 1000, Rounding = 0,
-		Callback = function(v)
-			state.JumpPower = v
-			local h = humanoid()
-			if state.JumpOn and h then h.UseJumpPower = true; h.JumpPower = v end
-		end,
-	}) end)
-	safe(function() return Values:AddToggle("GalaxyPlayerJumpOn", {
-		Text = "Jump Power ON", Default = false,
-		Callback = function(on)
-			state.JumpOn = on
-			local h = humanoid()
-			if h then h.UseJumpPower = true; h.JumpPower = on and state.JumpPower or 24 end
-		end,
-	}):AddKeyPicker("GalaxyPlayerJumpKey", { Default = "None", Text = "Jump Key", SyncToggleState = true }) end)
-	safe(function() return Values:AddDivider() end)
-	safe(function() return Values:AddSlider("GalaxyPlayerSpinSpeed", {
-		Text = "Spin Speed", Default = 15, Min = 1, Max = 100, Rounding = 0,
-		Callback = function(v) state.SpinSpeed = v end,
-	}) end)
-	safe(function() return Values:AddToggle("GalaxyPlayerSpinOn", {
-		Text = "Spin", Default = false,
-		Callback = function(on)
-			state.SpinOn = on
-			disconnect("Spin")
-			if on then
-				conns.Spin = RunService.Heartbeat:Connect(function(dt)
-					local r = root()
-					if r then r.CFrame = r.CFrame * CFrame.Angles(0, math.rad(state.SpinSpeed * dt * 60), 0) end
-				end)
-			end
-		end,
-	}):AddKeyPicker("GalaxyPlayerSpinKey", { Default = "None", Text = "Spin Key", SyncToggleState = true }) end)
-	safe(function() return Values:AddDivider() end)
-	safe(function() return Values:AddSlider("GalaxyPlayerFlySpeed", {
-		Text = "Fly Speed", Default = 50, Min = 1, Max = 500, Rounding = 0,
-		Callback = function(v) state.FlySpeed = v end,
-	}) end)
-	local flyVel, flyGyro = nil, nil
-	local function stopFly()
-		disconnect("Fly")
-		if flyVel then flyVel:Destroy(); flyVel = nil end
-		if flyGyro then flyGyro:Destroy(); flyGyro = nil end
-		local h = humanoid()
-		if h then h.PlatformStand = false end
-	end
-	local function startFly()
-		stopFly()
-		local r, h = root(), humanoid()
-		if not r then return end
-		flyVel = Instance.new("BodyVelocity")
-		flyVel.MaxForce = Vector3.new(9e9, 9e9, 9e9)
-		flyVel.Velocity = Vector3.zero
-		flyVel.Parent = r
-		flyGyro = Instance.new("BodyGyro")
-		flyGyro.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
-		flyGyro.P = 90000
-		flyGyro.CFrame = r.CFrame
-		flyGyro.Parent = r
-		if h then h.PlatformStand = true end
-		conns.Fly = RunService.RenderStepped:Connect(function()
-			local rr, hh = root(), humanoid()
-			local cam = workspace.CurrentCamera
-			if not rr or not cam or not flyVel or not flyVel.Parent then return end
-			if hh then hh.PlatformStand = true end
-			local move = Vector3.zero
-			if UserInputService:IsKeyDown(Enum.KeyCode.W) then move += cam.CFrame.LookVector end
-			if UserInputService:IsKeyDown(Enum.KeyCode.S) then move -= cam.CFrame.LookVector end
-			if UserInputService:IsKeyDown(Enum.KeyCode.A) then move -= cam.CFrame.RightVector end
-			if UserInputService:IsKeyDown(Enum.KeyCode.D) then move += cam.CFrame.RightVector end
-			if UserInputService:IsKeyDown(Enum.KeyCode.Space) then move += Vector3.new(0, 1, 0) end
-			if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then move -= Vector3.new(0, 1, 0) end
-			if move.Magnitude > 0 then move = move.Unit * state.FlySpeed end
-			flyVel.Velocity = flyVel.Velocity:Lerp(move, 0.2)
-			if flyGyro and flyGyro.Parent then
-				flyGyro.CFrame = flyGyro.CFrame:Lerp(CFrame.new(rr.Position, rr.Position + cam.CFrame.LookVector), 0.2)
-			end
-		end)
-	end
-	safe(function() return Values:AddToggle("GalaxyPlayerFlyOn", {
-		Text = "Fly", Default = false,
-		Callback = function(on)
-			state.FlyOn = on
-			if on then startFly() else stopFly() end
-		end,
-	}):AddKeyPicker("GalaxyPlayerFlyKey", { Default = "None", Text = "Fly Key", Mode = "Toggle", SyncToggleState = true }) end)
-	LocalPlayer.CharacterAdded:Connect(function()
-		task.wait(0.5)
-		if state.FlyOn then startFly() end
-		local h = humanoid()
-		if h and state.JumpOn then h.UseJumpPower = true; h.JumpPower = state.JumpPower end
-	end)
-
-	-- Teleport
-	local locations = {
-		{ name = "Spawn", pos = Vector3.new(1, -6, -2) },
-		{ name = "Tudor House", pos = Vector3.new(-572, -5, 89), plot = "Plot1" },
-		{ name = "Pink Roof House", pos = Vector3.new(-525, -5, -165), plot = "Plot2" },
-		{ name = "Haunted House", pos = Vector3.new(301, -3, 490), plot = "Plot3" },
-		{ name = "Glass House", pos = Vector3.new(-325, 83, 337) },
-		{ name = "Factory", pos = Vector3.new(143, 348, 350) },
-		{ name = "Barn", pos = Vector3.new(-234, 84, -311) },
-		{ name = "Blue House", pos = Vector3.new(525, 97, -375), plot = "Plot4" },
-		{ name = "Japanese House", pos = Vector3.new(582, 125, -94), plot = "Plot5" },
-	}
-	local locationNames, locationByName = {}, {}
-	for _, loc in ipairs(locations) do
-		table.insert(locationNames, loc.name)
-		locationByName[loc.name] = loc
-	end
-	local Warp = PlayerTab:AddRightGroupbox("Teleport", "map-pin")
-	safe(function() return Warp:AddDropdown("GalaxyPlayerLocation", {
-		Text = "Place", Values = locationNames, Default = "Spawn", Multi = false, AllowNull = true, Searchable = true,
-		Callback = function(v) state.Location = v end,
-	}) end)
-	local function teleportTo(pos)
-		local r = root()
-		if r and pos then
-			r.CFrame = CFrame.new(pos)
-			r.AssemblyLinearVelocity = Vector3.zero
-			r.AssemblyAngularVelocity = Vector3.zero
-		end
-	end
-	safe(function() return Warp:AddButton({
-		Text = "Teleport",
-		Func = function()
-			local loc = locationByName[state.Location]
-			if loc then teleportTo(loc.pos) end
-		end,
-	}) end)
-	safe(function() return Warp:AddToggle("GalaxyPlayerLoopLocation", {
-		Text = "Loop Teleport to Place", Default = false,
-		Callback = function(on)
-			state.LoopLocation = on
-			disconnect("LoopLocation")
-			if on then
-				conns.LoopLocation = RunService.Heartbeat:Connect(function()
-					local loc = locationByName[state.Location]
-					if loc then teleportTo(loc.pos) end
-				end)
-			end
-		end,
-	}) end)
-	-- Plot（プロット）
-	safe(function() return Warp:AddDivider("Plot") end)
-	local function findPlot()
-		local loc = locationByName[state.Location]
-		if not loc or not loc.plot then return nil end
-		local plots = workspace:FindFirstChild("Plots")
-		if not plots then return nil end
-		local best, bestDist = nil, math.huge
-		for _, child in ipairs(plots:GetChildren()) do
-			local part = child:FindFirstChildWhichIsA("BasePart", true)
-			if part then
-				local d = (part.Position - loc.pos).Magnitude
-				if d < bestDist then best, bestDist = child, d end
-			end
-		end
-		if best and bestDist < 350 then return best end
-		return plots:FindFirstChild(loc.plot)
-	end
-	local function plotOwners(plot)
-		local owners = {}
-		if not plot then return owners end
-		local holder = plot:FindFirstChild("ThisPlotsOwners", true)
-		if not holder then return owners end
-		if holder:IsA("ValueBase") and tostring(holder.Value) ~= "" then
-			table.insert(owners, tostring(holder.Value))
-		end
-		for _, child in ipairs(holder:GetChildren()) do
-			local name = nil
-			if child:IsA("ValueBase") and tostring(child.Value) ~= "" then name = tostring(child.Value)
-			elseif child:IsA("Player") then name = child.Name
-			elseif child.Name ~= "Value" and child.Name ~= "" and not child:IsA("NumberValue") and not child:IsA("IntValue") then name = child.Name end
-			if name and not table.find(owners, name) then table.insert(owners, name) end
-		end
-		return owners
-	end
-	local claiming = false
-	local function claimPlot()
-		if claiming then return end
-		local plot = findPlot()
-		if not plot then notify("Plot not found at this place"); return end
-		local plus = plot:FindFirstChild("PlusGrabPart", true)
-		local grabEvents = ReplicatedStorage:FindFirstChild("GrabEvents")
-		local setOwner = grabEvents and grabEvents:FindFirstChild("SetNetworkOwner")
-		local r = root()
-		if not plus or not setOwner or not r then notify("Plot claim part not found"); return end
-		claiming = true
-		task.spawn(function()
-			local saved = r.CFrame
-			local untilTime = tick() + 3.5
-			while tick() < untilTime do
-				local owners = plotOwners(plot)
-				if table.find(owners, LocalPlayer.Name) or #owners > 0 then break end
-				if r and r.Parent and plus and plus.Parent then
-					r.CFrame = plus.CFrame + Vector3.new(0, 2.5, 0)
-					pcall(function() setOwner:FireServer(plus, plus.CFrame) end)
-				end
-				task.wait(0.08)
-			end
-			pcall(function() if r and r.Parent then r.CFrame = saved end end)
-			claiming = false
-		end)
-	end
-	safe(function() return Warp:AddButton({ Text = "Claim Plot", Func = claimPlot }) end)
-	safe(function() return Warp:AddToggle("GalaxyPlayerAutoClaim", {
-		Text = "Auto Claim Selected Plot", Default = false,
-		Callback = function(on)
-			state.AutoClaim = on
-			if on then claimPlot() end
-		end,
-	}) end)
-	local ownerLabel = safe(function() return Warp:AddLabel("Plot owner: None") end)
-	local countLabel = safe(function() return Warp:AddLabel("Plot players: 0") end)
-	task.spawn(function()
-		while true do
-			task.wait(1)
-			pcall(function()
-				local plot = findPlot()
-				local owners = plotOwners(plot)
-				if ownerLabel.SetText then ownerLabel:SetText("Plot owner: " .. (#owners > 0 and table.concat(owners, ", ") or "None")) end
-				local loc = locationByName[state.Location]
-				local count = 0
-				if loc then
-					for _, plr in ipairs(Players:GetPlayers()) do
-						local c = plr.Character
-						local rr = c and (c:FindFirstChild("saviHRP") or c:FindFirstChild("HumanoidRootPart"))
-						if rr and (rr.Position - loc.pos).Magnitude <= 75 then count += 1 end
-					end
-				end
-				if countLabel.SetText then countLabel:SetText("Plot players: " .. count) end
-				if state.AutoClaim and plot and #owners == 0 and not claiming then claimPlot() end
-			end)
-		end
-	end)
-
-	-- Character
-	local CharacterBox = PlayerTab:AddRightGroupbox("Character", "person-standing")
-	local noclipParts = {}
-	safe(function() return CharacterBox:AddToggle("GalaxyPlayerNoclip", {
-		Text = "Noclip", Default = false,
-		Callback = function(on)
-			state.Noclip = on
-			disconnect("Noclip")
-			if on then
-				conns.Noclip = RunService.Stepped:Connect(function()
-					local c = char()
-					if not c then return end
-					for _, child in ipairs(c:GetChildren()) do
-						if child:IsA("BasePart") and child.CanCollide then
-							noclipParts[child] = true
-							child.CanCollide = false
-						end
-					end
-				end)
-			else
-				for part in pairs(noclipParts) do
-					if part and part.Parent then pcall(function() part.CanCollide = true end) end
-				end
-				table.clear(noclipParts)
-			end
-		end,
-	}):AddKeyPicker("GalaxyPlayerNoclipKey", { Default = "None", Text = "Noclip Key", SyncToggleState = true }) end)
-	safe(function() return CharacterBox:AddToggle("GalaxyPlayerThirdPerson", {
-		Text = "Third Person View", Default = false,
-		Callback = function(on)
-			state.ThirdPerson = on
-			_G.GalaxyThirdPerson = on
-			if on then
-				-- カメラだけ三人称にする（Bodyの部品の透明度は変えない。
-				-- 変えると隠れてる白いブロックまで見えてしまう）
-				LocalPlayer.CameraMode = Enum.CameraMode.Classic
-				local cam = workspace.CurrentCamera
-				if cam then cam.CameraType = Enum.CameraType.Custom end
-				LocalPlayer.CameraMinZoomDistance = 0
-				LocalPlayer.CameraMaxZoomDistance = 100
-			else
-				LocalPlayer.CameraMode = Enum.CameraMode.LockFirstPerson
-				LocalPlayer.CameraMinZoomDistance = 0
-				LocalPlayer.CameraMaxZoomDistance = 0
-			end
-		end,
-	}):AddKeyPicker("GalaxyPlayerThirdPersonKey", { Default = "None", Text = "Third Person Key", SyncToggleState = true }) end)
-	safe(function() return CharacterBox:AddToggle("GalaxyPlayerInfJump", {
-		Text = "Infinite Jump", Default = false,
-		Callback = function(on)
-			state.InfJump = on
-			disconnect("InfJump")
-			if on then
-				conns.InfJump = UserInputService.JumpRequest:Connect(function()
-					local h = humanoid()
-					if state.InfJump and h then h:ChangeState(Enum.HumanoidStateType.Jumping) end
-				end)
-			end
-		end,
-	}):AddKeyPicker("GalaxyPlayerInfJumpKey", { Default = "None", Text = "Infinite Jump Key", SyncToggleState = true }) end)
-
-	-- Player
-	local PlayersBox = PlayerTab:AddRightGroupbox("Player", "users")
-	local function playerNames()
-		local names = {}
-		for _, plr in ipairs(Players:GetPlayers()) do
-			if plr ~= LocalPlayer then
-				table.insert(names, string.format("%s (@%s)", plr.DisplayName, plr.Name))
-			end
-		end
-		table.sort(names)
-		return names
-	end
-	local function selectedPlayer()
-		if not state.TargetPlayer then return nil end
-		local name = state.TargetPlayer:match("@([^%)]+)%)") or state.TargetPlayer
-		return Players:FindFirstChild(name)
-	end
-	local playerDropdown = safe(function() return PlayersBox:AddDropdown("GalaxyPlayerTarget", {
-		Text = "Player", Values = playerNames(), Default = nil, Multi = false, AllowNull = true, Searchable = true,
-		Callback = function(v) state.TargetPlayer = v end,
-	}) end)
-	local function refreshPlayers()
-		pcall(function()
-			if playerDropdown.SetValues then playerDropdown:SetValues(playerNames()) end
-		end)
-	end
-	Players.PlayerAdded:Connect(function() task.wait(0.2); refreshPlayers() end)
-	Players.PlayerRemoving:Connect(function() task.wait(0.1); refreshPlayers() end)
-	task.spawn(function() while true do task.wait(4); refreshPlayers() end end)
-	safe(function() return PlayersBox:AddToggle("GalaxyPlayerSpectate", {
-		Text = "Spectate Player", Default = false,
-		Callback = function(on)
-			state.Spectate = on
-			disconnect("Spectate")
-			if on then
-				conns.Spectate = RunService.RenderStepped:Connect(function()
-					local cam = workspace.CurrentCamera
-					if not cam then return end
-					local target = selectedPlayer()
-					local tc = target and target.Character
-					local th = tc and tc:FindFirstChildOfClass("Humanoid")
-					cam.CameraSubject = th or humanoid()
-				end)
-			else
-				local cam = workspace.CurrentCamera
-				if cam then cam.CameraSubject = humanoid() end
-			end
-		end,
-	}) end)
-	local function teleportToPlayer()
-		local target = selectedPlayer()
-		if not target then notify("Select a player first"); return end
-		local tc = target.Character
-		local tr = tc and (tc:FindFirstChild("saviHRP") or tc:FindFirstChild("HumanoidRootPart") or tc:FindFirstChild("Head"))
-		local r, h = root(), humanoid()
-		if tr and r then
-			if h then h.Sit = false end
-			teleportTo((tr.CFrame * CFrame.new(0, 0, 3)).Position)
-			r.CFrame = tr.CFrame * CFrame.new(0, 0, 3)
-			notify(target.DisplayName .. " - teleported to them")
-		end
-	end
-	safe(function() return PlayersBox:AddButton({ Text = "Teleport to Player", Func = teleportToPlayer }) end)
-	safe(function() return PlayersBox:AddToggle("GalaxyPlayerLoopPlayer", {
-		Text = "Loop Teleport to Player", Default = false,
-		Callback = function(on)
-			state.LoopPlayer = on
-			disconnect("LoopPlayer")
-			if on then
-				conns.LoopPlayer = RunService.Heartbeat:Connect(function()
-					local target = selectedPlayer()
-					local tc = target and target.Character
-					local tr = tc and (tc:FindFirstChild("saviHRP") or tc:FindFirstChild("HumanoidRootPart"))
-					local r, h = root(), humanoid()
-					if tr and r then
-						if h then h.Sit = false end
-						r.CFrame = tr.CFrame * CFrame.new(0, 0, 3)
-						r.AssemblyLinearVelocity = Vector3.zero
-						r.AssemblyAngularVelocity = Vector3.zero
-					end
-				end)
-			end
-		end,
-	}) end)
-
-	-- Coin Farm
-	local CoinBox = PlayerTab:AddRightGroupbox("Coin Farm", "coins")
-	local function slotHandles()
-		local result = {}
-		local slots = workspace:FindFirstChild("Slots")
-		if not slots then return result end
-		local seen = {}
-		local function add(obj)
-			if not obj or seen[obj] then return end
-			seen[obj] = true
-			local handle = nil
-			local slotHandle = obj:FindFirstChild("SlotHandle") or (obj.Name == "SlotHandle" and obj)
-			if slotHandle then
-				if slotHandle:IsA("BasePart") then handle = slotHandle
-				elseif slotHandle:FindFirstChild("Handle") and slotHandle.Handle:IsA("BasePart") then handle = slotHandle.Handle
-				else handle = slotHandle:FindFirstChildWhichIsA("BasePart") end
-			elseif obj:IsA("BasePart") then handle = obj
-			else handle = obj:FindFirstChildWhichIsA("BasePart") end
-			if handle then table.insert(result, { model = obj, handle = handle, slotHandle = slotHandle }) end
-		end
-		for _, child in ipairs(slots:GetChildren()) do add(child) end
-		return result
-	end
-	local function cooldownText()
-		local slots = workspace:FindFirstChild("Slots")
-		if slots then
-			for _, d in pairs(slots:GetDescendants()) do
-				if d:IsA("TextLabel") and d.Name == "TimeText" then return d.Text end
-			end
-		end
-		return "0:00"
-	end
-	local function spinSlot(slot)
-		local grabEvents = ReplicatedStorage:FindFirstChild("GrabEvents")
-		local setOwner = grabEvents and grabEvents:FindFirstChild("SetNetworkOwner")
-		if not setOwner or not slot.handle then return end
-		local cf = slot.handle.CFrame
-		pcall(function() setOwner:FireServer(slot.handle, cf) end)
-		if slot.slotHandle and slot.slotHandle:IsA("BasePart") then
-			pcall(function() setOwner:FireServer(slot.slotHandle, cf) end)
-		end
-	end
-	safe(function() return CoinBox:AddToggle("GalaxyPlayerAutoSpin", {
-		Text = "Auto Spin Slots", Default = false,
-		Callback = function(on)
-			state.AutoSpin = on
-			if not on then return end
-			task.spawn(function()
-				local index = 1
-				while state.AutoSpin do
-					task.wait(1)
-					local slots = slotHandles()
-					if #slots == 0 then continue end
-					if index > #slots then index = 1 end
-					local cd = cooldownText()
-					if cd ~= "0:00" and cd ~= "" then continue end
-					local slot = slots[index]
-					local r = root()
-					if not r or not slot.handle then index += 1; continue end
-					local saved = r.CFrame
-					r.CFrame = slot.handle.CFrame
-					task.wait(0.5)
-					spinSlot(slot)
-					task.wait(0.8)
-					if r and r.Parent then r.CFrame = saved end
-					local spun = false
-					for _ = 1, 8 do
-						task.wait(0.25)
-						local t = cooldownText()
-						if t ~= "0:00" and t ~= "" then spun = true; break end
-					end
-					if spun then
-						notify("Spun a slot")
-						while state.AutoSpin do
-							local t = cooldownText()
-							if t == "0:00" or t == "" then break end
-							task.wait(1)
-						end
-					else
-						index += 1
-						if index > #slots then
-							notify("All slots might be broken")
-							break
-						end
-					end
-				end
-			end)
-		end,
-	}) end)
-	local cooldownLabel = safe(function() return CoinBox:AddLabel("Wait time: --:--") end)
-	task.spawn(function()
-		while true do
-			task.wait(1)
-			pcall(function()
-				if cooldownLabel.SetText then cooldownLabel:SetText("Wait time: " .. cooldownText()) end
-			end)
-		end
-	end)
-
-	-- Animation
-	local animations = {
-		{ name = "Head Throw", id = 35154961 }, { name = "Floating Head", id = 121572214 },
-		{ name = "Crouch", id = 182724289 }, { name = "Crawl", id = 282574440 },
-		{ name = "Dino Walk", id = 204328711 }, { name = "Jumping Jack", id = 429681631 },
-		{ name = "Hero Jump", id = 184574340 }, { name = "Faint", id = 181526230 },
-		{ name = "Float", id = 313762630 }, { name = "Dab", id = 183412246 },
-		{ name = "Spin Dance", id = 429730430 }, { name = "Moon Dance", id = 45834924 },
-		{ name = "Punch", id = 204062532 }, { name = "Bow", id = 204292303 },
-		{ name = "Sword Slash", id = 204295235 }, { name = "Barrel Roll", id = 136801964 },
-		{ name = "Scared", id = 180612465 }, { name = "Arm Spin", id = 259438880 },
-	}
-	local animNames, animByName = {}, {}
-	for _, anim in ipairs(animations) do
-		table.insert(animNames, anim.name)
-		animByName[anim.name] = anim.id
-	end
-	state.AnimName = animNames[1]
-	local currentTrack = nil
-	local function stopAnimation()
-		local h = humanoid()
-		local animator = h and h:FindFirstChildOfClass("Animator")
-		if animator then
-			for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
-				pcall(function() track:Stop(0) end)
-			end
-		end
-		currentTrack = nil
-	end
-	local function playAnimation()
-		local h = humanoid()
-		local animator = h and h:FindFirstChildOfClass("Animator")
-		local id = animByName[state.AnimName]
-		if not animator or not id then return end
-		stopAnimation()
-		local anim = Instance.new("Animation")
-		anim.AnimationId = "rbxassetid://" .. tostring(id)
-		local ok, track = pcall(function() return animator:LoadAnimation(anim) end)
-		if not ok or not track then return end
-		track.Priority = Enum.AnimationPriority.Action
-		track.Looped = true
-		track:Play()
-		track:AdjustSpeed(state.AnimSpeed)
-		currentTrack = track
-	end
-	local AnimBox = PlayerTab:AddLeftGroupbox("Animation", "activity")
-	safe(function() return AnimBox:AddDropdown("GalaxyPlayerAnimation", {
-		Text = "Animation", Values = animNames, Default = 1, Multi = false, Searchable = true,
-		Callback = function(v)
-			state.AnimName = v
-			if state.AnimOn then playAnimation() end
-		end,
-	}) end)
-	safe(function() return AnimBox:AddSlider("GalaxyPlayerAnimSpeed", {
-		Text = "Animation Speed", Default = 1, Min = 1, Max = 100, Rounding = 0,
-		Callback = function(v)
-			state.AnimSpeed = v
-			if currentTrack then pcall(function() currentTrack:AdjustSpeed(v) end) end
-		end,
-	}) end)
-	safe(function() return AnimBox:AddToggle("GalaxyPlayerAnimOn", {
-		Text = "Play Animation", Default = false,
-		Callback = function(on)
-			state.AnimOn = on
-			if on then playAnimation() else stopAnimation() end
-		end,
-	}):AddKeyPicker("GalaxyPlayerAnimKey", { Default = "None", Text = "Animation Key", SyncToggleState = true }) end)
-	LocalPlayer.CharacterAdded:Connect(function()
-		currentTrack = nil
-		if state.AnimOn then task.wait(0.5); playAnimation() end
-	end)
-end
-
--- ⑨ Defenseの機能（XOCU Premiumから持ってきたよ）
-do
-	local LocalPlayer = game:GetService("Players").LocalPlayer
-
-	-- スイッチの状態を覚える箱
-	local ToggleStates = {}
-	local function SetToggleState(flag, value) ToggleStates[flag] = value end
-	local function GetToggleState(flag) return ToggleStates[flag] or false end
-
-	-- リセットする（元のScriptに無かったので作った）
-	local function ResetPlayer(plr)
-		local char = plr and plr.Character
-		local hum = char and char:FindFirstChildOfClass("Humanoid")
-		if hum then hum.Health = 0 end
-	end
-
-	-- XOCUの書き方（CreateToggleなど）をGalaxyのMenuに合わせる変換機
-	local counter = 0
-	local function wrapGroupbox(groupbox)
-		local block = {}
-		local function idx(flag)
-			counter += 1
-			return tostring(flag or "defense") .. "__galaxy" .. counter
-		end
-		local function dummy()
-			local d = { Value = nil }
-			function d:SetValue(v) self.Value = v end
-			function d:Set(v) self.Value = v end
-			function d:GetValue() return self.Value end
-			function d:Refresh() end
-			function d:SetItems() end
-			function d:AddKeyPicker() return d end
-			return d
-		end
-		local function wrapEl(el, values)
-			if not el then return dummy() end
-			local w = { _el = el, _values = values, Value = el.Value }
-			function w:SetValue(v)
-				if self._values then
-					local found = false
-					for _, x in ipairs(self._values) do if x == v then found = true break end end
-					if not found then self.Value = v return end
-				end
-				self.Value = v
-				if el.SetValue then pcall(function() el:SetValue(v) end) end
-				if el.Value ~= nil then self.Value = el.Value end
-			end
-			function w:Set(v) self:SetValue(v) end
-			function w:GetValue() if el.Value ~= nil then return el.Value end return self.Value end
-			function w:Refresh(list)
-				self._values = list
-				if el.SetValues then pcall(function() el:SetValues(list) end) end
-			end
-			function w:SetItems(list) self:Refresh(list) end
-			return w
-		end
-		function block:CreateToggle(info)
-			local ok, el = pcall(function()
-				return groupbox:AddToggle(idx(info.Flag or info.Name), {
-					Text = info.Name, Default = info.Default or false,
-					Tooltip = info.Tooltip, Callback = info.Callback,
-				})
-			end)
-			if not ok then warn("Defense toggle failed:", info.Name, el) return dummy() end
-			return wrapEl(el)
-		end
-		function block:CreateDropdown(info)
-			local values = info.Items or info.List or {}
-			local ok, el = pcall(function()
-				return groupbox:AddDropdown(idx(info.Flag or info.Name), {
-					Text = info.Name, Values = values, Default = info.Default,
-					Multi = false, AllowNull = info.Default == nil,
-					Tooltip = info.Tooltip, Callback = info.Callback,
-				})
-			end)
-			if not ok then warn("Defense dropdown failed:", info.Name, el) return dummy() end
-			return wrapEl(el, values)
-		end
-		function block:CreateButton(info)
-			local ok, el = pcall(function()
-				return groupbox:AddButton({ Text = info.Name, Func = info.Callback, Tooltip = info.Tooltip })
-			end)
-			if not ok then warn("Defense button failed:", info.Name, el) return dummy() end
-			return wrapEl(el)
-		end
-		function block:CreateKeybind(info)
-			local ok, el = pcall(function()
-				local label = groupbox:AddLabel(info.Name)
-				return label:AddKeyPicker(idx(info.Flag or info.Name), {
-					Text = info.Name, Default = info.Default or "None", Mode = "Press",
-					Callback = function() if info.Callback then info.Callback() end end,
-				})
-			end)
-			if not ok then warn("Defense keybind failed:", info.Name, el) return dummy() end
-			return wrapEl(el)
-		end
-		function block:CreateSlider(info)
-			local ok, el = pcall(function()
-				return groupbox:AddSlider(idx(info.Flag or info.Name), {
-					Text = info.Name, Default = info.Default or 0,
-					Min = info.Min or 0, Max = info.Max or 100, Rounding = info.Rounding or 0,
-					Tooltip = info.Tooltip, Callback = info.Callback,
-				})
-			end)
-			if not ok then warn("Defense slider failed:", info.Name, el) return dummy() end
-			return wrapEl(el)
-		end
-		function block:CreateInput(info)
-			local ok, el = pcall(function()
-				return groupbox:AddInput(idx(info.Flag or info.Name), {
-					Text = info.Name, Default = info.Default or "",
-					Placeholder = info.Placeholder, Numeric = info.Numeric,
-					Finished = info.Finished, Tooltip = info.Tooltip, Callback = info.Callback,
-				})
-			end)
-			if not ok then warn("Defense input failed:", info.Name, el) return dummy() end
-			return wrapEl(el)
-		end
-		return block
-	end
-
-	-- Defenseタブの箱（左と右）
-	local DefenseGroup = wrapGroupbox(DefenseTab:AddLeftGroupbox("Defense Main", "shield"))
-	local DefenseExtra = wrapGroupbox(DefenseTab:AddRightGroupbox("Defense Extra", "shield"))
-
-	-- ↓↓ ここからXOCU PremiumのDefenseの準備と機能 ↓↓
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local StarterGui = game:GetService("StarterGui")
-local PS = game:GetService("Players")
-local RS = game:GetService("ReplicatedStorage")
-local R = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
-local Workspace = workspace
-local Player = PS.LocalPlayer
-local Camera = Workspace.CurrentCamera
-local CE = RS:WaitForChild("CharacterEvents", 3)
-local BeingHeld = Player:WaitForChild("IsHeld", 3)
-local StruggleEvent = CE and CE:WaitForChild("Struggle", 5)
-function notify(title, content, duration)
-	Library:Notify({ Title = title or "Notice", Description = content or "", Time = duration or 5 })
-end
-local paintPartsBackup = {}
-local paintConnections = {}
-function deleteAllPaintParts()
-	for _, obj in ipairs(Workspace:GetDescendants()) do
-		if obj:IsA("BasePart") and obj.Name == "PaintPlayerPart" then
-			local clone = obj:Clone()
-			clone.Archivable = true
-			paintPartsBackup[obj:GetDebugId()] = {
-				clone = clone,
-				parent = obj.Parent
-			}
-			obj:Destroy()
-		end
-	end
-end
-local function restorePaintParts()
-	for _, data in pairs(paintPartsBackup) do
-		if data.clone and data.parent then
-			data.clone.Parent = data.parent
-		end
-	end
-	paintPartsBackup = {}
-end
-local function watchNewPaintParts()
-	table.insert(paintConnections, Workspace.DescendantAdded:Connect(function(obj)
-		if obj:IsA("BasePart") and obj.Name == "PaintPlayerPart" then
-			task.defer(function()
-				if obj and obj.Parent then
-					local clone = obj:Clone()
-					clone.Archivable = true
-					paintPartsBackup[obj:GetDebugId()] = {
-						clone = clone,
-						parent = obj.Parent
-					}
-					obj:Destroy()
-				end
-			end)
-		end
-	end))
-end
-local function disconnectWatchers()
-	for _, conn in ipairs(paintConnections) do
-		if conn.Connected then
-			conn:Disconnect()
-		end
-	end
-	paintConnections = {}
-end
-local function setTouchQuery(state)
-	local char = Workspace:FindFirstChild(Player.Name)
-	if not char then
-		return
-	end
-	for _, v in ipairs(char:GetChildren()) do
-		if v:IsA("Part") or v:IsA("BasePart") then
-			v.CanTouch = state
-			v.CanQuery = state
-		end
-	end
-end
-local antiGucciConnection
-local safePosition
-local restoreFrames = 0
-local function spawnBlobman()
-	local args = {
-		[1] = "CreatureBlobman",
-		[2] = CFrame.new(0, 5000000, 0),
-		[3] = Vector3.new(0, 60, 0)
-	}
-	pcall(function()
-		ReplicatedStorage.MenuToys.SpawnToyRemoteFunction:InvokeServer(unpack(args))
-	end)
-	local folder = Workspace:WaitForChild(Player.Name .. "SpawnedInToys", 5)
-	if folder and folder:FindFirstChild("CreatureBlobman") then
-		local blob = folder.CreatureBlobman
-		if blob:FindFirstChild("Head") then
-			blob.Head.CFrame = CFrame.new(0, 50000, 0)
-			blob.Head.Anchored = true
-		end
-		notify("Success", "Spawned a Blobman!", 3)
-	end
-end
-local function startAntiGucci()
-	local character = Player.Character or Player.CharacterAdded:Wait()
-	local humanoid = character:WaitForChild("Humanoid", 5)
-	local rootPart = character:WaitForChild("HumanoidRootPart", 5)
-	safePosition = rootPart.Position
-	local folder = Workspace:FindFirstChild(Player.Name .. "SpawnedInToys")
-	local blob = folder and folder:FindFirstChild("CreatureBlobman")
-	local seat = blob and blob:FindFirstChild("VehicleSeat")
-	if not blob then
-		spawnBlobman()
-		task.wait(0.3)
-		folder = Workspace:FindFirstChild(Player.Name .. "SpawnedInToys")
-		blob = folder and folder:FindFirstChild("CreatureBlobman")
-		seat = blob and blob:FindFirstChild("VehicleSeat")
-	end
-	if seat and seat:IsA("VehicleSeat") then
-		rootPart.CFrame = seat.CFrame + Vector3.new(0, 2, 0)
-		seat:Sit(humanoid)
-	end
-	humanoid:GetPropertyChangedSignal("Jump"):Connect(function()
-		if humanoid.Jump and humanoid.Sit then
-			restoreFrames = 15
-			safePosition = rootPart.Position
-		end
-	end)
-	if antiGucciConnection then
-		antiGucciConnection:Disconnect()
-	end
-	antiGucciConnection = R.Heartbeat:Connect(function()
-		if not rootPart or not humanoid then
-			return
-		end
-		ReplicatedStorage.CharacterEvents.RagdollRemote:FireServer(rootPart, 0)
-		if restoreFrames > 0 then
-			rootPart.CFrame = CFrame.new(safePosition)
-			restoreFrames = restoreFrames - 1
-		end
-	end)
-	task.spawn(function()
-		while humanoid.Sit do
-			task.wait(1)
-		end
-		task.wait(0.5)
-		rootPart.CFrame = CFrame.new(safePosition)
-	end)
-end
-local function stopAntiGucci()
-	if antiGucciConnection then
-		antiGucciConnection:Disconnect()
-		antiGucciConnection = nil
-	end
-	-- Unsit humanoid first so the server releases the seat
-	local char = Player.Character
-	local hum = char and char:FindFirstChild("Humanoid")
-	if hum then
-		hum.Sit = false
-		pcall(function() hum:ChangeState(Enum.HumanoidStateType.GettingUp) end)
-	end
-	local blobFolder = Workspace:FindFirstChild(Player.Name .. "SpawnedInToys")
-	if blobFolder and blobFolder:FindFirstChild("CreatureBlobman") then
-		local blob = blobFolder.CreatureBlobman
-		-- Fire server-side destroy remote so it fully removes server-side
-		pcall(function()
-			pcall(function() ReplicatedStorage.MenuToys.DestroyToy:FireServer(blob) end)
-		end)
-		task.wait(0.1)
-		-- Fallback local destroy in case remote didn't work
-		if blob and blob.Parent then
-			blob:Destroy()
-		end
-	end
-end
-local antiGucciConnectionTrain
-local safePositionTrain
-local restoreFramesTrain = 0
-local function startAntiGucciTrain()
-	local character = Player.Character or Player.CharacterAdded:Wait()
-	local humanoid = character:WaitForChild("Humanoid", 5)
-	local rootPart = character:WaitForChild("HumanoidRootPart", 5)
-	safePositionTrain = rootPart.Position
-	local folder = (workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("AlwaysHereTweenedObjects"))
-	local train = folder and folder:FindFirstChild("Train")
-	local seat
-	if train then
-		for _, d in ipairs(train:GetDescendants()) do
-			if d:IsA("Seat") then
-				seat = d
-				break
-			end
-		end
-	end
-	if seat then
-		rootPart.CFrame = seat.CFrame + Vector3.new(0, 2, 0)
-		seat:Sit(humanoid)
-	end
-	humanoid:GetPropertyChangedSignal("Jump"):Connect(function()
-		if humanoid.Jump and humanoid.Sit then
-			restoreFramesTrain = 15
-			safePositionTrain = rootPart.Position
-		end
-	end)
-	if antiGucciConnectionTrain then
-		antiGucciConnectionTrain:Disconnect()
-	end
-	antiGucciConnectionTrain = R.Heartbeat:Connect(function()
-		if not rootPart or not humanoid then
-			return
-		end
-		ReplicatedStorage.CharacterEvents.RagdollRemote:FireServer(rootPart, 0)
-		if restoreFramesTrain > 0 then
-			rootPart.CFrame = CFrame.new(safePositionTrain)
-			restoreFramesTrain = restoreFramesTrain - 1
-		end
-	end)
-	task.spawn(function()
-		while humanoid.Sit do
-			task.wait(1)
-		end
-		task.wait(0.5)
-		rootPart.CFrame = CFrame.new(safePositionTrain)
-	end)
-end
-local function stopAntiGucciTrain()
-	if antiGucciConnectionTrain then
-		antiGucciConnectionTrain:Disconnect()
-		antiGucciConnectionTrain = nil
-	end
-	local trainFolder = (workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("AlwaysHereTweenedObjects"))
-	if trainFolder and trainFolder:FindFirstChild("Train") then
-		ResetPlayer(game.Players.LocalPlayer)
-	end
-end
-
-local antiGrabExplosionConn, antiGrabHeldConn, antiGrabStruggleConn, antiGrabHumConn, antiGrabAnchorConn
-local antiGrabRootCF, antiGrabRootPos, antiGrabHardFreeze = nil, nil, false
-local function antiGrabUnfreeze(char)
-	local hrp = char and char:FindFirstChild("HumanoidRootPart")
-	if hrp then
-		hrp.Anchored = false
-		if hrp:FindFirstChild("FreezeJoint") then
-			hrp.FreezeJoint:Destroy()
-		end
-	end
-	antiGrabHardFreeze = false
-	if antiGrabAnchorConn then
-		antiGrabAnchorConn:Disconnect()
-		antiGrabAnchorConn = nil
-	end
-end
-local function antiGrabFreezeInPlace(char)
-	local hrp = char and char:FindFirstChild("HumanoidRootPart")
-	if not hrp then
-		return
-	end
-	antiGrabRootCF = hrp.CFrame
-	antiGrabRootPos = hrp.Position
-	antiGrabHardFreeze = true
-	if not hrp:FindFirstChild("FreezeJoint") then
-		local align = Instance.new("AlignPosition")
-		align.Name = "FreezeJoint"
-		align.Mode = Enum.PositionAlignmentMode.OneAttachment
-		align.MaxForce = 1e6
-		align.MaxVelocity = 0
-		align.Responsiveness = 200
-		local att = Instance.new("Attachment", hrp)
-		align.Attachment0 = att
-		align.Position = antiGrabRootPos
-		align.Parent = hrp
-	end
-	antiGrabAnchorConn = R.Heartbeat:Connect(function()
-		if antiGrabHardFreeze and hrp then
-			hrp.AssemblyLinearVelocity = Vector3.zero
-			hrp.AssemblyAngularVelocity = Vector3.zero
-			hrp.CFrame = antiGrabRootCF
-		end
-	end)
-end
-local function antiGrabReconnect()
-	local char = Player.Character or Player.CharacterAdded:Wait()
-	local hum = char:WaitForChild("Humanoid", 5)
-	local hrp = char:WaitForChild("HumanoidRootPart", 5)
-	local fp = hrp:FindFirstChild("FirePlayerPart")
-	if fp then
-		fp:Destroy()
-	end
-	if antiGrabHumConn then
-		antiGrabHumConn:Disconnect()
-	end
-	antiGrabHumConn = hum.Changed:Connect(function(p)
-		if p == "Sit" and hum.Sit then
-			if not (hum.SeatPart and tostring(hum.SeatPart.Parent) == "CreatureBlobman") then
-				hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
-				hum.Sit = false
-			end
-		end
-	end)
-end
-do
-    local Players = game:GetService("Players")
-    local ReplicatedStorage = game:GetService("ReplicatedStorage")
-    local RunService = game:GetService("RunService")
-    local ContextActionService = game:GetService("ContextActionService")
-    local LocalPlayer = Players.LocalPlayer
-
-    -- Localized state management (replaces getgenv and ACGE)
-    local antiGrabActive = false
-    local antiGrabConnection = nil
-    local spawnTick = nil
-
-    DefenseGroup:CreateToggle({
-        Name = "No-Sit Gucci (Anti-Grab)",
-        Flag = "SeatlessGucciAntiGrab",
-        Default = false,
-        Callback = function(Value)
-            if SetToggleState then SetToggleState("SeatlessGucciAntiGrab", Value) end
-            antiGrabActive = Value
-
-            if Value then
-                if not antiGrabConnection then
-                    antiGrabConnection = RunService.RenderStepped:Connect(function()
-                        if not antiGrabActive then return end
-                        
-                        local char = LocalPlayer.Character
-                        if not char then return end
-
-                        local hum = char:FindFirstChild("Humanoid")
-                        local root = char:FindFirstChild("HumanoidRootPart")
-                        local myToys = workspace:FindFirstChild(LocalPlayer.Name .. "SpawnedInToys")
-                        local ocarina = myToys and myToys:FindFirstChild("InstrumentWoodwindOcarina")
-                        
-                        if ocarina then
-                            -- Check if we are currently being grabbed
-                            for _, prt in ipairs(char:GetChildren()) do
-                                local owner = prt:FindFirstChild("PartOwner")
-                                if owner and owner.Value ~= "" then
-                                    local holdPart = ocarina:FindFirstChild("HoldPart")
-                                    local holdFunc = holdPart and holdPart:FindFirstChild("HoldItemRemoteFunction")
-                                    
-                                    if holdFunc then
-                                        task.spawn(function()
-                                            pcall(function() holdFunc:InvokeServer(ocarina, char) end)
-                                        end)
-
-                                        local menuToys = ReplicatedStorage:FindFirstChild("MenuToys")
-                                        local destroyToy = menuToys and menuToys:FindFirstChild("DestroyToy")
-                                        if destroyToy then
-                                            pcall(function() destroyToy:FireServer(ocarina) end)
-                                        end
-                                        
-                                        if hum then
-                                            hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
-                                            hum.AutoRotate = true
-                                            if hum.Sit then
-                                                hum.Sit = false
-                                            end
-                                        end
-
-                                        pcall(function()
-                                            ContextActionService:UnbindAction("Escape")
-                                            ContextActionService:UnbindAction("JumpRemover")
-                                        end)
-                                        
-                                        owner.Value = ""
-                                    end
-                                end
-                            end
-                        else
-                            -- Spawn logic if Ocarina doesn't exist
-                            local canSpawn = LocalPlayer:FindFirstChild("CanSpawnToy")
-                            if canSpawn and canSpawn.Value and not spawnTick then
-                                spawnTick = tick()
-                                task.spawn(function()
-                                    local menuToys = ReplicatedStorage:FindFirstChild("MenuToys")
-                                    local spawnFunc = menuToys and menuToys:FindFirstChild("SpawnToyRemoteFunction")
-                                    if spawnFunc then
-                                        pcall(function()
-                                            spawnFunc:InvokeServer(
-                                                "InstrumentWoodwindOcarina",
-                                                CFrame.new(1e5, 1e5, 1e5),
-                                                Vector3.zero
-                                            )
-                                        end)
-                                    end
-                                end)
-                            elseif spawnTick and tick() - spawnTick > 1 and not (myToys and myToys:FindFirstChild("InstrumentWoodwindOcarina")) then
-                                spawnTick = nil
-                            end
-
-                            -- Grab escape fallback
-                            local grabbed = false
-                            for _, prt in ipairs(char:GetChildren()) do
-                                local owner = prt:FindFirstChild("PartOwner")
-                                if owner and owner.Value ~= "" then
-                                    grabbed = true
-                                    break
-                                end
-                            end
-
-                            if grabbed then
-                                local charEvents = ReplicatedStorage:FindFirstChild("CharacterEvents")
-                                if charEvents then
-                                    local struggle = charEvents:FindFirstChild("Struggle")
-                                    local ragdollRemote = charEvents:FindFirstChild("RagdollRemote")
-                                    
-                                    if struggle then pcall(function() struggle:FireServer(LocalPlayer) end) end
-                                    if ragdollRemote and root then pcall(function() ragdollRemote:FireServer(root, 0) end) end
-                                end
-                                
-                                if hum and type(stopOcarinaAnim) == "function" then
-                                    pcall(stopOcarinaAnim, hum)
-                                end
-                            end
-                        end
-
-                        if hum and type(stopOcarinaAnim) == "function" then
-                            pcall(stopOcarinaAnim, hum)
-                        end
-                    end)
-                end
-            else
-                if antiGrabConnection then
-                    antiGrabConnection:Disconnect()
-                    antiGrabConnection = nil
-                end
-            end
-        end
-    })
-end
-local autoStruggleConn = nil
-local AntiGrabEnabled = false
-local HeldConnection = nil
-
-do
-    local RunService = game:GetService("RunService")
-    local AntiGrab = false
-    local AntiGrabProc = false
-    local AGWalk = false
-    local Cons = {}
-    
-    local function DiscAll()
-        for k, v in pairs(Cons) do
-            if v then v:Disconnect() end
-        end
-        table.clear(Cons)
-    end
-
-    local function ApplyAntiGrab(char)
-        if not char or not AntiGrab then return end
-        
-        local hrp = char:WaitForChild("HumanoidRootPart", 5)
-        local hum = char:WaitForChild("Humanoid", 5)
-        local head = char:WaitForChild("Head", 5)
-        local torso = char:WaitForChild("Torso", 5) or char:WaitForChild("UpperTorso", 5)
-        if not (hrp and hum and head and torso) then return end
-
-        local beingHeld = char:FindFirstChild("BeingHeld")
-        local wasRagdolled = false
-
-        Cons["AGCFrameLimbing"] = RunService.Heartbeat:Connect(function()
-            local ragdolled = hum:FindFirstChild("Ragdolled")
-            
-            if ragdolled and ragdolled.Value then
-                wasRagdolled = true
-                local leftArm = char:FindFirstChild("Left Arm")
-                local rightArm = char:FindFirstChild("Right Arm")
-                local leftLeg = char:FindFirstChild("Left Leg")
-                local rightLeg = char:FindFirstChild("Right Leg")
-
-                if leftArm then leftArm.CFrame = torso.CFrame * CFrame.new(-1.5, 0, 0); leftArm.CanCollide = false end
-                if rightArm then rightArm.CFrame = torso.CFrame * CFrame.new(1.5, 0, 0); rightArm.CanCollide = false end
-                if leftLeg then leftLeg.CFrame = torso.CFrame * CFrame.new(-0.5, -2, 0); leftLeg.CanCollide = false end
-                if rightLeg then rightLeg.CFrame = torso.CFrame * CFrame.new(0.5, -2, 0); rightLeg.CanCollide = false end
-            elseif wasRagdolled then
-                wasRagdolled = false
-                local limbs = {"Left Arm", "Right Arm", "Left Leg", "Right Leg"}
-                for _, limbName in ipairs(limbs) do
-                    local limb = char:FindFirstChild(limbName)
-                    if limb then limb.CanCollide = true end
-                end
-            end
-        end)
-
-        Cons["AGHead"] = head.ChildAdded:Connect(function(PartOwner)
-            if PartOwner.Name == "PartOwner" then
-                if not AntiGrabProc then
-                    AntiGrabProc = true
-                    hum.Sit = false
-                    
-                    pcall(function() StruggleEvent:FireServer(Player) end)
-                    
-                    task.spawn(function() 
-                        while (head and head:FindFirstChild("PartOwner")) or (beingHeld and beingHeld.Value) do
-                            pcall(function() StruggleEvent:FireServer(Player) end)
-                            pcall(function() ReplicatedStorage.CharacterEvents.RagdollRemote:FireServer(hrp, 0) end)
-                            task.wait()
-                        end
-                    end)
-                    
-                    task.spawn(function()
-                        hrp.Anchored = true
-                        if not AGWalk then
-                            AGWalk = true
-                            pcall(function()
-                                while (head and head:FindFirstChild("PartOwner")) or (beingHeld and beingHeld.Value) do
-                                    hrp.CFrame = hrp.CFrame + hum.MoveDirection * 0.43
-                                    task.wait()
-                                end
-                            end)
-                        end
-                        hrp.Anchored = false
-                        AntiGrabProc = false
-                        AGWalk = false
-                    end)
-                end
-            end
-        end)
-        
-        local weldHRP = hrp:WaitForChild("WeldHRP", 5)
-        if weldHRP then
-            Cons["AGWeld"] = weldHRP.Changed:Connect(function()
-                if hrp.WeldHRP.Enabled then
-                    task.spawn(function()
-                        while hrp.WeldHRP.Enabled and task.wait() do
-                            hum.Sit = false
-                            hum.AutoRotate = true
-                            hum.HipHeight = 0
-                            pcall(function() head.CFrame = hrp.CFrame + Vector3.new(0, 1.35, 0) end)
-                        end
-                        hum.HipHeight = 0
-                    end)
-                end
-            end)
-        end
-    end
-
-    DefenseGroup:CreateToggle({
-        Name = "Anti-Grab Strongest",
-        Flag = "AntiGrab",
-        Default = false,
-        Callback = function(Value)
-            AntiGrab = Value
-            DiscAll()
-            
-            if AntiGrab then
-                ApplyAntiGrab(Player.Character)
-                Cons["AGChar"] = Player.CharacterAdded:Connect(ApplyAntiGrab)
-            else
-                local char = Player.Character
-                if char then
-                    local hrp = char:FindFirstChild("HumanoidRootPart")
-                    if hrp then hrp.Anchored = false end
-                    
-                    local limbs = {"Left Arm", "Right Arm", "Left Leg", "Right Leg"}
-                    for _, limbName in ipairs(limbs) do
-                        local limb = char:FindFirstChild(limbName)
-                        if limb then limb.CanCollide = true end
-                    end
-                end
-            end
-        end
-    })
-end
-
-RunService = game:GetService('RunService')
-Players = game:GetService('Players')
-ReplicatedStorage = game:GetService('ReplicatedStorage')
-local _dummyRemote = { FireServer = function() end, InvokeServer = function() end }
-local _menuToys = ReplicatedStorage:FindFirstChild("MenuToys")
-DestroyToy = (_menuToys and _menuToys:FindFirstChild("DestroyToy")) or _dummyRemote
-SpawnToyRemoteFunction = (_menuToys and _menuToys:FindFirstChild("SpawnToyRemoteFunction")) or _dummyRemote
-GrabEvents = ReplicatedStorage:FindFirstChild("GrabEvents")
-SetNetworkOwner = (GrabEvents and GrabEvents:FindFirstChild("SetNetworkOwner")) or _dummyRemote
-CharacterEvents = ReplicatedStorage:FindFirstChild("CharacterEvents")
-RagdollRemote = (CharacterEvents and CharacterEvents:FindFirstChild("RagdollRemote")) or _dummyRemote
-GUE = false
-GUTYPE = 'CreatureBlobman'
-inexistance = {}
-
-local itm
-local sp
-local sv
-local humconnection
-local LocalPlayer = game.Players.LocalPlayer
-
-local gucciTypes = {
-    ['Blobman'] = 'CreatureBlobman',
-    ['Tractor'] = 'TractorGreen',
-    ['Santa Sleigh'] = 'SantaSleigh'
-}
-
-local selectedGucciType = 'CreatureBlobman'
-
-function getCharParts()
-    local char = LocalPlayer.Character
-    if not char then
-        return nil, nil
-    end
-    return char:FindFirstChild('Humanoid'), char:FindFirstChild('HumanoidRootPart')
-end
-
-hum, hrp = getCharParts()
-
-local characterAddedConnection
-gucciRunning = false
-
-function diddle()
-    if itm then
-        for _, prt in pairs(itm:GetChildren())do
-            if prt:IsA('BasePart') then
-                prt.CanCollide = false
-            end
-        end
-    end
-    hrp.CFrame = sp
-    hrp.AssemblyLinearVelocity = sv
-    hum:GetPropertyChangedSignal('SeatPart'):Once(diddle)
-end
-
-function checkgrab(part)
-    pcall(function()
-        SetNetworkOwner:FireServer(part, part.CFrame)
-    end)
-end
-
-function gucciblob()
-    if gucciRunning then
-        return
-    end
-    gucciRunning = true
-
-    local guccion = false
-    local tickyticky = tick()
-
-    while GUE do
-        hum, hrp = getCharParts()
-
-        if hum and hrp then
-            local dt = tick() - tickyticky
-            tickyticky = tick()
-
-            if itm and itm:FindFirstChild('VehicleSeat') then
-                local occupant = itm.VehicleSeat.Occupant
-                if occupant and occupant ~= hum then
-                    task.spawn(function()
-                        DestroyToy:FireServer(itm)
-                    end)
-                    itm = nil
-                    guccion = false
-                    inexistance = {}
-                    task.wait(0.1)
-                    if LocalPlayer.CanSpawnToy.Value then
-                        task.spawn(function()
-                            SpawnToyRemoteFunction:InvokeServer(selectedGucciType, hrp.CFrame * CFrame.new(0, 100000000, 10), Vector3.new(0, 0, 0))
-                        end)
-                    end
-                    task.wait()
-                    continue
-                end
-            end
-
-            if itm and itm.Parent and not ((itm:FindFirstChild('HumanoidRootPart') or itm:FindFirstChild('SoundPart')) and itm:FindFirstChild('VehicleSeat') and (not itm.VehicleSeat.Occupant or itm.VehicleSeat.Occupant ~= hum) or inexistance[itm] < 1) then
-                task.spawn(function()
-                    DestroyToy:FireServer(itm)
-                end)
-            else
-                local toyFolder = workspace:FindFirstChild(LocalPlayer.Name .. 'SpawnedInToys')
-                itm = toyFolder and toyFolder:FindFirstChild(selectedGucciType)
-            end
-
-            if not sp or not hum.SeatPart then
-                sp = hrp.CFrame
-                sv = hrp.AssemblyLinearVelocity
-            end
-
-            if humconnection ~= hum then
-                humconnection = hum
-                hum:GetPropertyChangedSignal('SeatPart'):Once(diddle)
-            end
-
-            local wait = true
-
-            if itm then
-                inexistance[itm] = (inexistance[itm] or 0) + dt
-
-                if (itm:FindFirstChild('HumanoidRootPart') or itm:FindFirstChild('SoundPart')) and itm:FindFirstChild('VehicleSeat') and (not itm.VehicleSeat.Occupant or itm.VehicleSeat.Occupant == hum) then
-                    if not guccion then
-                        (itm:FindFirstChild('HumanoidRootPart') or itm:FindFirstChild('SoundPart')).AssemblyLinearVelocity = Vector3.new(0, 0, 0)
-                    end
-
-                    local diddy = itm.VehicleSeat
-                    diddy.Parent = nil
-                    diddy.Parent = itm
-
-                    if not checkgrab(itm) and (hrp.CFrame.Position - (itm:FindFirstChild('HumanoidRootPart') or itm:FindFirstChild('SoundPart')).CFrame.Position).Magnitude < 28 then
-                        for _, prt in pairs(itm:GetChildren())do
-                            if prt:IsA('BasePart') and prt.CanQuery then
-                                SetNetworkOwner:FireServer(prt, CFrame.lookAt(hrp.CFrame.Position, prt.CFrame.Position))
-                            end
-                        end
-                    end
-
-                    if not hum.SeatPart then
-                        hum.Sit = false
-                    else
-                        wait = false
-                        task.wait()
-                    end
-
-                    if hrp and hum and (itm:FindFirstChild('HumanoidRootPart') or itm:FindFirstChild('SoundPart')) and itm:FindFirstChild('VehicleSeat') and (not itm.VehicleSeat.Occupant or itm.VehicleSeat.Occupant == hum) then
-                        local ragdolled = hum:FindFirstChild('Ragdolled')
-                        if ragdolled and ragdolled.Value then
-                            guccion = false
-                        end
-
-                        if itm.VehicleSeat.Occupant == hum then
-                            guccion = true
-                        elseif not guccion then
-                            task.wait()
-                            wait = false
-                            if (itm:FindFirstChild('HumanoidRootPart') or itm:FindFirstChild('SoundPart')) and itm:FindFirstChild('VehicleSeat') and (not itm.VehicleSeat.Occupant or itm.VehicleSeat.Occupant == hum) then
-                                local ragdolled2 = hum:FindFirstChild('Ragdolled')
-                                if not ragdolled2 or not ragdolled2.Value then
-                                    itm.VehicleSeat:Sit(hum)
-                                    RagdollRemote:FireServer(hrp, 0.016)
-                                end
-                            end
-                        end
-
-                        if guccion then
-                            (itm:FindFirstChild('HumanoidRootPart') or itm:FindFirstChild('SoundPart')).AssemblyLinearVelocity = Vector3.new(0, 1e15, 0)
-                        else
-                            if inexistance[itm] >= game.Stats.Network.ServerStatsItem['Data Ping']:GetValue() / 250 then
-                                task.spawn(function()
-                                    DestroyToy:FireServer(itm)
-                                end)
-                                hum.Sit = true
-                            end
-                        end
-                    end
-                else
-                    if guccion then
-                        hum.Sit = true
-                    end
-                    guccion = false
-                    if inexistance[itm] >= 1 then
-                        task.spawn(function()
-                            DestroyToy:FireServer(itm)
-                        end)
-                        if LocalPlayer.CanSpawnToy.Value then
-                            task.spawn(function()
-                                SpawnToyRemoteFunction:InvokeServer(selectedGucciType, hrp.CFrame * CFrame.new(0, 100000000, 10), Vector3.new(0, 0, 0))
-                            end)
-                        end
-                    end
-                end
-            else
-                if guccion then
-                    guccion = false
-                    hum.Sit = true
-                end
-                if LocalPlayer.CanSpawnToy.Value then
-                    task.spawn(function()
-                        SpawnToyRemoteFunction:InvokeServer(selectedGucciType, hrp.CFrame * CFrame.new(0, 100000000, 10), Vector3.new(0, 0, 0))
-                    end)
-                end
-            end
-
-            if wait then
-                task.wait()
-                hum.Sit = false
-            end
-        else
-            task.wait()
-        end
-    end
-    gucciRunning = false
-end
-
-function onCharacterAdded(char)
-    if not GUE then
-        return
-    end
-    if itm and itm.Parent then
-        task.spawn(function()
-            DestroyToy:FireServer(itm)
-        end)
-    end
-    itm = nil
-    inexistance = {}
-    humconnection = nil
-    sp = nil
-    sv = nil
-    gucciRunning = false
-
-    char:WaitForChild('Humanoid', 10)
-    char:WaitForChild('HumanoidRootPart', 10)
-
-    hum, hrp = getCharParts()
-    task.wait(0.5)
-    task.spawn(gucciblob)
-end
-
-if characterAddedConnection then
-    characterAddedConnection:Disconnect()
-end
-
-characterAddedConnection = LocalPlayer.CharacterAdded:Connect(onCharacterAdded)
-
-DefenseGroup:CreateDropdown({
-    Name = "Gucci Type",
-    Items = {"Blobman", "Tractor", "Santa Sleigh"},
-    Default = "Blobman",
-    Callback = function(Value)
-        selectedGucciType = gucciTypes[Value] or 'CreatureBlobman'
-    end
-})
-
-DefenseGroup:CreateToggle({
-    Name = "[Gucci] Anti-Grab",
-    Tooltip = 'Nobody can touch you',
-    Default = false,
-    Callback = function(Value)
-        GUE = Value
-        if Value then
-            task.spawn(gucciblob)
-        else
-            if itm and itm.Parent then
-                task.spawn(function()
-                    DestroyToy:FireServer(itm)
-                end)
-            end
-            itm = nil
-        end
-    end
-})
-
-local autoGucciActiveTrain =  false
-DefenseGroup:CreateToggle({
-	Name = "Anti-Gucci (Train)",
-        Flag = "Anti Gucci (Train)",
-	Default = false,
-	Callback = function(Value)
-        SetToggleState("Anti Gucci (Train)", Value)
-		autoGucciActiveTrain = Value
-		if Value then
-			startAntiGucciTrain()
-			notify("System", "Gucci Active", 3)
-			task.spawn(function()
-				while autoGucciActiveTrain do
-					local trainFolder = (workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("AlwaysHereTweenedObjects"))
-					local trainExists = trainFolder and trainFolder:FindFirstChild("Train")
-					if not trainExists then
-						stopAntiGucciTrain()
-						notify("System", "Train is gone", 3)
-						local retries = 0
-						repeat
-							task.wait(0.2)
-							retries = retries + 1
-							trainFolder = (workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("AlwaysHereTweenedObjects"))
-						until (trainFolder and trainFolder:FindFirstChild("Train")) or retries > 25 or not autoGucciActiveTrain
-						if autoGucciActiveTrain and trainFolder and trainFolder:FindFirstChild("Train") then
-							startAntiGucciTrain()
-							notify("System", "Train is back", 3)
-						end
-					end
-					task.wait(0.5)
-				end
-			end)
-		else
-			autoGucciActiveTrain = false
-			stopAntiGucciTrain()
-			notify("System", "Turned Gucci off", 3)
-		end
-	end
-})
-
--- Anti Ragdoll (On Blob)
-do
-    local AntiRagBlob = false
-    local RagdolledSit = false
-    local Cons = {}
-
-    local function ApplyAntiRagdoll(char)
-        if not char or not AntiRagBlob then return end
-        
-        local hum = char:WaitForChild("Humanoid", 5)
-        local HRP = char:WaitForChild("HumanoidRootPart", 5)
-        if not (hum and HRP) then return end
-        
-        if Cons["ARSeat"] then Cons["ARSeat"]:Disconnect() end
-        Cons["ARSeat"] = hum:GetPropertyChangedSignal("SeatPart"):Connect(function()
-            if hum.SeatPart and hum.SeatPart.Parent and hum.SeatPart.Parent.Name == "CreatureBlobman" and not RagdolledSit then
-                RagdolledSit = true
-                local Seat = hum.SeatPart
-                while not hum.Sit do task.wait() end
-                
-                ReplicatedStorage.CharacterEvents.RagdollRemote:FireServer(HRP, 3)
-                
-                local ragdolledVal = hum:FindFirstChild("Ragdolled")
-                while ragdolledVal and not ragdolledVal.Value and not hum.Sit do task.wait() end
-                
-                task.wait(0.4)
-                hum.Sit = false
-                Seat:Sit(hum)
-                
-                task.delay(0.25, function()
-                    while hum and hum.SeatPart do
-                        ReplicatedStorage.CharacterEvents.RagdollRemote:FireServer(HRP, 1)
-                        task.wait(0.05)
-                    end
-                    RagdolledSit = false
-                end)
-            end
-        end)
-    end
-
-    DefenseGroup:CreateToggle({
-        Name = "Anti-Ragdoll (On Blob)",
-        Flag = "AntiRagdoll",
-        Default = false,
-        Callback = function(Value)
-            AntiRagBlob = Value
-            RagdolledSit = false
-            
-            if Cons["ARChar"] then Cons["ARChar"]:Disconnect() end
-            if Cons["ARSeat"] then Cons["ARSeat"]:Disconnect() end
-            
-            if AntiRagBlob then
-                ApplyAntiRagdoll(Player.Character)
-                Cons["ARChar"] = Player.CharacterAdded:Connect(ApplyAntiRagdoll)
-            end
-        end
-    })
-end
-
-
-DefenseGroup:CreateToggle({
-    Name = "Anti-Snowball",
-    Flag = "LoopRagdoll",
-    Default = false,
-    Callback = function(Value)
-        SetToggleState("LoopRagdoll", Value)
-        loopRagdoll = Value
-        
-        if Value then
-            task.spawn(function()
-                while loopRagdoll and task.wait(0.05) do
-                    pcall(function()
-                        local char = Player.Character
-                        local hrp = char and char:FindFirstChild("HumanoidRootPart")
-                        if hrp then
-                            ReplicatedStorage.CharacterEvents.RagdollRemote:FireServer(hrp, 0.5)
-                        end
-                    end)
-                end
-            end)
-        end
-    end
-})
-antiblob = false
-antiblobConnection = nil
-truePosPart = nil
-
-DefenseGroup:CreateToggle({
-    Name = "Auto Reset",
-        Flag = "Auto Reset",
-    Default = false,
-    Callback = function(v)
-        SetToggleState("Auto Reset", Value)
-        -- Clear old connection
-        if _G.AutoResetCon then _G.AutoResetCon:Disconnect() end
-
-        if v then
-            _G.AutoResetCon = game:GetService("ReplicatedStorage").GameCorrectionEvents.GameCorrectionsNotify.OnClientEvent:Connect(function(r)
-                if r == "Flying" then
-                    local char = game:GetService("Players").LocalPlayer.Character
-                    local hum = char and char:FindFirstChildOfClass("Humanoid")
-                    
-                    if hum then
-                        Library:Notify("Auto Reset [Anti-Ban]", 4)
-                        -- Break Joint/Health is more reliable for "Defense" than ChangeState
-                        char:BreakJoints() 
-                        hum.Health = 0
-                    end
-                end
-            end)
-        end
-    end
-})
-DefenseGroup:CreateToggle({
-    Name = "Auto Leave",
-    Flag = "Auto Leave",
-    Default = false,
-    Callback = function(v)
-        SetToggleState("Auto Leave", v)
-        
-        -- Clear old connection to prevent memory leaks or duplicate firing
-        if _G.AutoLeaveCon then _G.AutoLeaveCon:Disconnect() end
-
-        if v then
-            local warnTimestamps = {} -- Table to track when warnings happen
-
-            _G.AutoLeaveCon = game:GetService("ReplicatedStorage").GameCorrectionEvents.GameCorrectionsNotify.OnClientEvent:Connect(function(r)
-                if r == "Flying" then
-                    local currentTime = os.clock()
-                    table.insert(warnTimestamps, currentTime)
-
-                    -- Clean up timestamps that are older than 1 second
-                    for i = #warnTimestamps, 1, -1 do
-                        if currentTime - warnTimestamps[i] > 1 then
-                            table.remove(warnTimestamps, i)
-                        end
-                    end
-
-                    -- If 3 or more warnings happened in the last second, auto-leave
-                    if #warnTimestamps >= 3 then
-                        game:GetService("Players").LocalPlayer:Kick("XOCU Safety: Disconnected to prevent ban.")
-                    end
-                end
-            end)
-        end
-    end
-})
-DefenseGroup:CreateToggle({
-    Name = "Anti-Fall",
-        Flag = "Anti Void",
-    Default = false,
-    Callback = function(v)
-        SetToggleState("Anti Void", Value)
-        if v then
-            workspace.FallenPartsDestroyHeight = 0/0
-        else
-            workspace.FallenPartsDestroyHeight = -100
-        end
-    end
-})
-
-local RunService = game:GetService("RunService")
-local plr = game:GetService("Players").LocalPlayer
-local rs = game:GetService("ReplicatedStorage")
-
-local notifyCooldowns = {}
-local AntiBlobConnection = nil
-local AntiBlobT = false
-
-function CheckBlob(blob, myHRP, myAttach, humanoid, source)
-    local script = blob:FindFirstChild("BlobmanSeatAndOwnerScript")
-    if not script then return end
-
-    for _, side in ipairs({"Left", "Right"}) do
-        local detector = blob:FindFirstChild(side .. "Detector")
-        if not detector then continue end
-
-        local weld = detector:FindFirstChild(side .. "Weld")
-        local align = detector:FindFirstChild(side .. "AlignOrientation")
-
-        if weld and weld:IsA("AlignPosition") and weld.Attachment0 == myAttach then
-            local msg = source .. " → " .. side .. " Grab"
-            local now = tick()
-
-            if not notifyCooldowns[msg] or (now - notifyCooldowns[msg]) >= 2 then
-    notifyCooldowns[msg] = now
-    notify("[ ✊ ]", msg, 3)
-            end
-
-            local success, errorMsg = pcall(function()
-                rs.CharacterEvents.RagdollRemote:FireServer(myHRP, 0)
-
-                local myChar = plr.Character
-                if not myChar then return end
-
-                local myHD = myChar:FindFirstChild("Head")
-                local myLA = myChar:FindFirstChild("Left Arm")
-                local myRA = myChar:FindFirstChild("Right Arm")
-                local myLL = myChar:FindFirstChild("Left Leg")
-                local myLR = myChar:FindFirstChild("Right Leg")
-
-                if humanoid then
-                    humanoid.PlatformStand = true
-                end
-
-                local bodyParts = {}
-
-                if myHRP then table.insert(bodyParts, myHRP) end
-                if myHD then table.insert(bodyParts, myHD) end
-                if myLA then table.insert(bodyParts, myLA) end
-                if myRA then table.insert(bodyParts, myRA) end
-                if myLL then table.insert(bodyParts, myLL) end
-                if myLR then table.insert(bodyParts, myLR) end
-
-                for _, part in ipairs(bodyParts) do
-                    part.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
-                    part.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
-                end
-
-                align.Attachment0 = nil
-                weld.Attachment0 = nil
-                weld.Enabled = false
-                align.Enabled = false
-
-                for _, part in ipairs(bodyParts) do
-                    part.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
-                    part.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
-                end
-
-                weld.Enabled = true
-                align.Enabled = true
-
-                if humanoid then
-                    humanoid.PlatformStand = false
-                end
-
-                for _, part in ipairs(bodyParts) do
-                    part.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
-                    part.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
-                end
-            end)
-
-            if not success then
-                warn("CheckBlob: " .. errorMsg)
-            end
-        end
-    end
-end
-
-function AntiBlobF()
-    if AntiBlobConnection then
-        AntiBlobConnection:Disconnect()
-        AntiBlobConnection = nil
-    end
-
-    AntiBlobConnection = RunService.Stepped:Connect(function()
-        if not AntiBlobT then
-            if AntiBlobConnection then
-                AntiBlobConnection:Disconnect()
-                AntiBlobConnection = nil
-            end
-            return
-        end
-
-        local myChar = plr.Character
-        if not myChar then return end
-        local humanoid = myChar:FindFirstChild("Humanoid")
-        local myHRP = myChar:FindFirstChild("HumanoidRootPart")
-
-        local myAttach = myHRP and myHRP:FindFirstChild("RootAttachment")
-
-        if not (myHRP and myAttach) then
-            return
-        end
-
-        local inv = workspace:FindFirstChild(plr.Name .. "SpawnedInToys")
-        if inv then
-            for _, blob in ipairs(inv:GetChildren()) do
-                if blob.Name == "CreatureBlobman" then
-                    local occupantName = "{me}"
-                    local vehicleSeat = blob:FindFirstChild("VehicleSeat")
-                    if vehicleSeat and vehicleSeat.Occupant then
-                        local character = vehicleSeat.Occupant.Parent
-                        if character then
-                            local player = game.Players:GetPlayerFromCharacter(character)
-                            if player then
-                                occupantName = player.Name
-                            end
-                        end
-                    end
-                    CheckBlob(blob, myHRP, myAttach, humanoid, occupantName)
-                end
-            end
-        end
-
-        for _, player in ipairs(game.Players:GetPlayers()) do
-            if player ~= plr then
-                local invs = workspace:FindFirstChild(player.Name .. "SpawnedInToys")
-                if invs then
-                    for _, blob in ipairs(invs:GetChildren()) do
-                        if blob.Name == "CreatureBlobman" then
-                            local occupantName = player.Name
-                            local vehicleSeat = blob:FindFirstChild("VehicleSeat")
-                            if vehicleSeat and vehicleSeat.Occupant then
-                                local character = vehicleSeat.Occupant.Parent
-                                if character then
-                                    local occupantPlayer = game.Players:GetPlayerFromCharacter(character)
-                                    if occupantPlayer then
-                                        occupantName = occupantPlayer.Name
-                                    end
-                                end
-                            end
-                            CheckBlob(blob, myHRP, myAttach, humanoid, occupantName)
-                        end
-                    end
-                end
-            end
-        end
-
-        local plots = workspace:FindFirstChild("PlotItems")
-        if plots then
-            for i = 1, 5 do
-                local plot = plots:FindFirstChild("Plot" .. i)
-                if plot then
-                    for _, blob in ipairs(plot:GetChildren()) do
-                        if blob.Name == "CreatureBlobman" then
-                            local occupantName = "Plot " .. i
-                            local vehicleSeat = blob:FindFirstChild("VehicleSeat")
-                            if vehicleSeat and vehicleSeat.Occupant then
-                                local character = vehicleSeat.Occupant.Parent
-                                if character then
-                                    local player = game.Players:GetPlayerFromCharacter(character)
-                                    if player then
-                                        occupantName = player.Name
-                                    end
-                                end
-                            end
-                            CheckBlob(blob, myHRP, myAttach, humanoid, occupantName)
-                        end
-                    end
-                end
-            end
-        end
-    end)
-end
-
-DefenseGroup:CreateToggle({
-    Name = "Anti-Blob",
-    Flag = "AntiBlobKick",
-    Default = false,
-    Callback = function(Value)
-        AntiBlobT = Value
-        if AntiBlobT then
-            AntiBlobF()
-        end
-    end,
-})
-
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local LocalPlayer = Players.LocalPlayer
-
--- Fix 1: Pull helper functions OUTSIDE the callback to prevent memory leaks
-local function OAA_getCharacter(player)
-    return player.Character
-end
-
-local function OAA_getHumanoidRootPart(character)
-    return character and character:FindFirstChild("HumanoidRootPart")
-end
-
-local function OAA_getHumanoid(character)
-    return character and character:FindFirstChild("Humanoid")
-end
-
-local function OAA_getDistance(part1, part2)
-    return (part1.Position - part2.Position).Magnitude
-end
-
-local function OAA_setNetworkOwner(part, cframe)
-    task.spawn(function()
-        -- Use FindFirstChild/WaitForChild safely
-        local grabEvents = ReplicatedStorage:FindFirstChild("GrabEvents")
-        if grabEvents then
-            local setNetworkOwnerRemote = grabEvents:FindFirstChild("SetNetworkOwner")
-            if setNetworkOwnerRemote then
-                setNetworkOwnerRemote:FireServer(part, cframe)
-            end
-        end
-    end)
-end
-
--- Fix 2: Prevent DescendantAdded from stacking multiple connections
-local antiBlob1T = false
-local blobConnection = nil
-
-local function antiBlob1F()
-    antiBlob1T = true
-    if not blobConnection then
-        blobConnection = workspace.DescendantAdded:Connect(function(toy)
-            if toy.Name == "CreatureBlobman" and antiBlob1T then
-                -- Wait for child prevents errors if the detectors haven't loaded the exact microsecond the model spawns
-                local leftDetector = toy:WaitForChild("LeftDetector", 3)
-                local rightDetector = toy:WaitForChild("RightDetector", 3)
-                
-                if leftDetector then leftDetector:Destroy() end
-                if rightDetector then rightDetector:Destroy() end
-            end
-        end)
-    end
-end
-
--- Fix 3: Use a connection variable to cleanly start/stop the Aura loop
-local auraConnection = nil
-
-DefenseGroup:CreateToggle({
-    Name = "Anti-Blobman Aura",
-    Flag = "Anti-Blobman Aura",
-    Default = false,
-    Callback = function(enabled)
-        -- Fix 4: Changed 'Value' to 'enabled'
-        if SetToggleState then
-            SetToggleState("Anti-Blobman Aura", enabled)
-        end
-
-        if enabled then
-            -- Clean up old loop just in case
-            if auraConnection then auraConnection:Disconnect() end
-            
-            -- Use Heartbeat for smooth, constant checking without freezing the UI thread
-            auraConnection = RunService.Heartbeat:Connect(function()
-                local myCharacter = OAA_getCharacter(LocalPlayer)
-                local myRootPart = OAA_getHumanoidRootPart(myCharacter)
-
-                if not myRootPart then return end -- Skip if we are dead/respawning
-
-                for _, player in pairs(Players:GetPlayers()) do
-                    if player ~= LocalPlayer then
-                        local playerCharacter = OAA_getCharacter(player)
-                        local playerRootPart = OAA_getHumanoidRootPart(playerCharacter)
-                        local playerHumanoid = OAA_getHumanoid(playerCharacter)
-
-                        if playerRootPart and playerHumanoid and playerHumanoid.SeatPart then
-                            local seatParent = playerHumanoid.SeatPart.Parent
-                            
-                            -- Check if riding Blobman and within range
-                            if seatParent and seatParent.Name == "CreatureBlobman" then
-                                if OAA_getDistance(playerRootPart, myRootPart) <= 19 then
-                                    OAA_setNetworkOwner(playerRootPart, playerRootPart.CFrame)
-                                end
-                            end
-                        end
-                    end
-                end
-            end)
-        else
-            -- Disconnect the loop cleanly when toggled off
-            if auraConnection then
-                auraConnection:Disconnect()
-                auraConnection = nil
-            end
-        end
-    end,
-})
-local antiExplodeT = false
-local function antiExplodeF()
-	antiExplodeT = true
-	local char = Player.Character
-	if not char then
-		return
-	end
-	local hrp = char:WaitForChild("HumanoidRootPart", 5)
-	workspace.ChildAdded:Connect(function(model)
-		if model.Name == "Part" and antiExplodeT then
-			local mag = (model.Position - hrp.Position).Magnitude
-			if mag <= 20 then
-				hrp.Anchored = true
-				wait(0.01)
-				while char["Right Arm"].RagdollLimbPart.CanCollide do
-					wait(0.001)
-				end
-				hrp.Anchored = false
-			end
-		end
-	end)
-end
-DefenseGroup:CreateToggle({
-	Name = "Anti-Explosion",
-        Flag = "Anti Explosion", 
-	Default = false,
-	Callback = function(on)
-        SetToggleState("Anti Explosion", on)
-		if on then
-			antiExplodeF()
-		else
-			antiExplodeT = false
-		end
-	end
-})
-local hookBurnConn
-local function hookBurn(char)
-	local hum = char:WaitForChild("Humanoid", 5)
-	local hrp = char:WaitForChild("HumanoidRootPart", 5)
-	char.PrimaryPart = hrp
-	if hookBurnConn then
-		hookBurnConn:Disconnect()
-	end
-	hookBurnConn = hum.FireDebounce.Changed:Connect(function(isBurning)
-		if isBurning then
-			local me = char
-			local oldCF = hrp.CFrame
-			local plots = workspace:FindFirstChild("Plots")
-			if plots and plots:FindFirstChild("Plot2") then
-				local plot2 = plots.Plot2
-				local barrier = plot2:FindFirstChild("Barrier")
-				local pb = barrier and barrier:FindFirstChild("PlotBarrier")
-				if pb and pb:IsA("BasePart") then
-					local safeCF = pb.CFrame * CFrame.new(0, 6, 0)
-					me:SetPrimaryPartCFrame(safeCF)
-					task.wait(0.3)
-					local firePart = me:FindFirstChild("FirePlayerPart", true)
-					if firePart then
-						for _, obj in ipairs(firePart:GetChildren()) do
-							if obj:IsA("Sound") then
-								obj:Stop()
-							end
-							if obj:IsA("Light") or obj:IsA("ParticleEmitter") then
-								obj.Enabled = false
-							end
-						end
-						if firePart:FindFirstChild("CanBurn") then
-							firePart.CanBurn.Value = false
-						end
-						if hum:FindFirstChild("FireDebounce") then
-							hum.FireDebounce.Value = false
-						end
-					end
-					task.wait(0.6)
-					if me and me.PrimaryPart then
-						me:SetPrimaryPartCFrame(oldCF)
-					end
-				end
-			end
-		end
-	end)
-end
-DefenseGroup:CreateToggle({
-	Name = "Anti-Fire",
-        Flag = "Anti Burn",
-	Default = false,
-	Callback = function(on)
-        SetToggleState("Anti Burn", on)
-		if on then
-			hookBurn(Player.Character)
-		elseif hookBurnConn then
-			hookBurnConn:Disconnect()
-		end
-	end
-})
-
-local antiStickyT = false
-DefenseGroup:CreateToggle({
-	Name = "Anti-Sticky",
-        Flag = "Anti Sticky",
-	Default = false,
-	Callback = function(Value)
-        SetToggleState("Anti Sticky", Value)
-		antiStickyT = Value
-		if Player.PlayerScripts:FindFirstChild("StickyPartsTouchDetection") then
-			Player.PlayerScripts.StickyPartsTouchDetection.Disabled = Value
-		end
-	end,
-})
-
-DefenseGroup:CreateToggle({
-	Name = "Anti-Lag",
-        Flag = "Anti Lag",
-	Default = false,
-	Callback = function(Value)
-        SetToggleState("Anti Lag", Value)
-		if Value then
-			local grabFolder = ReplicatedStorage:FindFirstChild("GrabEvents")
-            -- ... (original deletion logic) ...
-		else
-			-- ... (original restoration logic) ...
-		end
-	end,
-})
-
-DefenseGroup:CreateToggle({
-	Name = "Anti-Paint",
-        Flag = "Anti Paint",
-	Default = false,
-	Callback = function(state)
-        SetToggleState("Anti Paint", state)
-		if state then
-			deleteAllPaintParts()
-			watchNewPaintParts()
-			setTouchQuery(false)
-		else
-			restorePaintParts()
-			disconnectWatchers()
-			setTouchQuery(true)
-		end
-	end
-})
-
-do
-
-    local defenseEnabled = false
-    local defenseConnection = nil
-    local defenseMode = "Fling"
-    local crazyline = false
-    local crazylineTask = nil
-
-    local GrabEvents = game:GetService("ReplicatedStorage"):WaitForChild("GrabEvents", 5)
-    local SetNetworkOwner = (GrabEvents and GrabEvents:WaitForChild("SetNetworkOwner", 5)) or { FireServer = function() end }
-    local DestroyGrabLine = GrabEvents and GrabEvents:FindFirstChild("DestroyGrabLine")
-    local CreateGrabEvent = GrabEvents and GrabEvents:FindFirstChild("CreateGrabLine")
-    local Debris = game:GetService("Debris")
-
-    local function getAttacker()
-        local char = LocalPlayer.Character
-        if not char or not char:FindFirstChild("Head") then
-            return nil
-        end
-        local owner = char.Head:FindFirstChild("PartOwner")
-        if not owner or not owner:IsA("StringValue") then
-            return nil
-        end
-        return game:GetService("Players"):FindFirstChild(owner.Value)
-    end
-
-    local function performFling(attacker)
-        if not attacker or not attacker.Character then return end
-        local root = attacker.Character:FindFirstChild("HumanoidRootPart")
-        if not root then return end
-        pcall(function()
-            SetNetworkOwner:FireServer(root, root.CFrame)
-            if DestroyGrabLine then
-                DestroyGrabLine:FireServer(root)
-            end
-            local away = (root.Position - LocalPlayer.Character.HumanoidRootPart.Position).Unit
-            away = Vector3.new(away.X, 0, away.Z) * 90000
-            local bv = Instance.new("BodyVelocity")
-            bv.Name = "RinneganFling"
-            bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
-            bv.Velocity = away
-            bv.P = 12500
-            bv.Parent = root
-            Debris:AddItem(bv, 0.01)
-        end)
-    end
-
-    local function performKill(attacker)
-        if not attacker or not attacker.Character then return end
-        local root = attacker.Character:FindFirstChild("HumanoidRootPart")
-        if not root then return end
-        pcall(function()
-            SetNetworkOwner:FireServer(root, root.CFrame)
-            if DestroyGrabLine then
-                DestroyGrabLine:FireServer(root)
-            end
-            local away = (root.Position - LocalPlayer.Character.HumanoidRootPart.Position).Unit
-            away = Vector3.new(away.X, 0, away.Z) * 99999999999999
-            local bv = Instance.new("BodyVelocity")
-            bv.Name = "RinneganFling"
-            bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
-            bv.Velocity = away
-            bv.P = 12500
-            bv.Parent = root
-            Debris:AddItem(bv, 0.01)
-        end)
-    end
-
-    local function performHeaven(attacker)
-        if not attacker or not attacker.Character then return end
-        local root = attacker.Character:FindFirstChild("HumanoidRootPart")
-        if not root then return end
-        pcall(function()
-            SetNetworkOwner:FireServer(root, root.CFrame)
-            if DestroyGrabLine then
-                DestroyGrabLine:FireServer(root)
-            end
-            root.CFrame = CFrame.new(0, 200, 0)
-            local bv = Instance.new("BodyVelocity")
-            bv.Name = "RinneganHeaven"
-            bv.MaxForce = Vector3.new(0, math.huge, 0)
-            bv.Velocity = Vector3.new(0, 200, 0)
-            bv.P = 12500
-            bv.Parent = root
-            Debris:AddItem(bv, 0.01)
-        end)
-    end
-
-    local function performKick(attacker)
-        if not attacker or not attacker.Character then return end
-        local root = attacker.Character:FindFirstChild("HumanoidRootPart")
-        if not root then return end
-        pcall(function()
-            SetNetworkOwner:FireServer(root, root.CFrame)
-            if DestroyGrabLine then
-                DestroyGrabLine:FireServer(root)
-            end
-            root.CFrame = CFrame.new(0, 999999999999, 0)
-            local bv = Instance.new("BodyVelocity")
-            bv.Name = "RinneganHeaven"
-            bv.MaxForce = Vector3.new(0, math.huge, 0)
-            bv.Velocity = Vector3.new(0, 99999999999999, 0)
-            bv.P = 12500
-            bv.Parent = root
-            Debris:AddItem(bv, 0.01)
-        end)
-    end
-
-    local function performRagdoll(attacker)
-        if not attacker or not attacker.Character then return end
-        local root = attacker.Character:FindFirstChild("HumanoidRootPart")
-        if not root then return end
-        pcall(function()
-            SetNetworkOwner:FireServer(root, root.CFrame)
-            if DestroyGrabLine then
-                DestroyGrabLine:FireServer(root)
-            end
-            local bv = Instance.new("BodyVelocity")
-            bv.Name = "RinneganSpy"
-            bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
-            bv.Velocity = Vector3.new(0, -20, 0)
-            bv.P = 12500
-            bv.Parent = root
-            Debris:AddItem(bv, 0.01)
-        end)
-    end
-
-    local function performHell(attacker)
-        if not attacker or not attacker.Character then return end
-        local root = attacker.Character:FindFirstChild("HumanoidRootPart")
-        if not root then return end
-        pcall(function()
-            SetNetworkOwner:FireServer(root, root.CFrame)
-            if DestroyGrabLine then
-                DestroyGrabLine:FireServer(root)
-            end
-            for _, part in ipairs(attacker.Character:GetDescendants()) do
-                if part:IsA("BasePart") and not part.Anchored then
-                    part.CanCollide = false
-                end
-            end
-            local bv = Instance.new("BodyVelocity")
-            bv.Name = "RinneganSpy"
-            bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
-            bv.Velocity = Vector3.new(0, -100000000, 0)
-            bv.P = 12500
-            bv.Parent = root
-            local noclipConnection
-            noclipConnection = game:GetService("RunService").Heartbeat:Connect(function()
-                if not attacker.Character or not attacker.Character.Parent then
-                    noclipConnection:Disconnect()
-                    return
-                end
-                for _, part in ipairs(attacker.Character:GetDescendants()) do
-                    if part:IsA("BasePart") and not part.Anchored then
-                        part.CanCollide = false
-                    end
-                end
-            end)
-            task.delay(0.01, function()
-                if noclipConnection then
-                    noclipConnection:Disconnect()
-                end
-            end)
-            Debris:AddItem(bv, 0.01)
-        end)
-    end
-
-    local function performChina(attacker)
-        if not attacker or not attacker.Character then return end
-        local root = attacker.Character:FindFirstChild("HumanoidRootPart")
-        if not root then return end
-        pcall(function()
-            SetNetworkOwner:FireServer(root, root.CFrame)
-            if DestroyGrabLine then
-                DestroyGrabLine:FireServer(root)
-            end
-            root.CFrame = CFrame.new(591, 153, -101)
-        end)
-    end
-
-    local function performSpamGrabLines(attacker)
-        while crazyline do
-            pcall(function()
-                local char = LocalPlayer.Character
-                if char then
-                    local head = char:FindFirstChild("Head")
-                    if head then
-                        local owner = head:FindFirstChild("PartOwner")
-                        if owner and owner:IsA("StringValue") then
-                            local attacker = game:GetService("Players"):FindFirstChild(owner.Value)
-                            if attacker and attacker.Character then
-                                local attackerHead = attacker.Character:FindFirstChild("Head")
-                                local attackerHRP = attacker.Character:FindFirstChild("HumanoidRootPart")
-                                if attackerHead and attackerHRP then
-                                    for i = 1, 10 do
-                                        pcall(function()
-                                            CreateGrabEvent:FireServer(attackerHead, attackerHead.CFrame)
-                                        end)
-                                    end
-                                    for i = 1, 10 do
-                                        pcall(function()
-                                            CreateGrabEvent:FireServer(attackerHRP, attackerHRP.CFrame)
-                                        end)
-                                    end
-                                end
-                            end
-                        end
-                    end
-                end
-            end)
-            task.wait(0.01)
-        end
-    end
-
-    local function startDefense()
-        if defenseConnection then
-            return
-        end
-        defenseConnection = game:GetService("RunService").Heartbeat:Connect(function()
-            if not defenseEnabled then
-                return
-            end
-            local attacker = getAttacker()
-            if not attacker then
-                return
-            end
-            if defenseMode == "Fling" then
-                performFling(attacker)
-            elseif defenseMode == "Kill" then
-                performKill(attacker)
-            elseif defenseMode == "Send to Heaven" then
-                performHeaven(attacker)
-            elseif defenseMode == "Kick" then
-                performKick(attacker)
-            elseif defenseMode == "Ragdoll" then
-                performRagdoll(attacker)
-            elseif defenseMode == "To Hell" then
-                performHell(attacker)
-            elseif defenseMode == "Far Away" then
-                performChina(attacker)
-            elseif defenseMode == "Grab with Line" then
-                if not crazylineTask then
-                    crazyline = true
-                    crazylineTask = task.spawn(performSpamGrabLines)
-                end
-            end
-        end)
-    end
-
-    local function stopDefense()
-        if defenseConnection then
-            defenseConnection:Disconnect()
-            defenseConnection = nil
-        end
-        crazyline = false
-        if crazylineTask then
-            task.cancel(crazylineTask)
-            crazylineTask = nil
-        end
-        for _, plr in ipairs(game:GetService("Players"):GetPlayers()) do
-            local char = plr.Character
-            if char then
-                for _, obj in ipairs(char:GetDescendants()) do
-                    if obj:IsA("BodyVelocity") and (obj.Name == "RinneganFling" or obj.Name == "RinneganHeaven" or obj.Name == "RinneganSpy") then
-                        obj:Destroy()
-                    end
-                end
-            end
-        end
-    end
-
-    LocalPlayer.CharacterAdded:Connect(function()
-        if defenseEnabled then
-            task.wait(1)
-            startDefense()
-        end
-    end)
-
-    DefenseGroup:CreateToggle({
-        Name = "Counter Attack",
-        Default = false,
-        Callback = function(Value)
-            defenseEnabled = Value
-            if Value then
-                startDefense()
-            else
-                stopDefense()
-            end
-        end
-    })
-
-    DefenseGroup:CreateDropdown({
-        Name = "Attack Method",
-        Items = {"Fling", "Kill", "Send to Heaven", "Kick", "Ragdoll", "To Hell", "Far Away", "Grab with Line"},
-        Default = "Fling",
-        Callback = function(Value)
-            defenseMode = Value
-        end
-    })
-end
-
-local platformTPToggle = false
-local platformTPActive = false
-local platformPart = nil
-local oldPlatformPos = nil
-
-local function SetupPlatform()
-    if not platformPart then
-        platformPart = Instance.new("Part", workspace)
-        platformPart.Name = "SkyBase"
-        platformPart.Anchored = true
-        platformPart.Size = Vector3.new(1500, 2, 1500)
-        platformPart.CFrame = CFrame.new(0, 1000000, 0)
-        workspace.FallenPartsDestroyHeight = -9999999
-    end
-end
-
-DefenseExtra:CreateToggle({
-    Name = "Warp to Plot ON",
-    Flag = "PlatformTPToggle",
-    Default = false,
-    Callback = function(Value)
-        SetToggleState("PlatformTPToggle", Value)
-        platformTPToggle = Value
-        if Value then
-            SetupPlatform()
-        else
-            platformTPActive = false
-        end
-    end
-})
-
-DefenseExtra:CreateKeybind({
-    Name = "Warp to Plot Now",
-    Flag = "PlatformTPKey",
-    Default = "X",
-    Callback = function()
-        if not platformTPToggle then return end
-        
-        local char = Player.Character
-        local root = char and char:FindFirstChild("HumanoidRootPart")
-        if not root then return end
-
-        platformTPActive = not platformTPActive
-
-        if platformTPActive then
-            oldPlatformPos = root.CFrame
-            root.CFrame = platformPart.CFrame + Vector3.new(0, 5, 0)
-            root.AssemblyLinearVelocity = Vector3.zero
-            root.AssemblyAngularVelocity = Vector3.zero
-        else
-            if oldPlatformPos then
-                root.CFrame = oldPlatformPos
-            end
-        end
-    end
-})
-
-DefenseExtra:CreateButton({
-    Name = "Remove Legs",
-        Flag = "Delete Legs",
-    Callback = function()
-        local char = Player.Character
-        if not char then return end
-        if char:FindFirstChild("Left Leg") and char:FindFirstChild("Right Leg") then
-            local ll = char:FindFirstChild("Left Leg")
-            local rl = char:FindFirstChild("Right Leg")
-            local void = workspace.FallenPartsDestroyHeight
-            local pos = char.Torso.CFrame
-            workspace.FallenPartsDestroyHeight = -100
-            ReplicatedStorage.CharacterEvents.RagdollRemote:FireServer(char.HumanoidRootPart, 2)
-            task.wait(0.5)
-            rl.CFrame = CFrame.new(0, -10000, 0)
-            ll.CFrame = CFrame.new(0, -10000, 0)
-            task.wait(0.3)
-            char.Torso.CFrame = CFrame.new(0, -9970, 0)
-            task.wait(0.5)
-            char.Torso.CFrame = pos
-            task.wait(0.5)
-            workspace.FallenPartsDestroyHeight = void
-            task.spawn(function()
-                if not char:FindFirstChild("Left Leg") and not char:FindFirstChild("Right Leg") then
-                    while task.wait() do
-                        if Player.PlayerGui.ControlsGui.PCFrame.Stand.Visible == false then
-                            char.Humanoid.HipHeight = 2
-                        else
-                            char.Humanoid.HipHeight = 0
-                        end
-                    end
-                end
-            end)
-        end
-    end
-})
-
-do
-
-    local ToyList = {
-        ["Coconut"] = "FoodCoconut",
-        ["Banana"] = "FoodBanana",
-        ["Potato"] = "FoodFrenchFries",
-        ["Meat Skewer"] = "FoodMeatStick",
-        ["Poop"] = "PoopPile",
-        ["Donut"] = "FoodDonut",
-        ["Cake"] = "FoodCakePink",
-        ["Burger"] = "FoodHamburger",
-        ["Pizza"] = "FoodPizzaCheese",
-        ["Hot Dog"] = "FoodHotdog",
-        ["Mushroom"] = "FoodMushroomPoison",
-        ["Banjo"] = "InstrumentGuitarBanjo",
-        ["Violin"] = "InstrumentGuitarViolin",
-        ["Ukulele"] = "InstrumentGuitarUkulele",
-        ["Saxophone"] = "InstrumentWoodwindSaxophone",
-        ["Vuvuzela"] = "InstrumentBrassVuvuzela",
-        ["Bongo"] = "InstrumentDrumBongos",
-        ["Microphone"] = "InstrumentVoiceMicrophone",
-        ["Pepperoni"] = "FoodPizzaPepperoni",
-        ["Piano"] = "InstrumentPianoMelodica",
-        ["Bread"] = "FoodBread",
-        ["Egg"] = "FoodDippyEgg",
-        ["Mayonnaise"] = "FoodMayonnaise",
-        ["White Mug"] = "CupMugWhite",
-        ["Ocarina"] = "InstrumentWoodwindOcarina",
-        ["Glowing Poop"] = "PoopPileSparkle",
-        ["Brown Mug"] = "CupMugBrown",
-        ["Trumpet"] = "InstrumentBrassTrumpet",
-        ["Snare"] = "InstrumentDrumSnare",
-        ["Lyre"] = "InstrumentGuitarLyre",
-    }
-
-    local DropdownValues = {}
-    for shortName, _ in pairs(ToyList) do
-        table.insert(DropdownValues, shortName)
-    end
-    table.sort(DropdownValues)
-
-    local SelectedToy = ToyList["Burger"]
-    local instantLagActive = false
-    local instantLagTask = nil
-
-    function fixEndGrab()
-        pcall(function()
-            local grabEvents = ReplicatedStorage:WaitForChild("GrabEvents", 5)
-            local existing = grabEvents:FindFirstChild("EndGrabEarly")
-            if existing then existing:Destroy() end
-            local s = Instance.new("RemoteEvent")
-            s.Name = "EndGrabEarly"
-            s.Parent = grabEvents
-            s.OnClientEvent:Connect(function() end)
-        end)
-    end
-
-    fixEndGrab()
-
-    DefenseExtra:CreateDropdown({
-        Name = "Input Lag Toy",
-        Items = DropdownValues,
-        Default = "Burger",
-        Callback = function(Value)
-            SelectedToy = ToyList[Value]
-        end
-    })
-
-    DefenseExtra:CreateToggle({
-        Name = "Anti Input Lag",
-        Default = false,
-        Callback = function(Value)
-            instantLagActive = Value
-
-            if instantLagTask then
-                task.cancel(instantLagTask)
-                instantLagTask = nil
-            end
-
-            if Value then
-                instantLagTask = task.spawn(function()
-                    local plr = LocalPlayer
-                    local RS = ReplicatedStorage
-                    local SpawnRemote = RS:WaitForChild("MenuToys", 5):WaitForChild("SpawnToyRemoteFunction", 5)
-                    local DestroyToy = RS:WaitForChild("MenuToys", 5):WaitForChild("DestroyToy", 5)
-                    local SetNetOwner = RS:WaitForChild("GrabEvents", 5):WaitForChild("SetNetworkOwner", 5)
-                    local GrabEvents = RS:WaitForChild("GrabEvents", 5)
-
-                    local HoldDuration = 0.02
-                    local CycleSpeed = 0.02
-
-                    while instantLagActive do
-                        local char = plr.Character
-                        local hrp = char and char:FindFirstChild("HumanoidRootPart")
-
-                        if hrp then
-                            local toysFolder = workspace:FindFirstChild(plr.Name.."SpawnedInToys")
-                            local name = SelectedToy
-                            local item = toysFolder and toysFolder:FindFirstChild(name)
-
-                            if not item or not item.Parent then
-                                task.spawn(function()
-                                    pcall(function()
-                                        SpawnRemote:InvokeServer(name, hrp.CFrame * CFrame.new(0, -12, 0), Vector3.zero)
-                                    end)
-                                end)
-                                task.wait(0.1)
-                            else
-                                local holdPart = item:FindFirstChild("HoldPart")
-                                if holdPart then
-                                    for _, v in pairs(item:GetDescendants()) do
-                                        if v:IsA("BasePart") then
-                                            v.CanCollide = false
-                                            v.Massless = true
-                                        end
-                                    end
-
-                                    task.spawn(function()
-                                        pcall(function()
-                                            holdPart.HoldItemRemoteFunction:InvokeServer(item, char)
-                                        end)
-                                    end)
-
-                                    task.wait(HoldDuration)
-
-                                    task.spawn(function()
-                                        pcall(function()
-                                            holdPart.DropItemRemoteFunction:InvokeServer(
-                                                item,
-                                                CFrame.new(0, 5000, 0),
-                                                Vector3.zero
-                                            )
-                                        end)
-                                    end)
-                                end
-                            end
-                        end
-                        task.wait(CycleSpeed)
-                    end
-                end)
-            end
-        end
-    })
-end
-
-DefenseExtra:CreateToggle({
-        Name = "Destroy PCLD",
-        Default = false,
-        Callback = function(Value)
-            local hkExpectDeath = false
-            local hkSalmonList = {}
-            hkSalmonList[LocalPlayer.UserId] = true
-            
-            local function hkApplySalmon(char)
-                if not char then return end
-                local newHum = char:WaitForChild("Humanoid", 5)
-                if not newHum then return end
-                if hkSalmonList[LocalPlayer.UserId] and not hkExpectDeath then
-                    hkExpectDeath = true
-                    newHum:ChangeState(Enum.HumanoidStateType.Dead)
-                else
-                    hkExpectDeath = false
-                end
-            end
-            
-            LocalPlayer.CharacterAdded:Connect(function(char)
-                hkApplySalmon(char)
-            end)
-            
-            hkSalmonList[LocalPlayer.UserId] = Value and true or nil
-            if Value then
-                hkExpectDeath = false
-                local char = LocalPlayer.Character
-                local hum = char and char:FindFirstChildOfClass("Humanoid")
-                if hum then hum.Health = 0 end
-            end
-        end
-    })
-
-
-do
-    Players = game:GetService("Players")
-    RS = game:GetService("ReplicatedStorage")
-    RunService = game:GetService("RunService")
-    plr = Players.LocalPlayer
-
-    -- State
-    AntiKickItemActive = false
-    MyPCLD = nil
-    pcldConn = nil
-    ToyList = {
-        ["Lantern"] = "JapaneseLantern",
-        ["Spray Can"]        = "SprayCanWD",
-        ["Scary Candle"]    = "SpookyCandle1",
-    }
-
-    DropdownValues = {}
-    for shortName, _ in pairs(ToyList) do
-        table.insert(DropdownValues, shortName)
-    end
-    table.sort(DropdownValues)
-
-    local SelectedToy = ToyList["Scary Candle"] or ToyList[DropdownValues[1]]
-
-    DefenseExtra:CreateDropdown({
-        Name = "Anti-Kick Item",
-        Flag = "Input Lag Item",
-        Items = DropdownValues,
-        Default = "Scary Candle", 
-        Callback = function(Value)
-            SelectedToy = ToyList[Value]
-        end
-    })
-
-    local function GetMagnitude(Part1, Part2)
-        return (Part1.Position - Part2.Position).Magnitude
-    end
-
-    local function FWD(parent, part, timeOffset)
-        return parent:FindFirstChild(part) or parent:WaitForChild(part, timeOffset or 1)
-    end
-
-    local function CFP(parent, part)
-        return parent:FindFirstChild(part) ~= nil  
-    end
-
-    local function CheckNetworkOwnerOnPart(Part) 
-        local po = Part:FindFirstChild("PartOwner")
-        return po and po.Value == plr.Name
-    end
-
-    local function sno(part)
-        pcall(function()
-            local grabEvents = RS:FindFirstChild("GrabEvents")
-            local setNetOwner = grabEvents and grabEvents:FindFirstChild("SetNetworkOwner")
-            if setNetOwner then
-                setNetOwner:FireServer(part, part.CFrame)
-            end
-        end)
-    end
-
-    local function CheckForHome()
-        local plotItems = workspace:FindFirstChild("PlotItems")
-        local plots = workspace:FindFirstChild("Plots")
-        
-        if plots and plotItems then
-            for i = 1, 5 do 
-                local Plot = plots:FindFirstChild("Plot"..i)
-                if Plot then
-                    local sign = Plot:FindFirstChild("PlotSign")
-                    local owners = sign and sign:FindFirstChild("ThisPlotsOwners")
-                    if owners then
-                        for _,v in pairs(owners:GetChildren()) do 
-                            if v.Value == plr.Name then 
-                                return plotItems:FindFirstChild("Plot"..i)
-                            end
-                        end
-                    end
-                end
-            end
-        end
-        return nil
-    end
-
-    local function SpawnToy(ToyName)
-        local InPlot = plr:FindFirstChild("InPlot")
-        local InOwnedPlot = plr:FindFirstChild("InOwnedPlot")
-        local CanSpawnToy = plr:FindFirstChild("CanSpawnToy")
-        local inv = workspace:FindFirstChild(plr.Name.."SpawnedInToys")
-
-        if InPlot and InPlot.Value and InOwnedPlot and not InOwnedPlot.Value then 
-            InPlot:GetPropertyChangedSignal("Value"):Wait()
-        end 
-        if CanSpawnToy and not CanSpawnToy.Value then 
-            CanSpawnToy:GetPropertyChangedSignal("Value"):Wait()
-        end
-
-        local hrp = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
-        if not hrp then return nil end
-
-        local SpawnCF = (MyPCLD or hrp).CFrame * CFrame.new(0, 14, 20)
-        local Container = (InOwnedPlot and InOwnedPlot.Value) and CheckForHome() or inv
-        if not Container then return nil end
-
-        local spawnedObject = nil
-        local connection
-        connection = Container.ChildAdded:Connect(function(child)
-            if child.Name == ToyName then
-                spawnedObject = child
-            end
-        end)
-
-        task.spawn(function()
-            pcall(function()
-                local menuToys = RS:FindFirstChild("MenuToys")
-                local spawnRemote = menuToys and menuToys:FindFirstChild("SpawnToyRemoteFunction")
-                if spawnRemote then
-                    spawnRemote:InvokeServer(ToyName, SpawnCF, Vector3.zero)
-                end
-            end)
-        end)
-
-        local start = tick()
-        repeat task.wait() until spawnedObject or (tick() - start) > 2.5
-
-        if connection then connection:Disconnect() end
-        return spawnedObject
-    end
-
-    local function FindPCLD(hrp)
-        if pcldConn then pcldConn:Disconnect() end
-        MyPCLD = nil
-        pcldConn = RunService.Heartbeat:Connect(function()
-            if MyPCLD or not hrp or not hrp.Parent then 
-                if pcldConn then pcldConn:Disconnect() pcldConn = nil end
-                return
-            end
-            for _, v in pairs(workspace:GetChildren()) do 
-                if v.Name == "PlayerCharacterLocationDetector" and v:IsA("BasePart") then
-                    if GetMagnitude(v, hrp) <= 2 then 
-                        MyPCLD = v
-                        break
-                    end
-                end
-            end
-        end)
-    end
-
-do
-
-
-local AutoDeleteLegsActive = false
-local DeleteLegsConnection = nil
-
-local function PerformLegDeletion(char)
-    -- Wait a brief moment to ensure the character is fully loaded
-    task.wait(0.5) 
-    
-    if not AutoDeleteLegsActive then return end
-    
-    local hrp = char:FindFirstChild("HumanoidRootPart")
-    local hum = char:FindFirstChild("Humanoid")
-    local torso = char:FindFirstChild("Torso")
-    local ll = char:FindFirstChild("Left Leg")
-    local rl = char:FindFirstChild("Right Leg")
-    
-    if hrp and hum and torso and ll and rl then
-        local void = workspace.FallenPartsDestroyHeight
-        local pos = torso.CFrame
-        
-        workspace.FallenPartsDestroyHeight = -100
-        ReplicatedStorage.CharacterEvents.RagdollRemote:FireServer(hrp, 2)
-        task.wait(0.5)
-        
-        if ll and rl then
-            rl.CFrame = CFrame.new(0, -10000, 0)
-            ll.CFrame = CFrame.new(0, -10000, 0)
-        end
-        
-        task.wait(0.3)
-        if torso then torso.CFrame = CFrame.new(0, -9970, 0) end
-        
-        task.wait(0.5)
-        if torso then torso.CFrame = pos end
-        
-        task.wait(0.5)
-        workspace.FallenPartsDestroyHeight = void
-        
-        -- Safe HipHeight adjustment loop
-        task.spawn(function()
-            while AutoDeleteLegsActive and char.Parent and hum.Health > 0 and not char:FindFirstChild("Left Leg") and not char:FindFirstChild("Right Leg") do
-                pcall(function()
-                    local controls = Player.PlayerGui:FindFirstChild("ControlsGui")
-                    if controls and controls:FindFirstChild("PCFrame") and controls.PCFrame:FindFirstChild("Stand") then
-                        if controls.PCFrame.Stand.Visible == false then
-                            hum.HipHeight = 2
-                        else
-                            hum.HipHeight = 0
-                        end
-                    end
-                end)
-                task.wait()
-            end
-        end)
-    end
-end
-
-    -- =========================================================================
-    -- ANTI-KICK ITEM TOGGLE
-    -- =========================================================================
-    DefenseExtra:CreateToggle({
-        Name = "Anti-Kick [Item]",
-        Flag = "AntiKickItemFlag",
-        Default = false,
-        Callback = function(Val)
-            if SetToggleState then SetToggleState("AntiKickItemFlag", Val) end
-            AntiKickItemActive = Val 
-            
-            if Val then
-                task.spawn(function()
-                    local Item, SoundPart
-                    while AntiKickItemActive and task.wait() do 
-                        local char = plr.Character
-                        local hrp = char and char:FindFirstChild("HumanoidRootPart")
-                        local hum = char and char:FindFirstChild("Humanoid")
-                        local inPlot = plr:FindFirstChild("InPlot")
-                        local inv = workspace:FindFirstChild(plr.Name.."SpawnedInToys")
-                        local destroyToy = RS:FindFirstChild("MenuToys") and RS.MenuToys:FindFirstChild("DestroyToy")
-                        
-                        -- Safety Checks
-                        if not hrp or not hum or hum.Health <= 0 or not inv then continue end  
-                        if inPlot and inPlot.Value then continue end 
-                        
-                        -- Initiate PCLD Tracking if needed
-                        if not MyPCLD and not pcldConn then
-                            FindPCLD(hrp)
-                        end
-
-                        Item = inv:FindFirstChild("AntiKickItem") 
-                        SoundPart = Item and Item:FindFirstChild("Hitbox")
-                        
-                        -- Spawning Logic
-                        if not Item or not SoundPart then
-                            for _,v in pairs(inv:GetChildren()) do 
-                                if v.Name == "AntiKickItem" then 
-                                    pcall(function() destroyToy:FireServer(v) end)
-                                end
-                            end
-                            
-                            Item = SpawnToy(SelectedToy)
-                            if not Item then continue end 
-                            
-                            SoundPart = Item and FWD(Item, "Hitbox", 0.5)
-                            if SoundPart then sno(SoundPart) end
-                            
-                            for _,v in pairs(Item:GetChildren()) do 
-                                if v:IsA("BasePart") then 
-                                    v.CanCollide = false 
-                                    v.Transparency = 0.8
-                                    v.Color = Color3.fromRGB(0, 255, 255) -- Makes the item Cyan
-                                end
-                            end
-                            
-                            Item.Name = "AntiKickItem"
-                        end
-                        
-                        -- Ownership Maintenance
-                        if SoundPart and not CheckNetworkOwnerOnPart(SoundPart) then 
-                            sno(SoundPart)
-                        end
-                        
-                        -- Server-Synced Movement Logic
-                        local targetPart = MyPCLD or hrp:FindFirstChild("FirePlayerPart") or hrp
-                        if SoundPart and targetPart then
-                            SoundPart.CFrame = targetPart.CFrame
-                            SoundPart.AssemblyLinearVelocity = Vector3.zero
-                            SoundPart.AssemblyAngularVelocity = Vector3.zero
-                        end
-                    end
-                end)
-            else
-                -- Cleanup when toggled off
-                if pcldConn then pcldConn:Disconnect() pcldConn = nil end
-                MyPCLD = nil
-                
-                task.spawn(function()
-                    local inv = workspace:FindFirstChild(plr.Name.."SpawnedInToys")
-                    local destroyToy = RS:FindFirstChild("MenuToys") and RS.MenuToys:FindFirstChild("DestroyToy")
-                    if inv and destroyToy then
-                        for _,v in pairs(inv:GetChildren()) do 
-                            if v.Name == "AntiKickItem" then 
-                                pcall(function() destroyToy:FireServer(v) end)
-                            end
-                        end
-                    end
-                end)
-            end
-        end
-    })
-
-    -- Watchdog to reset PCLD tracker when character dies/respawns
-    plr.CharacterAdded:Connect(function(char)
-        if AntiKickItemActive then
-            MyPCLD = nil
-            local hrp = char:WaitForChild("HumanoidRootPart", 5)
-            if hrp then FindPCLD(hrp) end
-        end
-    end)
-end
-
-do
-    DefenseExtra:CreateToggle({
-    Name = "Anti-Kick (Shuriken)",
-    Flag = "ShurikenAntiKick",
-    Default = false,
-    Callback = function(Value)
-        SetToggleState("ShurikenAntiKick", Value)
-        _G.ShurikenAntiKick = Value
-        
-        local function ClearKunai()
-            local inv = workspace:FindFirstChild(Player.Name .. "SpawnedInToys")
-            local destroyrem = RS:FindFirstChild("MenuToys") and RS.MenuToys:FindFirstChild("DestroyToy")
-            if inv and destroyrem then
-                for _, v in pairs(inv:GetChildren()) do
-                    if v.Name == "AntiKick" or v.Name == "NinjaShuriken" then
-                        pcall(function() destroyrem:FireServer(v) end)
-                    end
-                end
-            end
-        end
-
-        if Value then
-            task.spawn(function()
-                local setOwner = RS:WaitForChild("GrabEvents", 5):WaitForChild("SetNetworkOwner", 5)
-                local stickyEvent = RS:WaitForChild("PlayerEvents", 5):WaitForChild("StickyPartEvent", 5)
-                local spawnRemote = RS:WaitForChild("MenuToys", 5):WaitForChild("SpawnToyRemoteFunction", 5)
-                local canSpawn = Player:WaitForChild("CanSpawnToy", 5)
-
-                local function getHRP()
-                    if Player.Character and Player.Character:FindFirstChild("HumanoidRootPart") then
-                        return Player.Character.HumanoidRootPart
-                    else
-                        return Player.CharacterAdded:Wait():WaitForChild("HumanoidRootPart", 5)
-                    end
-                end
-
-                local function CheckForHome()
-                    if not workspace.PlotItems.PlayersInPlots:FindFirstChild(Player.Name) then return false end
-                    for _, v in pairs(workspace.Plots:GetChildren()) do
-                        local sign = v:FindFirstChild("PlotSign")
-                        local owners = sign and sign:FindFirstChild("ThisPlotsOwners")
-                        if owners then
-                            for _, b in pairs(owners:GetChildren()) do
-                                if b.Value == Player.Name then
-                                    local folder = workspace.PlotItems:FindFirstChild(v.Name)
-                                    if folder then return true, folder end
-                                end
-                            end
-                        end
-                    end
-                    return false
-                end
-
-                local function StickKunai(kunai)
-                    if not kunai or not kunai:FindFirstChild("StickyPart") then return end
-                    local currentHRP = getHRP()
-                    if not currentHRP then return end
-                    
-                    if kunai:FindFirstChild("SoundPart") then
-                        if not kunai.SoundPart:FindFirstChild("PartOwner") or kunai.SoundPart.PartOwner.Value ~= Player.Name then 
-                            setOwner:FireServer(kunai.SoundPart, kunai.SoundPart.CFrame)
-                        end
-                    end
-                    
-                    local firePart = currentHRP:FindFirstChild("FirePlayerPart") or currentHRP:WaitForChild("FirePlayerPart", 5)
-                    if firePart then
-                        stickyEvent:FireServer(kunai.StickyPart, firePart, CFrame.new(0,0,0) * CFrame.Angles(0,math.rad(90),math.rad(90)))
-                    end
-                    
-                    for _, obj in pairs(kunai:GetChildren()) do
-                        if obj.Name == "Pyramid" then
-                            obj.CanTouch = false; obj.CanCollide = false; obj.CanQuery = false; obj.Transparency = 0
-                            if not obj:FindFirstChild("Highlight") then
-                                local high = Instance.new("Highlight", obj)
-                                high.FillColor = Color3.fromRGB(0, 0, 0)
-                            end
-                        elseif obj.Name == "Main" then
-                            obj.CanTouch = false; obj.CanCollide = false; obj.CanQuery = false; obj.Transparency = 0
-                            if not obj:FindFirstChild("Highlight") then
-                                local high = Instance.new("Highlight", obj)
-                                high.FillColor = Color3.fromRGB(255, 255, 255)
-                            end
-                        elseif obj:IsA("BasePart") then
-                            obj.CanTouch = false; obj.CanCollide = false; obj.CanQuery = false; obj.Transparency = 1
-                        end
-                    end
-                end
-
-                local function SpawnToy(name)
-                    local t = tick()
-                    while not canSpawn.Value do
-                        if not _G.ShurikenAntiKick or tick() - t > 5 then return nil end
-                        task.wait(0.1)
-                    end
-                    local currentHRP = getHRP()
-                    if currentHRP then
-                        task.spawn(function()
-                            pcall(function()
-                                spawnRemote:InvokeServer(name, currentHRP.CFrame * CFrame.new(0, 12, 20), Vector3.new(0,0,0))
-                            end)
-                        end)
-                    end
-                    local boolik, house = CheckForHome()
-                    local inv = workspace:FindFirstChild(Player.Name.."SpawnedInToys")
-                    if boolik and house then 
-                        return house:WaitForChild(name, 2)
-                    elseif not workspace.PlotItems.PlayersInPlots:FindFirstChild(Player.Name) and inv then 
-                        return inv:WaitForChild(name, 2)
-                    end
-                    return nil
-                end
-
-                while _G.ShurikenAntiKick do 
-                    task.wait(0.005)
-                    if not Player.Character or not Player.Character:FindFirstChild("Humanoid") or Player.Character.Humanoid.Health <= 0 then 
-                        continue 
-                    end
-                    
-                    local inv = workspace:FindFirstChild(Player.Name.."SpawnedInToys")
-                    local kunai = inv and inv:FindFirstChild("NinjaShuriken")
-                    
-                    if workspace.PlotItems.PlayersInPlots:FindFirstChild(Player.Name) then 
-                        local boolik, house = CheckForHome()
-                        if boolik and house and workspace.Plots:FindFirstChild(house.Name) then
-                            local sign = workspace.Plots[house.Name]:FindFirstChild("PlotSign")
-                            if sign and sign.ThisPlotsOwners.Value.TimeRemainingNum.Value > 89 then 
-                                kunai = SpawnToy("NinjaShuriken")
-                                if kunai == nil then continue end
-                                kunai.Name = "AntiKick" 
-                                StickKunai(kunai)
-                            end
-                        end
-                    end
-                    
-                    if not kunai then
-                        if workspace.PlotItems.PlayersInPlots:FindFirstChild(Player.Name) then continue end 
-                        kunai = SpawnToy("NinjaShuriken")
-                        if kunai == nil then continue end 
-                        kunai.Name = "AntiKick"
-                        if not kunai then continue end 
-                    end
-                    
-                    repeat
-                        if kunai and kunai:FindFirstChild("StickyPart") and kunai.StickyPart.CanTouch == true then
-                            StickKunai(kunai)
-                            kunai.Name = "AntiKick"
-                        end
-                        task.wait(0.3)
-                    until not kunai or not _G.ShurikenAntiKick or not kunai:FindFirstChild("StickyPart") or kunai.StickyPart.CanTouch == false 
-                        or not Player.Character or not Player.Character:FindFirstChild("HumanoidRootPart") 
-                        or not kunai:FindFirstChild("StickyPart") 
-                        or (Player.Character.HumanoidRootPart.Position - kunai.StickyPart.Position).Magnitude >= 20
-                        
-                    if not kunai or not kunai:FindFirstChild("StickyPart") or not Player.Character or not Player.Character:FindFirstChild("HumanoidRootPart") or (Player.Character.HumanoidRootPart.Position - kunai.StickyPart.Position).Magnitude >= 20 then 
-                        ClearKunai()
-                    end 
-                    
-                    pcall(function()
-                        repeat task.wait(0.05) until not _G.ShurikenAntiKick or not Player.Character or not Player.Character:FindFirstChild("Humanoid") or not kunai or not kunai:FindFirstChild("StickyPart") or not kunai.StickyPart:FindFirstChild("StickyWeld") or not kunai.StickyPart.StickyWeld.Part1
-                        if not kunai or not kunai:FindFirstChild("StickyPart") or (Player.Character and Player.Character:FindFirstChild("Humanoid") and Player.Character.Humanoid.Health <= 0) or not kunai["StickyPart"]:FindFirstChild("StickyWeld").Part1 then 
-                            ClearKunai()
-                        end
-                    end)
-                end
-                ClearKunai()
-            end)
-        else
-            _G.ShurikenAntiKick = false
-            ClearKunai()
-        end
-    end
-})
-
-Player.CharacterAdded:Connect(function()
-    if _G.ShurikenAntiKick then
-        task.wait(1)
-    end
-end)
-
--- AUTO-RESPAWN LOGIC: Re-runs the script loop when you die and respawn
-plr.CharacterAdded:Connect(function()
-    if _G.ShurikenAntiKick then
-        task.wait(1) -- Wait for character to load properly
-        -- The loop in the toggle will naturally pick up the new HRP
-    end
-end)
-
-    do
-        local pencilAntiKickActive = false
-        local pencilAntiKickTask = nil
-        local pencilRespawnConnection = nil
-
-        local function spawnPencil()
-            local spawnFolder = workspace:FindFirstChild(LocalPlayer.Name .. "SpawnedInToys")
-            if not spawnFolder then return end
-            
-            local pencil = spawnFolder:FindFirstChild("ToolPencil")
-            if pencil then return pencil end
-            
-            if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
-                pcall(function()
-                    game:GetService("ReplicatedStorage").MenuToys.SpawnToyRemoteFunction:InvokeServer(
-                        "ToolPencil",
-                        CFrame.new(LocalPlayer.Character.HumanoidRootPart.CFrame.Position) + Vector3.new(0, 0, 15),
-                        Vector3.new(0, 0, 0)
-                    )
-                end)
-            end
-            return nil
-        end
-
-        local function fixPencil()
-            pcall(function()
-                local playerName = LocalPlayer.Name
-                local spawnFolder = workspace:FindFirstChild(playerName .. "SpawnedInToys")
-                
-                if not spawnFolder then return end
-                
-                local pencil = spawnFolder:FindFirstChild("ToolPencil")
-                
-                if not pencil then
-                    pencil = spawnPencil()
-                    if not pencil then return end
-                end
-                
-                local char = LocalPlayer.Character
-                if not char then return end
-                
-                local torso = char:FindFirstChild("Torso")
-                local root = char:FindFirstChild("HumanoidRootPart")
-                if not (torso and root) then return end
-                
-                local stickyPart = pencil:FindFirstChild("StickyPart")
-                local soundPart = pencil:FindFirstChild("SoundPart")
-                
-                if stickyPart and stickyPart:FindFirstChild("StickyWeld") then
-                    local weld = stickyPart.StickyWeld
-                    
-                    if weld.Part1 ~= torso then
-                        local a = soundPart and soundPart.CFrame.Position or Vector3.zero
-                        local b = root.CFrame.Position
-                        local dist = (a - b).Magnitude
-                        
-                        if dist > 20 then
-                            pcall(function()
-                                game:GetService("ReplicatedStorage").MenuToys.DestroyToy:FireServer(pencil)
-                            end)
-                        else
-                            pcall(function()
-                                game:GetService("ReplicatedStorage").PlayerEvents.StickyPartEvent:FireServer(
-                                    stickyPart,
-                                    torso,
-                                    CFrame.new(0, -1, 0) * CFrame.Angles(0, math.pi, 0)
-                                )
-                            end)
-                            
-                            for _, prt in pairs(pencil:GetChildren()) do
-                                if prt:IsA("BasePart") then
-                                    prt.CanQuery = false
-                                    prt.CanCollide = false
-                                    prt.CanTouch = false
-                                end
-                            end
-                        end
-                    end
-                end
-            end)
-        end
-
-        DefenseExtra:CreateToggle({
-            Name = "Anti-Kick (Pencil)",
-            Default = false,
-            Callback = function(Value)
-                pencilAntiKickActive = Value
-                
-                if Value then
-                    if pencilRespawnConnection then pencilRespawnConnection:Disconnect() end
-                    pencilRespawnConnection = LocalPlayer.CharacterAdded:Connect(function()
-                        task.wait(1)
-                        if pencilAntiKickActive then
-                            fixPencil()
-                        end
-                    end)
-                    
-                    pencilAntiKickTask = task.spawn(function()
-                        while pencilAntiKickActive do
-                            fixPencil()
-                            task.wait(0.5)
-                        end
-                    end)
-                else
-                    pencilAntiKickActive = false
-                    if pencilAntiKickTask then
-                        task.cancel(pencilAntiKickTask)
-                        pencilAntiKickTask = nil
-                    end
-                    if pencilRespawnConnection then
-                        pencilRespawnConnection:Disconnect()
-                        pencilRespawnConnection = nil
-                    end
-                    
-                    local spawnFolder = workspace:FindFirstChild(LocalPlayer.Name .. "SpawnedInToys")
-                    if spawnFolder then
-                        local pencil = spawnFolder:FindFirstChild("ToolPencil")
-                        if pencil then
-                            pcall(function()
-                                game:GetService("ReplicatedStorage").MenuToys.DestroyToy:FireServer(pencil)
-                            end)
-                        end
-                    end
-                end
-            end
-        })
-    end
-end
-
-do
-
-    -- Anti Blobman Kill
-    do
-        local ocnKakuConn = nil
-        local ocnKakuAng = 0
-        local savedPos = nil
-
-        DefenseExtra:CreateToggle({
-            Name = "Blobman Protection",
-            Default = false,
-            Callback = function(Value)
-                if Value then
-                    local c = LocalPlayer.Character
-                    local root = c and c:FindFirstChild("HumanoidRootPart")
-                    if root then
-                        savedPos = root.CFrame
-                    end
-                    ocnKakuConn = game:GetService("RunService").RenderStepped:Connect(function(dt)
-                        pcall(function()
-                            local c = LocalPlayer.Character
-                            local root = c and c:FindFirstChild("HumanoidRootPart")
-                            if root then
-                                ocnKakuAng = ocnKakuAng + dt * 9999
-                                local rad = math.rad(ocnKakuAng)
-                                root.CFrame = CFrame.new(math.cos(rad) * 50000, -100000, math.sin(rad) * 50000)
-                            end
-                        end)
-                    end)
-                else
-                    if ocnKakuConn then
-                        ocnKakuConn:Disconnect()
-                        ocnKakuConn = nil
-                    end
-                    ocnKakuAng = 0
-                    local c = LocalPlayer.Character
-                    local root = c and c:FindFirstChild("HumanoidRootPart")
-                    if root and savedPos then
-                        root.CFrame = savedPos
-                        root.AssemblyLinearVelocity = Vector3.zero
-                        root.AssemblyAngularVelocity = Vector3.zero
-                        savedPos = nil
-                    end
-                end
-            end
-        })
-    end
-
-    -- Pos Lock
-    do
-        local ocnGroovConn = nil
-        local ocnGroovPos = nil
-
-        DefenseExtra:CreateToggle({
-            Name = "Position Lock",
-            Default = false,
-            Callback = function(Value)
-                if Value then
-                    pcall(function()
-                        local c = LocalPlayer.Character
-                        local root = c and c:FindFirstChild("HumanoidRootPart")
-                        if root then
-                            ocnGroovPos = root.CFrame
-                        end
-                        ocnGroovConn = game:GetService("RunService").RenderStepped:Connect(function()
-                            local c2 = LocalPlayer.Character
-                            local root2 = c2 and c2:FindFirstChild("HumanoidRootPart")
-                            if root2 and ocnGroovPos then
-                                local assembly = root2.AssemblyRootPart or root2
-                                assembly.AssemblyLinearVelocity = Vector3.zero
-                                assembly.AssemblyAngularVelocity = Vector3.zero
-                                local offset = assembly.CFrame:ToObjectSpace(root2.CFrame)
-                                assembly.CFrame = ocnGroovPos * offset:Inverse()
-                            end
-                        end)
-                    end)
-                else
-                    if ocnGroovConn then
-                        ocnGroovConn:Disconnect()
-                        ocnGroovConn = nil
-                    end
-                    pcall(function()
-                        local c2 = LocalPlayer.Character
-                        local root2 = c2 and c2:FindFirstChild("HumanoidRootPart")
-                        if root2 then
-                            local assembly = root2.AssemblyRootPart or root2
-                            assembly.AssemblyLinearVelocity = Vector3.zero
-                            assembly.AssemblyAngularVelocity = Vector3.zero
-                            if ocnGroovPos then
-                                root2.CFrame = ocnGroovPos
-                                ocnGroovPos = nil
-                            end
-                        end
-                    end)
-                end
-            end
-        })
-    end
-
-    -- Anti Loop Kill
-    do
-        local ocnStasisConn = nil
-        local savedPos = nil
-
-        DefenseExtra:CreateToggle({
-            Name = "Anti Loop Kill",
-            Default = false,
-            Callback = function(Value)
-                if Value then
-                    local c = LocalPlayer.Character
-                    local root = c and c:FindFirstChild("HumanoidRootPart")
-                    if root then
-                        savedPos = root.CFrame
-                    end
-                    ocnStasisConn = game:GetService("RunService").RenderStepped:Connect(function()
-                        pcall(function()
-                            local c = LocalPlayer.Character
-                            local root = c and c:FindFirstChild("HumanoidRootPart")
-                            if root then
-                                root.CFrame = CFrame.new(280, -4, 465)
-                            end
-                        end)
-                    end)
-                else
-                    if ocnStasisConn then
-                        ocnStasisConn:Disconnect()
-                        ocnStasisConn = nil
-                    end
-                    local c = LocalPlayer.Character
-                    local root = c and c:FindFirstChild("HumanoidRootPart")
-                    if root and savedPos then
-                        root.CFrame = savedPos
-                        root.AssemblyLinearVelocity = Vector3.zero
-                        root.AssemblyAngularVelocity = Vector3.zero
-                        savedPos = nil
-                    end
-                end
-            end
-        })
-    end
-
-    -- Loop TP (Op)
-    do
-        local ocnTornadoConn = nil
-        local ocnTornadoAng = 0
-        local savedPos = nil
-
-        DefenseExtra:CreateToggle({
-            Name = "Anti Loop Teleport (Strong)",
-            Default = false,
-            Callback = function(Value)
-                if Value then
-                    local c = LocalPlayer.Character
-                    local root = c and c:FindFirstChild("HumanoidRootPart")
-                    if root then
-                        savedPos = root.CFrame
-                    end
-                    ocnTornadoConn = game:GetService("RunService").RenderStepped:Connect(function(dt)
-                        pcall(function()
-                            local c = LocalPlayer.Character
-                            local root = c and c:FindFirstChild("HumanoidRootPart")
-                            if root then
-                                ocnTornadoAng = ocnTornadoAng + dt * 50000
-                                local rad = math.rad(ocnTornadoAng)
-                                root.CFrame = CFrame.new(math.cos(rad) * 10000, 0, math.sin(rad) * 10000)
-                            end
-                        end)
-                    end)
-                else
-                    if ocnTornadoConn then
-                        ocnTornadoConn:Disconnect()
-                        ocnTornadoConn = nil
-                    end
-                    ocnTornadoAng = 0
-                    local c = LocalPlayer.Character
-                    local root = c and c:FindFirstChild("HumanoidRootPart")
-                    if root and savedPos then
-                        root.CFrame = savedPos
-                        root.AssemblyLinearVelocity = Vector3.zero
-                        root.AssemblyAngularVelocity = Vector3.zero
-                        savedPos = nil
-                    end
-                end
-            end
-        })
-    end
-
-    -- Loop TP
-    do
-        local ocnManiacConn = nil
-        local savedPos = nil
-
-        DefenseExtra:CreateToggle({
-            Name = "Anti Loop Teleport",
-            Default = false,
-            Callback = function(Value)
-                if Value then
-                    local c = LocalPlayer.Character
-                    local root = c and c:FindFirstChild("HumanoidRootPart")
-                    if root then
-                        savedPos = root.CFrame
-                    end
-                    ocnManiacConn = game:GetService("RunService").RenderStepped:Connect(function()
-                        pcall(function()
-                            local c = LocalPlayer.Character
-                            local root = c and c:FindFirstChild("HumanoidRootPart")
-                            if root then
-                                local ms = 2000
-                                root.CFrame = CFrame.new(
-                                    math.random(-ms, ms),
-                                    math.random(-50, 500),
-                                    math.random(-ms, ms)
-                                )
-                            end
-                        end)
-                    end)
-                else
-                    if ocnManiacConn then
-                        ocnManiacConn:Disconnect()
-                        ocnManiacConn = nil
-                    end
-                    local c = LocalPlayer.Character
-                    local root = c and c:FindFirstChild("HumanoidRootPart")
-                    if root and savedPos then
-                        root.CFrame = savedPos
-                        root.AssemblyLinearVelocity = Vector3.zero
-                        root.AssemblyAngularVelocity = Vector3.zero
-                        savedPos = nil
-                    end
-                end
-            end
-        })
-    end
-end
-end
-end
-
-
-
--- Targetの機能（Lotus HUBのTargetタブから持ってきたよ）
-do
-	local Players = game:GetService("Players")
-	local ReplicatedStorage = game:GetService("ReplicatedStorage")
-	local RunService = game:GetService("RunService")
-	local Workspace = game:GetService("Workspace")
-	local LocalPlayer = Players.LocalPlayer
-
-	-- LotusのSettings（必要な分だけ）
-	local CFG = {
-		selectedTargetPlayer = nil, kickTargetName = nil,
-		kickHeight = 15, kickLagEnabled = true,
-		kickLagLines = 40, kickLagInterval = 0.2,
-		kickLoopEnabled = false, _resoInfRagdoll = false,
-	}
-
-	local function safe(fn) local ok, r = pcall(fn) if ok then return r end end
-	local function notify(text) pcall(function() Library:Notify(text, 2) end) end
-
-	-- リモートは使うときに探す（無いゲームでもAnti-Fall）
-	local function getRemote(folderName, remoteName)
-		local folder = ReplicatedStorage:FindFirstChild(folderName)
-		return folder and folder:FindFirstChild(remoteName) or nil
-	end
-	local function getDestroyToy() return getRemote("MenuToys", "DestroyToy") end
-	local function destroyToyModel(m)
-		pcall(function()
-			local d = getDestroyToy()
-			if d then d:FireServer(m) end
-		end)
-		pcall(function() m:Destroy() end)
-	end
-
-	local function getCharInfo()
-		local char = LocalPlayer.Character
-		local hrp = char and char:FindFirstChild("HumanoidRootPart")
-		local hum = char and char:FindFirstChildOfClass("Humanoid")
-		return char, hrp, hum
-	end
-
-	-- Playerの名前リスト（表示用）
-	local function GetPlayerListDisplay()
-		local list = {}
-		for _, p in ipairs(Players:GetPlayers()) do
-			if p ~= LocalPlayer then table.insert(list, p.DisplayName .. " @" .. p.Name) end
-		end
-		if #list == 0 then table.insert(list, "No players") end
-		return list
-	end
-	local function ExtractUsername(displayValue)
-		if not displayValue or displayValue == "" or displayValue == "No players" then return nil end
-		return displayValue:match("@(.+)$")
-	end
-
-	-- ドロップダウンを自動で更新する
-	local managedDropdowns = {}
-	local function setupAutoRefresh(dropdown)
-		if not dropdown then return end
-		pcall(function() dropdown:SetValues(GetPlayerListDisplay()) end)
-		table.insert(managedDropdowns, dropdown)
-	end
-	local function refreshAllDropdowns()
-		for _, dd in ipairs(managedDropdowns) do
-			pcall(function() dd:SetValues(GetPlayerListDisplay()) end)
-		end
-	end
-	Players.PlayerAdded:Connect(function() task.wait(1) refreshAllDropdowns() end)
-	Players.PlayerRemoving:Connect(function() task.wait(1) refreshAllDropdowns() end)
-
-	local function getTargetPlayer()
-		local name = CFG.selectedTargetPlayer or CFG.kickTargetName
-		return name and Players:FindFirstChild(name) or nil
-	end
-
-	-- Kickの仕組み（LotusのNon-Blobman Kick）
-	local kickRunning = false
-	local function cleanupKickAlign(targetRoot)
-		if not targetRoot then return end
-		local a = targetRoot:FindFirstChild("Kick2Align")
-		if a then
-			if a.Attachment1 then pcall(function() a.Attachment1:Destroy() end) end
-			pcall(function() a:Destroy() end)
-		end
-		local r = targetRoot:FindFirstChild("Kick2Rot")
-		if r then pcall(function() r:Destroy() end) end
-		local att = targetRoot:FindFirstChild("Kick2Att0")
-		if att then pcall(function() att:Destroy() end) end
-	end
-
-	local lagKickThread = nil
-	local function startKickLag()
-		if lagKickThread then return end
-		lagKickThread = task.spawn(function()
-			local createLine = getRemote("GrabEvents", "CreateGrabLine") or getRemote("GrabEvents", "CreateLine")
-			if not createLine then lagKickThread = nil return end
-			local anchor = Workspace:FindFirstChild("SpawnLocation")
-				or Workspace:FindFirstChild("Spawn")
-				or (LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart"))
-				or Workspace.Terrain
-			local count = math.floor(CFG.kickLagLines or 40)
-			while CFG.kickLoopEnabled and kickRunning do
-				pcall(function()
-					for _ = 1, count do
-						createLine:FireServer(anchor, CFrame.new(
-							math.random(-2010000000, 2000000001), 0,
-							math.random(-2008100000, 2000200000)))
-					end
-				end)
-				task.wait(CFG.kickLagInterval or 0.05)
-			end
-			lagKickThread = nil
-		end)
-	end
-	local function stopKickLag()
-		if lagKickThread then
-			pcall(task.cancel, lagKickThread)
-			lagKickThread = nil
-		end
-	end
-
-	local function startKick(playerName)
-		if kickRunning then return end
-		kickRunning = true
-		CFG.kickLoopEnabled = true
-		CFG.kickTargetName = playerName
-		if CFG.kickLagEnabled ~= false then startKickLag() end
-		task.spawn(function()
-			local grabEvents = ReplicatedStorage:FindFirstChild("GrabEvents") or ReplicatedStorage:WaitForChild("GrabEvents", 10)
-			if not grabEvents then kickRunning = false stopKickLag() return end
-			local setNetworkOwner = grabEvents:FindFirstChild("SetNetworkOwner")
-			local createGrabLine = grabEvents:FindFirstChild("CreateGrabLine")
-			local destroyGrabLine = grabEvents:FindFirstChild("DestroyGrabLine")
-			if not setNetworkOwner then kickRunning = false stopKickLag() return end
-			local lastGrab = 0
-			while CFG.kickLoopEnabled and kickRunning do
-				local targetPlayer = Players:FindFirstChild(CFG.kickTargetName or playerName)
-				if not targetPlayer or not targetPlayer.Parent then break end
-				local character = LocalPlayer.Character
-				local rootPart = character and character:FindFirstChild("HumanoidRootPart")
-				local targetCharacter = targetPlayer.Character
-				local targetHumanoid = targetCharacter and targetCharacter:FindFirstChildOfClass("Humanoid")
-				if not targetCharacter or not targetHumanoid or targetHumanoid.Health <= 0 then
-					RunService.Heartbeat:Wait()
-				else
-					local targetRootPart = targetCharacter:FindFirstChild("HumanoidRootPart")
-					if not (character and rootPart) or not targetRootPart then
-						RunService.Heartbeat:Wait()
-					elseif (targetRootPart.Position - rootPart.Position).Magnitude > 30 then
-						pcall(function() character:PivotTo(targetRootPart.CFrame * CFrame.new(0, 2, 4)) end)
-						RunService.Heartbeat:Wait()
-					else
-						-- Kick中は自分を固定する（動くと持ち上げがずれる）
-						pcall(function() rootPart.Anchored = true end)
-						local kickHeight = CFG.kickHeight or 22
-						local kickPosition = (rootPart.CFrame * CFrame.new(0, kickHeight, 0)).Position
-						if not targetRootPart:FindFirstChild("Kick2Align") then
-							for _, child in pairs(targetRootPart:GetChildren()) do
-								if (child:IsA("BodyPosition") or child:IsA("BodyGyro") or child:IsA("AlignPosition") or child:IsA("AlignOrientation"))
-									and child.Name ~= "Kick2Align" and child.Name ~= "Kick2Rot" then
-									pcall(function() child:Destroy() end)
-								end
-							end
-							local attachment = Instance.new("Attachment", targetRootPart)
-							attachment.Name = "Kick2Att0"
-							local anchorAttachment = Instance.new("Attachment", Workspace.Terrain)
-							anchorAttachment.Name = "Kick2Att1"
-							local alignPosition = Instance.new("AlignPosition")
-							alignPosition.Name = "Kick2Align"
-							alignPosition.Attachment0 = attachment
-							alignPosition.Attachment1 = anchorAttachment
-							alignPosition.MaxForce = math.huge
-							alignPosition.Responsiveness = 300
-							alignPosition.Parent = targetRootPart
-							local alignOrientation = Instance.new("AlignOrientation")
-							alignOrientation.Name = "Kick2Rot"
-							alignOrientation.Attachment0 = attachment
-							alignOrientation.Mode = Enum.OrientationAlignmentMode.OneAttachment
-							alignOrientation.CFrame = CFrame.new()
-							alignOrientation.MaxTorque = math.huge
-							alignOrientation.Responsiveness = 300
-							alignOrientation.Parent = targetRootPart
-						end
-						local kick2Align = targetRootPart:FindFirstChild("Kick2Align")
-						if kick2Align and kick2Align.Attachment1 then
-							kick2Align.Attachment1.WorldPosition = kickPosition
-						end
-						local kick2Rot = targetRootPart:FindFirstChild("Kick2Rot")
-						if kick2Rot then kick2Rot.CFrame = CFrame.Angles(0, 0, 0) end
-						pcall(function()
-							targetHumanoid.PlatformStand = true
-							targetRootPart.AssemblyAngularVelocity = Vector3.zero
-						end)
-						local now = tick()
-						if now - lastGrab > 0.05 then
-							pcall(function()
-								setNetworkOwner:FireServer(targetRootPart, targetRootPart.CFrame)
-								setNetworkOwner:FireServer(targetRootPart, targetRootPart.CFrame)
-							end)
-							if createGrabLine then
-								pcall(function() createGrabLine:FireServer(targetRootPart, kickPosition) end)
-							end
-							if destroyGrabLine then
-								pcall(function() destroyGrabLine:FireServer(targetRootPart) end)
-							end
-							lastGrab = now
-						end
-						RunService.Heartbeat:Wait()
-					end
-				end
-			end
-			stopKickLag()
-			pcall(function()
-				local myHrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-				if myHrp then myHrp.Anchored = false end
-			end)
-			local tp = Players:FindFirstChild(CFG.kickTargetName or playerName)
-			if tp and tp.Character then
-				cleanupKickAlign(tp.Character:FindFirstChild("HumanoidRootPart"))
-			end
-			kickRunning = false
-			CFG.kickLoopEnabled = false
-		end)
-	end
-
-	local function stopKick()
-		CFG.kickLoopEnabled = false
-		kickRunning = false
-		stopKickLag()
-		pcall(function()
-			local myHrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-			if myHrp then myHrp.Anchored = false end
-		end)
-		local tp = Players:FindFirstChild(CFG.kickTargetName or "")
-		if tp and tp.Character then
-			cleanupKickAlign(tp.Character:FindFirstChild("HumanoidRootPart"))
-		end
-	end
-
-	local loopOn = false
-	-- Methodsの処理（LotusのTarget Methods）
-	local function targetKick(player, keepGoing)
-		player = player or getTargetPlayer()
-		if not player then notify("No target") return end
-		if kickRunning and CFG.kickTargetName == player.Name then return end
-		notify("Kicking: " .. player.DisplayName)
-		-- 先にRagdollにすると持ち上げやすくなる
-		pcall(function()
-			local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-			local rag = getRemote("CharacterEvents", "RagdollRemote")
-			if hrp and rag then rag:FireServer(hrp, 1) end
-		end)
-		CFG.kickLoopEnabled = true
-		startKick(player.Name)
-		if not keepGoing then
-			task.spawn(function()
-				task.wait(6)
-				if not loopOn then stopKick() end
-			end)
-		end
-	end
-	local function targetKill(player)
-		player = player or getTargetPlayer()
-		if not player or not player.Character then return end
-		local hum = player.Character:FindFirstChildOfClass("Humanoid")
-		local hrp = player.Character:FindFirstChild("HumanoidRootPart")
-		if not hum then return end
-		pcall(function()
-			hum.BreakJointsOnDeath = false
-			hum:ChangeState(Enum.HumanoidStateType.Dead)
-			if hrp then hrp.AssemblyLinearVelocity = Vector3.new(0, -500, 0) end
-		end)
-	end
-	local function targetVoid(player)
-		player = player or getTargetPlayer()
-		if not player or not player.Character then return end
-		local hrp = player.Character:FindFirstChild("HumanoidRootPart")
-		if not hrp then return end
-		pcall(function()
-			hrp.CFrame = CFrame.new(0, 9e9, 0)
-			hrp.AssemblyLinearVelocity = Vector3.new(0, 9e9, 0)
-		end)
-	end
-	local function breakPlayerInfRagdoll(player)
-		player = player or getTargetPlayer()
-		if not player or not player.Character then notify("No target") return end
-		local hrp = player.Character:FindFirstChild("HumanoidRootPart")
-		local hum = player.Character:FindFirstChildOfClass("Humanoid")
-		if not hrp then return end
-		task.spawn(function()
-			for _ = 1, 40 do
-				if not player.Parent or not player.Character then break end
-				pcall(function()
-					local ragdollRemote = getRemote("CharacterEvents", "RagdollRemote")
-					if ragdollRemote then ragdollRemote:FireServer(hrp, 1) end
-					if hum then
-						hum.PlatformStand = true
-						hum:ChangeState(Enum.HumanoidStateType.Physics)
-					end
-					hrp.AssemblyLinearVelocity = Vector3.zero
-				end)
-				RunService.Heartbeat:Wait()
-			end
-		end)
-		notify("Break (Infinite Ragdoll)")
-	end
-	local function deleteSeatables()
-		local folder = Workspace:FindFirstChild(LocalPlayer.Name .. "SpawnedInToys")
-		if not folder then notify("No toys folder") return end
-		local n = 0
-		for _, m in ipairs(folder:GetChildren()) do
-			if m:IsA("Model") then
-				local seat = m:FindFirstChild("VehicleSeat") or m:FindFirstChildWhichIsA("Seat", true)
-				if seat and not seat.Occupant then
-					pcall(function() m:Destroy() end)
-					n += 1
-				end
-			end
-		end
-		notify("Deleted seatables: " .. tostring(n))
-	end
-
-	-- Fix Gucci（自分と相手のおもちゃを掃除する）
-	local function fixGucciRemover()
-		local n = 0
-		local function scrubFolder(folder)
-			if not folder then return end
-			for _, m in ipairs(folder:GetChildren()) do
-				local seat = m:FindFirstChildWhichIsA("VehicleSeat", true) or m:FindFirstChildWhichIsA("Seat", true)
-				local nm = string.lower(m.Name)
-				if seat or nm:find("blob") or nm:find("gucci") or nm:find("shuriken") or nm:find("ninja") then
-					destroyToyModel(m)
-					n += 1
-				end
-			end
-		end
-		scrubFolder(Workspace:FindFirstChild(LocalPlayer.Name .. "SpawnedInToys"))
-		local tp = getTargetPlayer()
-		if tp then
-			scrubFolder(Workspace:FindFirstChild(tp.Name .. "SpawnedInToys"))
-			if tp.Character then
-				for _, ch in ipairs(tp.Character:GetChildren()) do
-					if ch:IsA("Tool") or ch:IsA("Model") then
-						local seat = ch:FindFirstChildWhichIsA("VehicleSeat", true) or ch:FindFirstChildWhichIsA("Seat", true)
-						if seat then pcall(function() ch:Destroy() end) n += 1 end
-					end
-				end
-			end
-		end
-		local char = LocalPlayer.Character
-		if char then
-			for _, d in ipairs(char:GetDescendants()) do
-				if d:IsA("BodyVelocity") or d:IsA("BodyPosition") or d:IsA("BodyAngularVelocity") or d:IsA("AlignPosition") or d:IsA("AlignOrientation") then
-					local nm = string.lower(d.Name)
-					if nm:find("gucci") or nm:find("control") or nm:find("anti") then
-						pcall(function() d:Destroy() end)
-						n += 1
-					end
-				end
-			end
-		end
-		notify("Fixed Gucci: " .. tostring(n))
-		return n
-	end
-
-	-- Kick対策のくっつきを消す
-	local function removeAntiKickSticky()
-		local n = 0
-		local folder = Workspace:FindFirstChild(LocalPlayer.Name .. "SpawnedInToys")
-		if folder then
-			for _, m in ipairs(folder:GetChildren()) do
-				local nm = string.lower(m.Name)
-				if nm:find("shuriken") or nm:find("ninja") or nm:find("sticky") or nm:find("star") then
-					destroyToyModel(m)
-					n += 1
-				end
-			end
-		end
-		local char = LocalPlayer.Character
-		if char then
-			for _, d in ipairs(char:GetDescendants()) do
-				if d:IsA("Weld") or d:IsA("WeldConstraint") or d:IsA("RopeConstraint") then
-					local nm = string.lower(d.Name)
-					if nm:find("sticky") or nm:find("grab") then
-						pcall(function() d:Destroy() end)
-						n += 1
-					end
-				end
-			end
-		end
-		notify("Removed anti-kick sticky: " .. tostring(n))
-	end
-
-	-- 相手のRemove Held Tools
-	local function removeHeldToolsTarget()
-		local tp = getTargetPlayer()
-		if not tp then notify("No target") return end
-		local n = 0
-		if tp.Character then
-			for _, t in ipairs(tp.Character:GetChildren()) do
-				if t:IsA("Tool") then pcall(function() t:Destroy() end) n += 1 end
-			end
-		end
-		local bp = tp:FindFirstChild("Backpack")
-		if bp then
-			for _, t in ipairs(bp:GetChildren()) do
-				if t:IsA("Tool") then pcall(function() t:Destroy() end) n += 1 end
-			end
-		end
-		notify("Removed held tools: " .. tostring(n))
-	end
-
-	-- 箱を作る（Lotusと同じ4つの箱）
-	local TargetBox = TargetTab:AddLeftGroupbox("Target", "crosshair")
-	local ApplyBox = TargetTab:AddLeftGroupbox("Apply", "play")
-	local MethodBox = TargetTab:AddRightGroupbox("Method Settings", "settings-2")
-	local GucciBox = TargetTab:AddRightGroupbox("Gucci / Tools", "shield")
-
-	-- Select Target
-	local targetDD = safe(function()
-		return TargetBox:AddDropdown("GalaxyLotusTargetPlayer", {
-			Text = "Select Target",
-			Values = GetPlayerListDisplay(),
-			Default = 1,
-			Callback = function(Value)
-				local u = ExtractUsername(Value)
-				if u then
-					CFG.selectedTargetPlayer = u
-					CFG.kickTargetName = u
-				end
-			end,
-		})
-	end)
-	setupAutoRefresh(targetDD)
-	-- 最初の相手を自動で選んでおく
-	local firstUser = ExtractUsername(GetPlayerListDisplay()[1])
-	if firstUser then
-		CFG.selectedTargetPlayer = firstUser
-		CFG.kickTargetName = firstUser
-	end
-	safe(function()
-		return TargetBox:AddButton({
-			Text = "Refresh Players",
-			Func = function()
-				pcall(function() targetDD:SetValues(GetPlayerListDisplay()) end)
-			end,
-		})
-	end)
-
-	-- Methodsをえらぶ（中身の名前はLotusのまま）
-	local methodNames = {
-		["Kick"] = "Kick",
-		["Kill"] = "Kill",
-		["Void"] = "Void",
-		["Remove Gucci"] = "Remove Gucci",
-		["Remove Anti-Kick Sticky"] = "Remove Anti-Kick Sticky",
-		["Remove Held Tools"] = "Remove Held Tools",
-		["Break Player"] = "Break Player",
-	}
-	local methods = { Kick = true }
-	safe(function()
-		return MethodBox:AddDropdown("GalaxyLotusTargetMethods", {
-			Text = "Methods",
-			Values = { "Kick", "Kill", "Void", "Remove Gucci", "Remove Anti-Kick Sticky", "Remove Held Tools", "Break Player" },
-			Multi = true,
-			Default = { ["Kick"] = true },
-			Callback = function(val)
-				methods = {
-					Kick = false, Kill = false, Void = false,
-					["Remove Gucci"] = false,
-					["Remove Anti-Kick Sticky"] = false,
-					["Remove Held Tools"] = false,
-					["Break Player"] = false,
-				}
-				if typeof(val) == "table" then
-					for k, v in pairs(val) do
-						local jp = nil
-						if typeof(k) == "string" and v == true then jp = k
-						elseif typeof(v) == "string" then jp = v end
-						if jp and methodNames[jp] then methods[methodNames[jp]] = true end
-					end
-				end
-			end,
-		})
-	end)
-	safe(function()
-		return MethodBox:AddSlider("GalaxyLotusTargetKickHeight", {
-			Text = "Kick Height", Default = CFG.kickHeight or 15, Min = 0, Max = 28, Rounding = 0,
-			Callback = function(v) CFG.kickHeight = v end,
-		})
-	end)
-	safe(function()
-		return MethodBox:AddToggle("GalaxyLotusTargetKickLag", {
-			Text = "Kick Lag", Default = CFG.kickLagEnabled ~= false,
-			Callback = function(v) CFG.kickLagEnabled = v end,
-		})
-	end)
-	safe(function()
-		return MethodBox:AddToggle("GalaxyLotusTargetInfRagdoll", {
-			Text = "Break? [Infinite Ragdoll]", Default = false,
-			Callback = function(v) CFG._resoInfRagdoll = v end,
-		})
-	end)
-
-	-- 選んだMethodsをApplyする
-	local function applyMethods()
-		local tp = getTargetPlayer()
-		if not tp then notify("Select a target first") return end
-		if methods.Kick then targetKick(tp, loopOn) end
-		if methods.Kill then targetKill(tp) end
-		if methods.Void then targetVoid(tp) end
-		if methods["Remove Gucci"] then fixGucciRemover() end
-		if methods["Remove Anti-Kick Sticky"] then removeAntiKickSticky() end
-		if methods["Remove Held Tools"] then removeHeldToolsTarget() end
-		if methods["Break Player"] or CFG._resoInfRagdoll then
-			breakPlayerInfRagdoll(tp)
-		end
-		if not loopOn then notify("Applied") end
-	end
-
-	local loopTh = nil
-	safe(function()
-		return ApplyBox:AddToggle("GalaxyLotusTargetLoopApply", {
-			Text = "Loop Apply", Default = false,
-			Callback = function(v)
-				loopOn = v
-				if loopTh then pcall(task.cancel, loopTh) loopTh = nil end
-				if not v then
-					stopKick()
-					return
-				end
-				loopTh = task.spawn(function()
-					while loopOn do
-						applyMethods()
-						task.wait(0.4)
-					end
-				end)
-			end,
-		})
-	end)
-	safe(function() return ApplyBox:AddButton({ Text = "Apply Once", Func = applyMethods }) end)
-	safe(function()
-		return ApplyBox:AddButton({
-			Text = "TP to Void Platform",
-			Func = function()
-				local _, hrp = getCharInfo()
-				if hrp then pcall(function() hrp.CFrame = CFrame.new(0, 5000, 0) end) end
-				notify("Teleported to the void platform")
-			end,
-		})
-	end)
-
-	safe(function() return GucciBox:AddButton({ Text = "Fix Gucci", Func = fixGucciRemover }) end)
-	safe(function() return GucciBox:AddButton({ Text = "Remove Anti-Kick [Sticky]", Func = removeAntiKickSticky }) end)
-	safe(function() return GucciBox:AddButton({ Text = "Remove Held Tools", Func = removeHeldToolsTarget }) end)
-	safe(function() return GucciBox:AddButton({ Text = "Delete Seatables", Func = deleteSeatables }) end)
-	safe(function()
-		return GucciBox:AddButton({
-			Text = "Break [Infinite Ragdoll]",
-			Func = function() breakPlayerInfRagdoll() end,
-		})
-	end)
-end
-
-
--- Aimの機能（Aimタブから持ってきたよ）
-do
-	local Players = game:GetService("Players")
-	local RunService = game:GetService("RunService")
-	local UserInputService = game:GetService("UserInputService")
-	local LocalPlayer = Players.LocalPlayer
-	local state = {
-		Trigger = false, TriggerDelay = 0, TriggerRange = 60, LastTrigger = 0,
-		Silent = false, SilentDistance = 60,
-		Aimbot = false, AimFOV = 120, AimPart = "Head", AimMode = "While Right Click", Smooth = 5,
-		Mark = false, Rainbow = false, Pallet = false, PalletSpeed = 40,
-	}
-	local conns = {}
-	local function safe(fn) local ok, r = pcall(fn) if ok then return r end end
-	local function disconnect(name)
-		if conns[name] then pcall(function() conns[name]:Disconnect() end) conns[name] = nil end
-	end
-	local function char() return LocalPlayer.Character end
-	local function root()
-		local c = char() return c and c:FindFirstChild("HumanoidRootPart")
-	end
-	-- 一番近い相手を探す
-	local function nearest(maxDist, fov)
-		local cam = workspace.CurrentCamera
-		local r = root()
-		if not cam or not r then return nil, nil end
-		local best, bestPart, bestScore = nil, nil, math.huge
-		for _, plr in ipairs(Players:GetPlayers()) do
-			if plr ~= LocalPlayer and plr.Character then
-				local hum = plr.Character:FindFirstChildOfClass("Humanoid")
-				local part = plr.Character:FindFirstChild(state.AimPart) or plr.Character:FindFirstChild("HumanoidRootPart")
-				if hum and hum.Health > 0 and part then
-					local dist = (part.Position - r.Position).Magnitude
-					if dist <= maxDist then
-						local score = dist
-						if fov then
-							local sp, onScreen = cam:WorldToViewportPoint(part.Position)
-							if not onScreen then score = math.huge
-							else
-								local center = cam.ViewportSize / 2
-								local d = (Vector2.new(sp.X, sp.Y) - center).Magnitude
-								if d > fov then score = math.huge else score = d end
-							end
-						end
-						if score < bestScore then best, bestPart, bestScore = plr, part, score end
-					end
-				end
-			end
-		end
-		return best, bestPart
-	end
-
-	local TriggerBox = AimTab:AddLeftGroupbox("Triggerbot", "mouse")
-	local SilentBox = AimTab:AddRightGroupbox("Silent Aim", "crosshair")
-	local AimbotBox = AimTab:AddLeftGroupbox("Aimbot", "target")
-	local MarkBox = AimTab:AddRightGroupbox("Target Highlight", "eye")
-	local PalletBox = AimTab:AddLeftGroupbox("Pallet Movement", "package")
-
-	-- Triggerbot：照準が相手に合ったら自動でクリック
-	safe(function() return TriggerBox:AddToggle("GalaxyAimTrigger", {
-		Text = "Triggerbot", Default = false,
-		Callback = function(on)
-			state.Trigger = on
-			disconnect("Trigger")
-			if on then
-				conns.Trigger = RunService.RenderStepped:Connect(function()
-					if tick() - state.LastTrigger < state.TriggerDelay then return end
-					local cam = workspace.CurrentCamera
-					local c = char()
-					if not cam or not c then return end
-					if workspace:FindFirstChild("GrabParts") then return end
-					local params = RaycastParams.new()
-					params.FilterType = Enum.RaycastFilterType.Exclude
-					params.FilterDescendantsInstances = { c }
-					local hit = workspace:Raycast(cam.CFrame.Position, cam.CFrame.LookVector * state.TriggerRange, params)
-					if not hit then return end
-					local model = hit.Instance:FindFirstAncestorOfClass("Model")
-					if not model or model == c then return end
-					local hum = model:FindFirstChildOfClass("Humanoid")
-					if hum and hum.Health > 0 and Players:GetPlayerFromCharacter(model) then
-						state.LastTrigger = tick()
-						pcall(function() mouse1press() end)
-						pcall(function() mouse1release() end)
-					end
-				end)
-			end
-		end,
-	}) end)
-	safe(function() return TriggerBox:AddSlider("GalaxyAimTriggerDelay", {
-		Text = "Delay", Default = 0, Min = 0, Max = 100, Rounding = 0,
-		Callback = function(v) state.TriggerDelay = v / 100 end,
-	}) end)
-	safe(function() return TriggerBox:AddSlider("GalaxyAimTriggerRange", {
-		Text = "Range", Default = 60, Min = 10, Max = 200, Rounding = 0,
-		Callback = function(v) state.TriggerRange = v end,
-	}) end)
-
-	-- Silent Aim（かんたん版）：クリックした瞬間に一番近い相手へ照準を合わせる
-	safe(function() return SilentBox:AddToggle("GalaxyAimSilent", {
-		Text = "Silent Aim", Default = false,
-		Callback = function(on)
-			state.Silent = on
-			disconnect("Silent")
-			if on then
-				conns.Silent = UserInputService.InputBegan:Connect(function(input, processed)
-					if processed then return end
-					if input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
-					local _, part = nearest(state.SilentDistance, nil)
-					local cam = workspace.CurrentCamera
-					if part and cam then
-						cam.CFrame = CFrame.new(cam.CFrame.Position, part.Position)
-					end
-				end)
-			end
-		end,
-	}) end)
-	safe(function() return SilentBox:AddSlider("GalaxyAimSilentDistance", {
-		Text = "Distance", Default = 60, Min = 10, Max = 200, Rounding = 0,
-		Callback = function(v) state.SilentDistance = v end,
-	}) end)
-	safe(function() return SilentBox:AddLabel({ Text = "Aims at the nearest player when you click", DoesWrap = true }) end)
-
-	-- Aimbot：一番近い相手をカメラで追う
-	safe(function() return AimbotBox:AddToggle("GalaxyAimAimbot", {
-		Text = "Aimbot", Default = false,
-		Callback = function(on)
-			state.Aimbot = on
-			disconnect("Aimbot")
-			if on then
-				conns.Aimbot = RunService.RenderStepped:Connect(function()
-					if state.AimMode == "While Right Click" and not UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then return end
-					local _, part = nearest(500, state.AimFOV)
-					local cam = workspace.CurrentCamera
-					if part and cam then
-						local goal = CFrame.new(cam.CFrame.Position, part.Position)
-						cam.CFrame = cam.CFrame:Lerp(goal, math.clamp(state.Smooth / 20, 0.05, 1))
-					end
-				end)
-			end
-		end,
-	}) end)
-	safe(function() return AimbotBox:AddDropdown("GalaxyAimMode", {
-		Text = "Mode", Values = { "While Right Click", "Always" }, Default = "While Right Click",
-		Callback = function(v) state.AimMode = v end,
-	}) end)
-	safe(function() return AimbotBox:AddDropdown("GalaxyAimPart", {
-		Text = "Aim Part", Values = { "Head", "Body" }, Default = "Head",
-		Callback = function(v) state.AimPart = (v == "Head") and "Head" or "HumanoidRootPart" end,
-	}) end)
-	safe(function() return AimbotBox:AddSlider("GalaxyAimFOV", {
-		Text = "Aim FOV", Default = 120, Min = 30, Max = 500, Rounding = 0,
-		Callback = function(v) state.AimFOV = v end,
-	}) end)
-	safe(function() return AimbotBox:AddSlider("GalaxyAimSmooth", {
-		Text = "Smoothness", Default = 5, Min = 1, Max = 20, Rounding = 0,
-		Callback = function(v) state.Smooth = v end,
-	}) end)
-
-	-- Target Highlight：一番近い相手を光らせる
-	local highlight = nil
-	safe(function() return MarkBox:AddToggle("GalaxyAimMark", {
-		Text = "Target Highlight", Default = false,
-		Callback = function(on)
-			state.Mark = on
-			disconnect("Mark")
-			if highlight then highlight:Destroy() highlight = nil end
-			if on then
-				conns.Mark = RunService.Heartbeat:Connect(function()
-					local plr = nearest(500, nil)
-					if plr and plr.Character then
-						if not highlight then
-							highlight = Instance.new("Highlight")
-							highlight.FillTransparency = 0.5
-							highlight.OutlineTransparency = 0
-						end
-						highlight.Parent = plr.Character
-						if state.Rainbow then
-							highlight.FillColor = Color3.fromHSV((tick() % 5) / 5, 1, 1)
-							highlight.OutlineColor = highlight.FillColor
-						else
-							highlight.FillColor = Color3.fromRGB(255, 80, 80)
-							highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
-						end
-					elseif highlight then
-						highlight.Parent = nil
-					end
-				end)
-			end
-		end,
-	}) end)
-	safe(function() return MarkBox:AddToggle("GalaxyAimRainbow", {
-		Text = "Rainbow", Default = false,
-		Callback = function(on) state.Rainbow = on end,
-	}) end)
-
-	-- Pallet Movement：近くのパレットをWASDで動かす
-	safe(function() return PalletBox:AddToggle("GalaxyAimPallet", {
-		Text = "Pallet Movement", Default = false,
-		Callback = function(on)
-			state.Pallet = on
-			disconnect("Pallet")
-			if on then
-				conns.Pallet = RunService.Heartbeat:Connect(function()
-					local r = root()
-					local cam = workspace.CurrentCamera
-					if not r or not cam then return end
-					local pallet = nil
-					for _, obj in ipairs(workspace:GetDescendants()) do
-						if obj.Name == "PalletLightBrown" and obj:IsA("BasePart") then
-							if (obj.Position - r.Position).Magnitude < 30 then pallet = obj break end
-						end
-					end
-					if not pallet then return end
-					local move = Vector3.zero
-					local look = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z).Unit
-					local right = Vector3.new(cam.CFrame.RightVector.X, 0, cam.CFrame.RightVector.Z).Unit
-					if UserInputService:IsKeyDown(Enum.KeyCode.W) then move += look end
-					if UserInputService:IsKeyDown(Enum.KeyCode.S) then move -= look end
-					if UserInputService:IsKeyDown(Enum.KeyCode.D) then move += right end
-					if UserInputService:IsKeyDown(Enum.KeyCode.A) then move -= right end
-					if move.Magnitude > 0 then
-						pcall(function()
-							pallet.AssemblyLinearVelocity = move.Unit * state.PalletSpeed + Vector3.new(0, pallet.AssemblyLinearVelocity.Y, 0)
-						end)
-					end
-				end)
-			end
-		end,
-	}) end)
-	safe(function() return PalletBox:AddSlider("GalaxyAimPalletSpeed", {
-		Text = "Move Speed", Default = 40, Min = 10, Max = 150, Rounding = 0,
-		Callback = function(v) state.PalletSpeed = v end,
-	}) end)
-	safe(function() return PalletBox:AddLabel({ Text = "Press WASD near a pallet", DoesWrap = true }) end)
-end
-
--- 蜘蛛の機能（Lotus HUBの蜘蛛タブから持ってきたよ）
-do
-	local Players = game:GetService("Players")
-	local ReplicatedStorage = game:GetService("ReplicatedStorage")
-	local Workspace = game:GetService("Workspace")
-	local LocalPlayer = Players.LocalPlayer
-	local function safe(fn) local ok, r = pcall(fn) if ok then return r end end
-
-local function __Lotus_LoadKumo()
- local RS = ReplicatedStorage
- local player = LocalPlayer
- local Stats = game:GetService("Stats")
-
- local DEFAULT_CONFIG = {
-  HEIGHT_FACTOR = 0.75, CROUCH_FACTOR = 0.22,
-  LEGS = 4, MIN_LEGS = 3, MAX_LEGS = 5,
-  REACH_FACTOR = 1.1, ROOT_RADIUS = 2.2, LIFT_HEIGHT = 12, PALLET_TOP = 1.0,
-  MOVE_SPEED = 18, STEP_RATE = 1.1, STRIDE = 3.2, STEP_H = 2.6, BOB = 0.3, TURN_SPEED = 6,
-  RESCUE_SPEED = 14, GRAB_FACTOR = 1.25,
-  CAM_MIN_ZOOM = 12, CAM_MAX_ZOOM = 100, CLAIM_TRIES = 6,
-  SEGS_PER_LEG = 2, MIN_SEGS = 2, MAX_SEGS = 8,
- }
- local CONFIG = table.clone(DEFAULT_CONFIG)
- local statsText = "FPS:0 Ping:?"
- local statsLabel = nil
- local playBtn = nil
- local circleCrouchBtn = nil
-
- local function kumoLog(...)
-  local parts = {}
-  for _, v in ipairs({ ... }) do parts[#parts + 1] = tostring(v) end
-  local msg = table.concat(parts, " ")
-  print("[Spider] " .. msg)
-  pcall(function() Library:Notify({ Title = "Spider TOYMOD", Description = msg, Time = 3 }) end)
- end
-
- local function getChar()
-  local c = player.Character
-  if not c then return nil, nil end
-  local r = c:FindFirstChild("HumanoidRootPart")
-  local h = c:FindFirstChildOfClass("Humanoid")
-  return r, h
- end
- -- 起動時は待たない（UIを先に出す）。Character は後から hookCharacter で埋める
- local hrp, hum = getChar()
- if not hrp or not hum then
-  task.spawn(function()
-   local c = player.Character or player.CharacterAdded:Wait()
-   hrp = c:WaitForChild("HumanoidRootPart", 5)
-   hum = c:WaitForChild("Humanoid", 5)
-  end)
- end
-
- local function toyFolder()
-  return Workspace:FindFirstChild(player.Name .. "SpawnedInToys")
- end
-
- local function scan()
-  local pallet, ladders, total = nil, {}, 0
-  local f = toyFolder()
-  if f then
-   for _, v in ipairs(f:GetChildren()) do
-    total += 1
-    local n = v.Name:lower()
-    if n:find("pallet") and not pallet then pallet = v
-    elseif n:find("ladder") and #ladders < 96 then table.insert(ladders, v) end
-   end
-  end
-  return pallet, ladders, total
- end
-
- local function getGroundY(pos, fallback)
-  local rp = RaycastParams.new()
-  rp.FilterType = Enum.RaycastFilterType.Exclude
-  local ex = {}
-  if player.Character then ex[#ex + 1] = player.Character end
-  local f = toyFolder()
-  if f then ex[#ex + 1] = f end
-  rp.FilterDescendantsInstances = ex
-  local r = Workspace:Raycast(pos + Vector3.new(0, 30, 0), Vector3.new(0, -200, 0), rp)
-  if r then return r.Position.Y end
-  return fallback
- end
-
- local function fire(name, ...)
-  local ge = RS:FindFirstChild("GrabEvents")
-  local r = ge and ge:FindFirstChild(name)
-  if not r then return false end
-  local args = table.pack(...)
-  local okk, err = pcall(function()
-   if r:IsA("RemoteFunction") then r:InvokeServer(table.unpack(args, 1, args.n))
-   else r:FireServer(table.unpack(args, 1, args.n)) end
-  end)
-  if not okk then kumoLog(name, "Error:", tostring(err):sub(1, 60)) end
-  return okk
- end
-
- local state = "idle"
- local anchor = CFrame.new()
- local lift = 0
- local rig = nil
- local busy = false
- local spiderPos = Vector3.zero
- local spiderUp = Vector3.yAxis
- local spiderFwd = Vector3.new(0, 0, -1)
- local crouch, crouchTarget = 0, 0
- local walkT, walkBlend, bobY = 0, 0, 0
- local savedWalkSpeed = 16
- local charReady = true
- local wasRiding = false
- local rescue, carry = nil, nil
- local legCount = DEFAULT_CONFIG.LEGS
-
- local function baseHeight(L1)
-  local f = CONFIG.HEIGHT_FACTOR - (CONFIG.HEIGHT_FACTOR - CONFIG.CROUCH_FACTOR) * crouch
-  return L1 * f + 0.3
- end
- local function longAxis(part)
-  local s = part.Size
-  if s.X >= s.Y and s.X >= s.Z then return Vector3.xAxis, s.X
-  elseif s.Y >= s.Z then return Vector3.yAxis, s.Y
-  else return Vector3.zAxis, s.Z end
- end
- local function shortAxis(part)
-  local s = part.Size
-  if s.X <= s.Y and s.X <= s.Z then return Vector3.xAxis
-  elseif s.Y <= s.Z then return Vector3.yAxis
-  else return Vector3.zAxis end
- end
- local function rotFromTo(a, b)
-  local c = a:Cross(b)
-  local d = a:Dot(b)
-  if c.Magnitude < 1e-4 then
-   if d > 0 then return CFrame.new() end
-   return CFrame.Angles(math.pi, 0, 0)
-  end
-  return CFrame.fromAxisAngle(c.Unit, math.acos(math.clamp(d, -1, 1)))
- end
- local function twoBone(H, F, L1, L2, outward)
-  local d = F - H
-  local D = d.Magnitude
-  local minD = math.abs(L1 - L2) + 0.05
-  local maxD = (L1 + L2) * 0.999
-  D = math.clamp(D, minD, maxD)
-  local dir = d.Unit
-  local foot = H + dir * D
-  local a = (L1 * L1 - L2 * L2 + D * D) / (2 * D)
-  local hh = math.sqrt(math.max(L1 * L1 - a * a, 0))
-  local pole = Vector3.yAxis - dir * Vector3.yAxis:Dot(dir)
-  if pole.Magnitude < 1e-3 then pole = outward end
-  local knee = H + dir * a + pole.Unit * hh
-  return knee, foot
- end
-
- local function prepare(toy)
-  local parts = {}
-  if toy:IsA("BasePart") then parts[1] = toy
-  else for _, d in ipairs(toy:GetDescendants()) do if d:IsA("BasePart") then parts[#parts + 1] = d end end end
-  if #parts == 0 then return nil end
-  local main, best, sum = parts[1], 0, Vector3.zero
-  for _, p in ipairs(parts) do
-   local s = p.Size
-   local m = math.max(s.X, s.Y, s.Z)
-   if m > best then best = m; main = p end
-   sum += p.Position
-  end
-  local center = sum / #parts
-  local off = main.CFrame:PointToObjectSpace(center)
-  local axis, len = longAxis(main)
-  for _, p in ipairs(parts) do
-   for _, c in ipairs(p:GetChildren()) do
-    if c.Name == "KumoBP" or c.Name == "KumoBG" then c:Destroy() end
-   end
-  end
-  local roots, seen = {}, {}
-  for _, p in ipairs(parts) do
-   local r = p.AssemblyRootPart or p
-   if not seen[r] then seen[r] = true; roots[#roots + 1] = r end
-  end
-  local movers = {}
-  for _, r in ipairs(roots) do
-   local bp = Instance.new("BodyPosition")
-   bp.Name = "KumoBP"; bp.MaxForce = Vector3.new(1e7, 1e7, 1e7); bp.P = 20000; bp.D = 1000
-   bp.Position = r.Position; bp.Parent = r
-   local bg = Instance.new("BodyGyro")
-   bg.Name = "KumoBG"; bg.MaxTorque = Vector3.new(1e7, 1e7, 1e7); bg.P = 20000; bg.D = 500
-   bg.CFrame = r.CFrame; bg.Parent = r
-   movers[#movers + 1] = { part = r, bp = bp, bg = bg, rel = main.CFrame:ToObjectSpace(r.CFrame) }
-  end
-  return { toy = toy, part = main, parts = parts, movers = movers, off = off, axis = axis, len = len, upAxis = shortAxis(main), startPos = main.Position, how = 0 }
- end
-
- local function allItems()
-  local list = {}
-  if not rig then return list end
-  list[1] = rig.body
-  for _, l in ipairs(rig.legs) do for _, seg in ipairs(l.segs) do list[#list + 1] = seg end end
-  return list
- end
- local function updateCollide()
-  for _, item in ipairs(allItems()) do
-   for _, p in ipairs(item.parts) do p.CanCollide = false; p.CanTouch = false end
-  end
- end
- local function setTarget(item, cf)
-  item.targetPos = cf.Position
-  for _, m in ipairs(item.movers) do
-   local t = cf * m.rel
-   m.bp.Position = t.Position; m.bg.CFrame = t
-  end
- end
- local function owned(item)
-  if isnetworkowner then
-   local okk, r = pcall(isnetworkowner, item.part)
-   if okk and r then return true end
-  end
-  if item.strict then return false end
-  return (item.part.Position - item.startPos).Magnitude > 3
- end
- local function makeStrategies(item)
-  return {
-   function() for _, m in ipairs(item.movers) do fire("SetNetworkOwner", m.part, m.part.CFrame) end end,
-   function() for _, p in ipairs(item.parts) do fire("SetNetworkOwner", p, p.CFrame) end end,
-   function() fire("CreateGrabLine", item.part, item.part.CFrame); task.wait(0.05); fire("SetNetworkOwner", item.part, item.part.CFrame) end,
-   function() fire("CreateGrabLine", item.part, item.part.Position); task.wait(0.05); fire("SetNetworkOwner", item.part, item.part.CFrame) end,
-  }
- end
- local function claim(item)
-  item.startPos = item.part.Position
-  if not hrp then hrp, hum = getChar() end
-  if not hrp then return false end
-  hrp.CFrame = CFrame.new(item.startPos + Vector3.new(0, 4, 0))
-  hrp.AssemblyLinearVelocity = Vector3.zero
-  task.wait(0.3)
-  local strategies = makeStrategies(item)
-  for i, fn in ipairs(strategies) do
-   pcall(fn)
-   for _ = 1, CONFIG.CLAIM_TRIES do
-    task.wait(0.1)
-    if owned(item) then item.how = i; return true end
-   end
-  end
-  return false
- end
- local function gather()
-  local home = hrp.CFrame
-  local okCount, hows = 0, {}
-  for _, item in ipairs(allItems()) do
-   if owned(item) then
-    if item.how == 0 then item.how = 1 end
-    okCount += 1; hows[#hows + 1] = tostring(item.how)
-   elseif claim(item) then
-    okCount += 1; hows[#hows + 1] = tostring(item.how)
-   else hows[#hows + 1] = "x" end
-  end
-  hrp.CFrame = home; hrp.AssemblyLinearVelocity = Vector3.zero
-  kumoLog(string.format("Got %d/%d Method:%s", okCount, #allItems(), table.concat(hows, "")))
-  return okCount, #allItems()
- end
-
- local function buildRig()
-  local pallet, ladders = scan()
-  local need = legCount * CONFIG.SEGS_PER_LEG
-  if not pallet or #ladders < need then
-   return false, string.format("Missing: Pallets %d/1 Ladders %d/%d", pallet and 1 or 0, #ladders, need)
-  end
-  local body = prepare(pallet)
-  if not body then return false, "Cannot read pallet" end
-  rig = { body = body, legs = {} }
-  local n = CONFIG.SEGS_PER_LEG
-  local half = math.ceil(n / 2)
-  for i = 1, legCount do
-   local legSegs = {}
-   for s = 1, n do
-    local idx = (i - 1) * n + s
-    local it = prepare(ladders[idx])
-    if not it then rig = nil; return false, "Cannot read ladder" end
-    legSegs[s] = it
-   end
-   local upperSegs, lowerSegs, Lu, Ll = {}, {}, 0, 0
-   for s = 1, half do upperSegs[#upperSegs + 1] = legSegs[s]; Lu += legSegs[s].len end
-   for s = half + 1, n do lowerSegs[#lowerSegs + 1] = legSegs[s]; Ll += legSegs[s].len end
-   table.insert(rig.legs, {
-    segs = legSegs, upperSegs = upperSegs, lowerSegs = lowerSegs, Lu = Lu, Ll = Ll,
-    az = 2 * math.pi * (i - 0.5) / legCount, phase = (i % 2 == 0) and 0 or math.pi,
-   })
-  end
-  updateCollide()
-  kumoLog("Pallet parts", #body.parts, " / ladders per leg: ", n, "")
-  return true
- end
-
- local function place(item, centerLocal, dirLocal)
-  local dirW = anchor:VectorToWorldSpace(dirLocal)
-  local pos = anchor:PointToWorldSpace(centerLocal)
-  local cf = CFrame.new(pos) * rotFromTo(item.axis, dirW) * CFrame.new(-item.off)
-  setTarget(item, cf)
- end
- local function applyPose()
-  if not rig then return end
-  local L1 = rig.legs[1].Lu
-  local bodyY = baseHeight(L1) + lift + bobY
-  local reach = L1 * CONFIG.REACH_FACTOR
-  local upRot = rotFromTo(rig.body.upAxis, Vector3.yAxis)
-  local bodyCF = anchor * CFrame.new(0, bodyY, 0) * upRot * CFrame.new(-rig.body.off)
-  setTarget(rig.body, bodyCF)
-  local forward = Vector3.new(0, 0, -1)
-  for _, l in ipairs(rig.legs) do
-   local h = Vector3.new(math.cos(l.az), 0, math.sin(l.az))
-   local H = Vector3.new(0, bodyY, 0) + h * (CONFIG.ROOT_RADIUS + math.max(0, #rig.legs - 4) * 0.4)
-   local s = walkT + l.phase
-   local stride = math.sin(s) * CONFIG.STRIDE * walkBlend
-   local stepUp = math.max(0, math.cos(s)) * CONFIG.STEP_H * walkBlend
-   local F = h * reach + forward * stride + Vector3.new(0, lift + stepUp, 0)
-   if carry and carry.leg == l then F = carry.F end
-   local knee, foot = twoBone(H, F, l.Lu, l.Ll, h)
-   if carry and carry.leg == l then carry.footWorld = anchor:PointToWorldSpace(foot) end
-   local dU = (knee - H).Unit
-   local cur = H
-   for _, seg in ipairs(l.upperSegs) do place(seg, cur + dU * (seg.len / 2), dU); cur = cur + dU * seg.len end
-   local dL = (foot - knee).Unit
-   cur = knee
-   for _, seg in ipairs(l.lowerSegs) do place(seg, cur + dL * (seg.len / 2), dL); cur = cur + dL * seg.len end
-  end
- end
- local function flattenFwd()
-  local f = spiderFwd - spiderUp * spiderFwd:Dot(spiderUp)
-  if f.Magnitude < 0.05 then
-   local w = Vector3.new(0, 0, -1)
-   f = w - spiderUp * w:Dot(spiderUp)
-   if f.Magnitude < 0.05 then w = Vector3.new(1, 0, 0); f = w - spiderUp * w:Dot(spiderUp) end
-  end
-  spiderFwd = f.Unit
- end
- local function makeAnchor()
-  flattenFwd()
-  local back = -spiderFwd
-  local right = spiderUp:Cross(back)
-  anchor = CFrame.fromMatrix(spiderPos, right, spiderUp, back)
- end
- local function groundSnap()
-  spiderUp = Vector3.yAxis
-  local gy = getGroundY(spiderPos, spiderPos.Y)
-  spiderPos = Vector3.new(spiderPos.X, gy, spiderPos.Z)
- end
- local function turnToward(dir, rate, dt)
-  local d = dir - spiderUp * dir:Dot(spiderUp)
-  if d.Magnitude < 0.05 then return end
-  d = d.Unit
-  local ang = math.atan2(spiderUp:Dot(spiderFwd:Cross(d)), spiderFwd:Dot(d))
-  local step = math.clamp(ang, -rate * dt, rate * dt)
-  spiderFwd = CFrame.fromAxisAngle(spiderUp, step):VectorToWorldSpace(spiderFwd)
-  flattenFwd()
- end
-
- local surfaceParams = RaycastParams.new()
- surfaceParams.FilterType = Enum.RaycastFilterType.Exclude
- pcall(function() surfaceParams.RespectCanCollide = true end)
- local function refreshFilter()
-  local ex = {}
-  for _, pl in ipairs(Players:GetPlayers()) do if pl.Character then ex[#ex + 1] = pl.Character end end
-  for _, c in ipairs(Workspace:GetChildren()) do if c.Name:find("SpawnedInToys") then ex[#ex + 1] = c end end
-  surfaceParams.FilterDescendantsInstances = ex
- end
- refreshFilter()
-
- local function inputDir()
-  local md = hum.MoveDirection
-  if md.Magnitude < 0.1 then return nil end
-  if spiderUp.Y > 0.7 then return md.Unit end
-  local up = spiderUp
-  local wallUp = Vector3.yAxis - up * up.Y
-  if wallUp.Magnitude < 0.05 then return md.Unit end
-  wallUp = wallUp.Unit
-  local tangent = md - up * md:Dot(up)
-  return tangent + wallUp * (-md:Dot(up))
- end
- local function rescueDir(toP)
-  local up = spiderUp
-  if up.Y > 0.7 then return toP end
-  local wallUp = Vector3.yAxis - up * up.Y
-  if wallUp.Magnitude < 0.05 then return toP end
-  wallUp = wallUp.Unit
-  local v = toP:Dot(wallUp)
-  local tangent = toP - up * toP:Dot(up) - wallUp * v
-  local d = wallUp * ((v > 3) and 1 or -1)
-  if tangent.Magnitude > 0.5 then d = d + tangent.Unit * 0.4 end
-  return d
- end
- local function crawl(dir, speed, dt)
-  local L1 = rig.legs[1].Lu
-  local hy = baseHeight(L1)
-  local reach = L1 * CONFIG.REACH_FACTOR
-  local up = spiderUp
-  local tdir = nil
-  if dir then
-   local t = dir - up * dir:Dot(up)
-   if t.Magnitude > 0.05 then tdir = t.Unit end
-  end
-  local surf = nil
-  if tdir then
-   turnToward(tdir, CONFIG.TURN_SPEED, dt)
-   local origin = spiderPos + up * (hy * 0.6)
-   local hit = Workspace:Raycast(origin, tdir * (reach + 0.5), surfaceParams)
-   if hit then
-    local n = hit.Normal
-    if n.Y < -0.3 then
-     if hit.Distance <= reach + 0.5 then tdir = nil end
-    elseif n.Y < 0.7 or up.Y < 0.7 then
-     local lim = (n.Y >= 0.7) and reach * 0.6 or reach + 0.5
-     if hit.Distance <= lim then surf = hit; tdir = nil end
-    end
-   end
-  end
-  if tdir then spiderPos += tdir * speed * dt end
-  if not surf then surf = Workspace:Raycast(spiderPos + up * hy, -up * (hy + 8), surfaceParams) end
-  if not surf and tdir then
-   local o = spiderPos + up * hy + tdir * reach
-   local d = (-up - tdir).Unit * ((hy + reach) * 1.6)
-   surf = Workspace:Raycast(o, d, surfaceParams)
-  end
-  if not surf then surf = Workspace:Raycast(spiderPos + Vector3.new(0, hy, 0), Vector3.new(0, -300, 0), surfaceParams) end
-  if surf and surf.Normal.Y > -0.3 then
-   spiderUp = spiderUp:Lerp(surf.Normal, math.min(1, dt * 10)).Unit
-   spiderPos = spiderPos:Lerp(surf.Position, math.min(1, dt * 15))
-  end
- end
- local function ease(x)
-  x = math.clamp(x, 0, 1)
-  return x * x * (3 - 2 * x)
- end
- local function setupCamera()
-  -- only used while riding spider; do NOT force 3rd person on script load
-  pcall(function()
-   player.CameraMode = Enum.CameraMode.Classic
-   player.CameraMinZoomDistance = CONFIG.CAM_MIN_ZOOM
-   player.CameraMaxZoomDistance = CONFIG.CAM_MAX_ZOOM
-  end)
- end
- local function restoreFirstPersonCamera()
-  pcall(function()
-   player.CameraMode = Enum.CameraMode.LockFirstPerson
-   player.CameraMinZoomDistance = 0.5
-   player.CameraMaxZoomDistance = 128
-   local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-   if hum and workspace.CurrentCamera then
-    workspace.CurrentCamera.CameraSubject = hum
-   end
-  end)
- end
- -- do not call setupCamera() here (was forcing 3rd person from start)
- local function setPlayButtonLabel(text)
-  if playBtn then
-   pcall(function()
-    if playBtn.SetText then playBtn:SetText(text)
-    elseif playBtn.TextLabel then playBtn.TextLabel.Text = text end
-   end)
-  end
- end
- local function setCrouchState(active)
-  crouchTarget = active and 1 or 0
-  if circleCrouchBtn then circleCrouchBtn.Text = active and "Stand" or "Crouch" end
- end
- local function stopRiding()
-  pcall(function() hum.WalkSpeed = savedWalkSpeed end)
-  walkBlend = 0; bobY = 0; setCrouchState(false)
-  wasRiding = false; rescue = nil; carry = nil
-  if restoreFirstPersonCamera then restoreFirstPersonCamera() end
- end
-
- local goodNames = {}
- local guessNames = {
-  pallet = { "PalletLightBrown", "Pallet", "PalletDarkBrown", "WoodenPallet" },
-  ladder = { "Ladder", "LadderLightBrown", "LadderDarkBrown", "WoodenLadder" },
- }
- local function findRemote(name)
-  for _, d in ipairs(RS:GetDescendants()) do
-   if d.Name == name and (d:IsA("RemoteFunction") or d:IsA("RemoteEvent")) then return d end
-  end
-  return nil
- end
- local function countKind(keyword)
-  local f = toyFolder(); local c = 0
-  if f then for _, v in ipairs(f:GetChildren()) do if v.Name:lower():find(keyword) then c += 1 end end end
-  return c
- end
- local function spawnToyByName(name, cf)
-  local remote = findRemote("SpawnToyRemoteFunction")
-  if not remote then return false end
-  local okk = pcall(function()
-   if remote:IsA("RemoteFunction") then remote:InvokeServer(name, cf, Vector3.new(0, 0, 0))
-   else remote:FireServer(name, cf, Vector3.new(0, 0, 0)) end
-  end)
-  return okk
- end
- local function candidates(kind, keyword)
-  local list, seen = {}, {}
-  local function add(n) if n and not seen[n] then seen[n] = true; list[#list + 1] = n end end
-  add(goodNames[kind])
-  for _, n in ipairs(guessNames[kind] or {}) do add(n) end
-  return list
- end
- local function autoSpawn()
-  if not findRemote("SpawnToyRemoteFunction") then kumoLog("Spawn remote not found"); return false end
-  local pallet, ladders = scan()
-  local needPallet = pallet and 0 or 1
-  local needLadder = math.max(0, legCount * CONFIG.SEGS_PER_LEG - #ladders)
-  if needPallet == 0 and needLadder == 0 then return true end
-  kumoLog(string.format("Auto spawn: Pallets %d Ladders %d", needPallet, needLadder))
-  local base = hrp.CFrame * CFrame.new(0, 0, -12)
-  local k = 0
-  local function spawnKind(kind, keyword, need)
-   for _ = 1, need do
-    local before = countKind(keyword)
-    local placed, tried = false, {}
-    for _, nm in ipairs(candidates(kind, keyword)) do
-     local cf = base * CFrame.new(((k % 4) - 1.5) * 4, 3 + math.floor(k / 4) * 3, 0)
-     spawnToyByName(nm, cf); task.wait(0.4)
-     tried[#tried + 1] = nm
-     if countKind(keyword) > before then goodNames[kind] = nm; placed = true; k += 1; break end
-    end
-    if not placed then kumoLog(kind .. " cannot be spawned"); return false end
-   end
-   return true
-  end
-  local ok1 = spawnKind("pallet", "pallet", needPallet)
-  local ok2 = ok1 and spawnKind("ladder", "ladder", needLadder)
-  task.wait(0.3)
-  local p2, l2 = scan()
-  return (p2 ~= nil) and (#l2 >= legCount * CONFIG.SEGS_PER_LEG)
- end
-
- local function doAssemble()
-  if busy then return end
-  local okb, msg = buildRig()
-  if not okb then kumoLog(msg); return end
-  busy = true; stopRiding(); state = "assembling"
-  setPlayButtonLabel("Play")
-  local front = hrp.CFrame * CFrame.new(0, 0, -10)
-  spiderPos = Vector3.new(front.Position.X, hrp.Position.Y - 3, front.Position.Z)
-  local lv = hrp.CFrame.LookVector
-  spiderFwd = Vector3.new(lv.X, 0, lv.Z)
-  if spiderFwd.Magnitude < 0.05 then spiderFwd = Vector3.new(0, 0, -1) end
-  spiderFwd = spiderFwd.Unit
-  groundSnap(); makeAnchor(); lift = CONFIG.LIFT_HEIGHT
-  task.spawn(function()
-   local okCount, total = gather()
-   task.wait(1.5)
-   for i = 40, 0, -1 do lift = CONFIG.LIFT_HEIGHT * (i / 40); task.wait(0.04) end
-   state = "assembled"; busy = false
-   if okCount < total then kumoLog("Some parts are missing. Try Reclaim")
-   else kumoLog("Assembled") end
-  end)
- end
- local function releaseRig()
-  for _, item in ipairs(allItems()) do
-   for _, m in ipairs(item.movers) do m.bp:Destroy(); m.bg:Destroy() end
-  end
-  rig = nil; state = "idle"; lift = 0; busy = false
-  setPlayButtonLabel("Play"); stopRiding(); kumoLog("Released")
- end
-
- -- Crouchボタンは消したよ
- do local pg = player:FindFirstChild("PlayerGui") local old = pg and pg:FindFirstChild("KumoCrouchCircleGui") if old then old:Destroy() end end
- local function pinRider()
-  if not rig then return end
-  local L1 = rig.legs[1].Lu
-  local bodyY = baseHeight(L1) + lift + bobY
-  local standOffset = hum.HipHeight + hrp.Size.Y / 2
-  hrp.CFrame = anchor * CFrame.new(0, bodyY + CONFIG.PALLET_TOP + standOffset, 0)
-  hrp.AssemblyLinearVelocity = Vector3.zero
-  hrp.AssemblyAngularVelocity = Vector3.zero
- end
- local function countLost()
-  local lost = 0
-  for _, it in ipairs(allItems()) do
-   if it.targetPos and (it.part.Position - it.targetPos).Magnitude > 6 then lost += 1 end
-  end
-  return lost
- end
- local lastLostLog = 0
- local function startRescue()
-  savedWalkSpeed = (hum.WalkSpeed > 0 and hum.WalkSpeed) or 16
-  rescue = { phase = "walk", t = 0 }; carry = nil; state = "rescue"
-  kumoLog("Coming to get you")
- end
- local function hookCharacter(char, isRespawn)
-  charReady = false
-  local h = char:WaitForChild("Humanoid")
-  local r = char:WaitForChild("HumanoidRootPart")
-  hrp, hum = r, h; charReady = true
-  h.Died:Connect(function()
-   charReady = false
-   if state == "playing" or state == "rescue" then
-    wasRiding = true; rescue = nil; carry = nil; state = "waiting"
-    walkBlend = 0; bobY = 0; setCrouchState(false)
-    kumoLog("You died. Waiting for respawn")
-   end
-  end)
-  if isRespawn and wasRiding and rig then
-   wasRiding = false; task.wait(0.5)
-   if state == "waiting" then startRescue() end
-  end
- end
- player.CharacterAdded:Connect(function(c) hookCharacter(c, true) end)
- if player.Character then task.spawn(hookCharacter, player.Character, false) end
-
- local function isLost(item)
-  if not isnetworkowner then return false end
-  for _, m in ipairs(item.movers) do
-   local okk, r = pcall(isnetworkowner, m.part)
-   if okk and not r then return true end
-  end
-  return false
- end
- local function ensureMovers(item)
-  for _, m in ipairs(item.movers) do
-   if m.part.Parent then
-    if not m.bp.Parent then
-     local bp = Instance.new("BodyPosition")
-     bp.Name = "KumoBP"; bp.MaxForce = Vector3.new(1e7,1e7,1e7); bp.P = 20000; bp.D = 1000
-     bp.Position = m.part.Position; bp.Parent = m.part; m.bp = bp
-    end
-    if not m.bg.Parent then
-     local bg = Instance.new("BodyGyro")
-     bg.Name = "KumoBG"; bg.MaxTorque = Vector3.new(1e7,1e7,1e7); bg.P = 20000; bg.D = 500
-     bg.CFrame = m.part.CFrame; bg.Parent = m.part; m.bg = bg
-    end
-   end
-  end
- end
-
- local lostIdx, lostLogT = 0, 0
- local acc, acc2, reown = 0, 0, 0
- local fpsAcc, fpsFrames, fps = 0, 0, 0
-
- RunService.Heartbeat:Connect(function(dt)
-  fpsFrames += 1; fpsAcc += dt
-  if fpsAcc >= 1 then fps = fpsFrames / fpsAcc; fpsFrames = 0; fpsAcc = 0 end
-  local alive = charReady and hrp.Parent ~= nil and hum.Health > 0
-  crouch += (crouchTarget - crouch) * math.min(1, dt * 4)
-
-  if state == "playing" and alive then
-   hum.WalkSpeed = 0
-   local dir = inputDir()
-   local moving = dir ~= nil
-   if moving then walkT += dt * CONFIG.MOVE_SPEED * CONFIG.STEP_RATE / 3 end
-   crawl(dir, CONFIG.MOVE_SPEED, dt)
-   local target = moving and 1 or 0
-   walkBlend += (target - walkBlend) * math.min(1, dt * 8)
-   bobY = math.sin(walkT * 2) * CONFIG.BOB * walkBlend
-   makeAnchor()
-  end
-
-  if state == "waiting" and rig then
-   walkBlend += (0 - walkBlend) * math.min(1, dt * 8); bobY = 0; makeAnchor()
-  elseif state == "rescue" and rig and rescue and alive then
-   local L1 = rig.legs[1].Lu
-   local bodyY = baseHeight(L1)
-   local ppos = hrp.Position
-   local toP = ppos - spiderPos
-   local tang = toP - spiderUp * toP:Dot(spiderUp)
-   local dist = tang.Magnitude
-   if rescue.phase == "walk" then
-    local nd = toP:Dot(spiderUp)
-    local near = dist <= L1 * CONFIG.GRAB_FACTOR and nd > -4 and nd < baseHeight(L1) + 9
-    if not near then
-     walkT += dt * CONFIG.RESCUE_SPEED * CONFIG.STEP_RATE / 3
-     walkBlend += (1 - walkBlend) * math.min(1, dt * 8)
-     bobY = math.sin(walkT * 2) * CONFIG.BOB * walkBlend
-     crawl(rescueDir(toP), CONFIG.RESCUE_SPEED, dt); makeAnchor()
-    else
-     rescue.phase = "reach"; rescue.t = 0; hum.WalkSpeed = 0
-     walkBlend = 0; bobY = 0; makeAnchor()
-     local pl = anchor:PointToObjectSpace(ppos)
-     local dl = Vector3.new(pl.X, 0, pl.Z)
-     if dl.Magnitude > 0.1 then dl = dl.Unit else dl = Vector3.new(0, 0, -1) end
-     local best, bestDot = rig.legs[1], -2
-     for _, l in ipairs(rig.legs) do
-      local hh = Vector3.new(math.cos(l.az), 0, math.sin(l.az))
-      local dd = hh:Dot(dl)
-      if dd > bestDot then bestDot = dd; best = l end
-     end
-     local hh = Vector3.new(math.cos(best.az), 0, math.sin(best.az))
-     rescue.restF = hh * (L1 * CONFIG.REACH_FACTOR)
-     carry = { leg = best, F = rescue.restF, footWorld = ppos }
-    end
-   elseif rescue.phase == "reach" then
-    rescue.t += dt; turnToward(tang, CONFIG.TURN_SPEED, dt); makeAnchor()
-    local grabLocal = anchor:PointToObjectSpace(hrp.Position)
-    carry.F = rescue.restF:Lerp(grabLocal, ease(rescue.t / 0.9))
-    if rescue.t >= 0.9 then rescue.phase = "grab"; rescue.t = 0 end
-   elseif rescue.phase == "grab" then
-    rescue.t += dt; makeAnchor()
-    carry.F = anchor:PointToObjectSpace(hrp.Position)
-    if rescue.t >= 0.3 then rescue.phase = "carry"; rescue.t = 0; rescue.grabLocal = carry.F end
-   elseif rescue.phase == "carry" then
-    rescue.t += dt; makeAnchor()
-    local u = ease(rescue.t / 1.6)
-    local topLocal = Vector3.new(0, bodyY + CONFIG.PALLET_TOP + hum.HipHeight + hrp.Size.Y / 2, 0)
-    carry.F = rescue.grabLocal:Lerp(topLocal, u) + Vector3.new(0, math.sin(math.pi * u) * L1 * 0.6, 0)
-   end
-  end
-
-  if rig and state ~= "idle" then applyPose() end
-  if rig and state == "playing" and alive and not busy then pinRider() end
-  if rig and state == "rescue" and rescue and rescue.phase == "carry" and carry and carry.footWorld and alive then
-   hrp.CFrame = CFrame.new(carry.footWorld) * (anchor - anchor.Position)
-   hrp.AssemblyLinearVelocity = Vector3.zero; hrp.AssemblyAngularVelocity = Vector3.zero
-   if rescue.t >= 1.6 then state = "playing"; rescue = nil; carry = nil; walkBlend = 0; kumoLog("Reclaim complete!") end
-  end
-
-  if rig and state ~= "idle" and not busy then
-   local list = allItems()
-   local lostList = {}
-   for _, item in ipairs(list) do if isLost(item) then lostList[#lostList + 1] = item end end
-   if #lostList > 0 then
-    for _ = 1, math.min(3, #lostList) do
-     lostIdx = (lostIdx % #lostList) + 1
-     local item = lostList[lostIdx]
-     for _, m in ipairs(item.movers) do fire("SetNetworkOwner", m.part, m.part.CFrame) end
-    end
-    if os.clock() - lostLogT > 3 then lostLogT = os.clock(); kumoLog(string.format("Grabbed? Reclaiming %d parts", #lostList)) end
-   else
-    reown = (reown % math.max(1,#list)) + 1
-    local item = list[reown]
-    if item then for _, m in ipairs(item.movers) do fire("SetNetworkOwner", m.part, m.part.CFrame) end end
-   end
-  end
-
-  acc2 += dt
-  if acc2 > 1 then
-   acc2 = 0; updateCollide(); refreshFilter(); setupCamera()
-   for _, it in ipairs(allItems()) do ensureMovers(it) end
-  end
-  acc += dt
-  if acc > 0.3 and not busy then
-   acc = 0
-   if rig and (state == "playing" or state == "assembled" or state == "rescue") then
-    local lost = countLost()
-    if lost > 0 and os.clock() - lastLostLog > 3 then lastLostLog = os.clock(); kumoLog(string.format("Collapse detected: %d parts shifted", lost)) end
-   end
-   local ping = "?"
-   pcall(function() ping = tostring(math.floor(Stats.Network.ServerStatsItem["Data Ping"]:GetValue())) end)
-   statsText = string.format("FPS:%d Ping:%s", math.floor(fps + 0.5), ping)
-   if statsLabel and statsLabel.SetText then pcall(function() statsLabel:SetText(statsText) end) end
-  end
- end)
-
- -- export for UI
- _G.Lotus_Kumo = {
-  Assemble = function()
-   if busy then return end
-   local pallet, ladders = scan()
-   if not pallet or #ladders < legCount * CONFIG.SEGS_PER_LEG then
-    busy = true
-    task.spawn(function()
-     local okSp = autoSpawn(); busy = false
-     if okSp then doAssemble() end
-    end)
-    return
-   end
-   doAssemble()
-  end,
-  PlayStop = function()
-   if state == "assembled" then
-    state = "playing"; setPlayButtonLabel("Stop"); setupCamera(); updateCollide()
-    local L1 = rig.legs[1].Lu
-    local bodyY = baseHeight(L1)
-    savedWalkSpeed = hum.WalkSpeed > 0 and hum.WalkSpeed or 16
-    hrp.CFrame = CFrame.new(spiderPos + Vector3.new(0, bodyY + 5, 0))
-    hrp.AssemblyLinearVelocity = Vector3.zero
-    kumoLog("On the pallet. Walk with the joystick")
-   elseif state == "playing" or state == "rescue" or state == "waiting" then
-    state = "assembled"; setPlayButtonLabel("Play"); stopRiding(); updateCollide()
-    kumoLog("Stopped")
-   else kumoLog("Press Assemble first") end
-  end,
-  Reclaim = function()
-   if busy or not rig then return end
-   busy = true
-   if state == "playing" then state = "assembled"; setPlayButtonLabel("Play"); stopRiding(); updateCollide() end
-   task.spawn(function() gather(); busy = false end)
-  end,
-  Release = releaseRig,
-  SetLegs = function(v) legCount = v end,
-  SetSegs = function(v) CONFIG.SEGS_PER_LEG = v end,
-  SetConfig = function(key, v) CONFIG[key] = v end,
-  ResetConfig = function()
-   CONFIG = table.clone(DEFAULT_CONFIG); legCount = DEFAULT_CONFIG.LEGS
-  end,
-  BindStatsLabel = function(lbl) statsLabel = lbl end,
-  BindPlayBtn = function(btn) playBtn = btn end,
-  DEFAULT = DEFAULT_CONFIG,
- }
-
- print("[Spider] Ready. Spawn toys and press Assemble")
-end -- __Lotus_LoadKumo
-
-	-- 読みこむ（失敗してもウィンドウは開く）
-	_G.Lotus_Kumo = nil
-	local okKumo, errKumo = pcall(__Lotus_LoadKumo)
-	local K = okKumo and _G.Lotus_Kumo or nil
-	_G.Lotus_Kumo = nil
-	if not okKumo then warn("[Galaxy] Spider load failed:", errKumo) end
-
-	-- 蜘蛛タブのMenu（Lotusと同じ）
-	local Left = KumoTab:AddLeftGroupbox("Spider Control", "bug")
-	local Right = KumoTab:AddRightGroupbox("Detailed Settings", "settings-2")
-	if not K then
-		safe(function() return Left:AddLabel("GalaxyKumoNotLoaded", { Text = "Spider failed to load", DoesWrap = true }) end)
-	else
-		local st = safe(function() return Left:AddLabel("GalaxyKumoStats", { Text = "FPS:0 Ping:?", DoesWrap = true }) end)
-		if st then pcall(function() K.BindStatsLabel(st) end) end
-		safe(function() return Left:AddButton({ Text = "Assemble", Func = function() K.Assemble() end }) end)
-		local pb = safe(function() return Left:AddButton({ Text = "Play / Stop", Func = function() K.PlayStop() end }) end)
-		if pb then pcall(function() K.BindPlayBtn(pb) end) end
-		safe(function() return Left:AddButton({ Text = "Reclaim", Func = function() K.Reclaim() end }) end)
-		safe(function() return Left:AddButton({ Text = "Release", Func = function() K.Release() end }) end)
-		local D = K.DEFAULT
-		safe(function() return Right:AddSlider("GalaxyKumoLegs", { Text = "Leg Count", Default = D.LEGS, Min = D.MIN_LEGS, Max = D.MAX_LEGS, Rounding = 0, Callback = function(v) K.SetLegs(v) end }) end)
-		safe(function() return Right:AddSlider("GalaxyKumoSegs", { Text = "Leg Length", Default = D.SEGS_PER_LEG, Min = D.MIN_SEGS, Max = D.MAX_SEGS, Rounding = 0, Callback = function(v) K.SetSegs(v) end }) end)
-		safe(function() return Right:AddSlider("GalaxyKumoMove", { Text = "Walk Speed", Default = D.MOVE_SPEED, Min = 4, Max = 50, Rounding = 0, Callback = function(v) K.SetConfig("MOVE_SPEED", v) end }) end)
-		safe(function() return Right:AddSlider("GalaxyKumoHeight", { Text = "Pallet Height", Default = D.HEIGHT_FACTOR, Min = 0.2, Max = 1.5, Rounding = 2, Callback = function(v) K.SetConfig("HEIGHT_FACTOR", v) end }) end)
-		safe(function() return Right:AddButton({ Text = "Reset Settings", Func = function() K.ResetConfig() end }) end)
-	end
-end
-
-
--- Centipedeの機能（元のウィンドウは消して、Galaxyのタブに入れたよ）
-do
-local genv = getgenv and getgenv() or _G
-genv.__ToyBoxCentipede = genv.__ToyBoxCentipede or {}
-if genv.__ToyBoxCentipede.Unload then pcall(genv.__ToyBoxCentipede.Unload) end
-
-local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
-local Workspace = game:GetService("Workspace")
-local UserInputService = game:GetService("UserInputService")
-local ContextActionService = game:GetService("ContextActionService")
-local localPlayer = Players.LocalPlayer
-
--- リモートは使うときに探す（無いゲームでもGalaxyが開くように）
-local function getMenuToys()
-    return ReplicatedStorage:FindFirstChild("MenuToys") or ReplicatedStorage:WaitForChild("MenuToys", 5)
-end
-local function getDestroyToyRemote()
-    local m = getMenuToys()
-    return m and (m:FindFirstChild("DestroyToy") or m:WaitForChild("DestroyToy", 5)) or nil
-end
-local function getSpawnToyRF()
-    local m = getMenuToys()
-    return m and (m:FindFirstChild("SpawnToyRemoteFunction") or m:WaitForChild("SpawnToyRemoteFunction", 5)) or nil
-end
-local function getSetNetworkOwnerRemote()
-    local g = ReplicatedStorage:FindFirstChild("GrabEvents") or ReplicatedStorage:WaitForChild("GrabEvents", 5)
-    return g and (g:FindFirstChild("SetNetworkOwner") or g:WaitForChild("SetNetworkOwner", 5)) or nil
-end
-
-----------------------------------------------------------------
--- Settings
-----------------------------------------------------------------
-local PLATE = 10.2
-local PLATE_NAME = "PalletLightBrown"
-local LADDER_NAME = "LadderLightBrown"
-local LADDER_LEN = PLATE * 2
-local LADDER_FIX = CFrame.identity
-local SEARCH_RADIUS = 120
-local FOLLOW_SPEED = 60
-local SEG_COUNT = 15
-local SEG_SPACING = 0.9 * PLATE
-local BODY_H = 1.4 * PLATE
-local TRAIL_STEP = 2
-local STRIDE = PLATE * 1.2
-local ROT_RATE = math.rad(150)
-local GRAVITY = 80
-local FRONT_DIST = 40
-local APPROACH_SPEED = 30
-local APPROACH_STOP_DISTANCE = 7
-local ANTENNA_REACH_TIME = 0.8
-local ANTENNA_LIFT_TIME = 1.15
-local ANTENNA_PLACE_TIME = 0.65
-
-local moveSpeed = 30
-local turnRateDeg = 70
-local TRACK_DISTANCE = 20
-local TRACK_MAX_CATCHUP_SPEED = 30
-local rad = math.rad
-
-----------------------------------------------------------------
--- レイアウト
-----------------------------------------------------------------
-local layout = {}
-local function scaleCF(cf)
-    local p = cf.Position * PLATE
-    return CFrame.new(p) * (cf - cf.Position)
-end
-local function plate(seg, x, y, z, rx, ry, rz)
-    local cf = CFrame.new(x, y, z) * CFrame.Angles(rad(rx or 0), rad(ry or 0), rad(rz or 0))
-    table.insert(layout, { kind = "plate", seg = seg, cf = scaleCF(cf) })
-end
-local function tube(seg)
-    plate(seg, 0, 0.5, 0)
-    plate(seg, 0, -0.5, 0)
-    plate(seg, -0.5, 0, 0, 0, 0, 90)
-    plate(seg, 0.5, 0, 0, 0, 0, 90)
-end
-for i = 0, SEG_COUNT - 1 do
-    tube(i)
-    if i >= 1 then
-        for _, s in ipairs({-1, 1}) do
-            table.insert(layout, {kind = "leg", seg = i, side = s, base = Vector3.new(s * 0.5, -0.1, 0)})
-        end
-    end
-    if i == 0 then
-        local a, p = 35, 0.1
-        plate(i, 0, 0.5-p, -0.9, -a)
-        plate(i, 0, -0.5+p, -0.9, a)
-        plate(i, -0.5+p, 0, -0.9, 0, -a, 90)
-        plate(i, 0.5-p, 0, -0.9, 0, a, 90)
-        for _, s in ipairs({-1, 1}) do
-            table.insert(layout, {kind = "antenna", seg = i, side = s, base = Vector3.new(s * 0.35, 0.5, -0.4)})
-        end
-    end
-    if i == SEG_COUNT - 1 then
-        local a, p = 35, 0.1
-        plate(i, 0, 0.5-p, 0.9, a)
-        plate(i, 0, -0.5+p, 0.9, -a)
-        plate(i, -0.5+p, 0, 0.9, 0, a, 90)
-        plate(i, 0.5-p, 0, 0.9, 0, -a, 90)
-        for _, s in ipairs({-1, 1}) do
-            table.insert(layout, {kind = "tailhorn", seg = i, side = s, base = Vector3.new(s * 0.2, 0, 0.8)})
-        end
-    end
-end
-local plateItems, ladderItems = {}, {}
-for _, item in ipairs(layout) do
-    table.insert(item.kind == "plate" and plateItems or ladderItems, item)
-end
-local NP, NL = #plateItems, #ladderItems
-
-local function ladderLocal(startPos, dir)
-    dir = dir.Unit
-    local center = startPos + dir * (LADDER_LEN / PLATE / 2)
-    local up = Vector3.yAxis
-    local axis = up:Cross(dir)
-    local rot
-    if axis.Magnitude < 1e-4 then
-        rot = dir.Y > 0 and CFrame.identity or CFrame.Angles(math.pi, 0, 0)
-    else
-        rot = CFrame.fromAxisAngle(axis.Unit, math.acos(math.clamp(up:Dot(dir), -1, 1)))
-    end
-    return scaleCF(CFrame.new(center) * rot) * LADDER_FIX
-end
-
-----------------------------------------------------------------
--- 状態
-----------------------------------------------------------------
-local entries, filterModels, connections = {}, {}, {}
-local active, starting, unloaded = false, false, false
-local hp, hu, hf = Vector3.zero, Vector3.yAxis, Vector3.new(0, 0, -1)
-local trail, segFrames = {}, {}
-local curSpeed, curTurn, legPhase = 0, 0, 0
-local controlling = false
-local held = {}
-local tracking = false
-local selectedTargetName = nil
-local trackingSpeed = 0
-
-local autoApproach = false
-local approachTarget = nil
-local pickupPhase = "idle"
-local pickupClock = 0
-local pickupStartCFrame = nil
-local pickupRoot = nil
-
-local function getRootPart()
-    local character = localPlayer.Character
-    if not character then return nil end
-    return character:FindFirstChild("HumanoidRootPart") or character:FindFirstChild("Torso")
-end
-
-local function getPlayerList()
-    local list = {}
-    for _, player in ipairs(Players:GetPlayers()) do
-        if player ~= localPlayer then
-            table.insert(list, player.DisplayName .. " (" .. player.Name .. ")")
-        end
-    end
-    table.sort(list)
-    return list
-end
-
-local function getPlayerNameFromDisplay(display)
-    if not display or display == "" then return nil end
-    local startPos = string.find(display, "%(")
-    if startPos then return string.sub(display, startPos + 1, -2) end
-    return nil
-end
-
-local function getSelectedTarget()
-    if not selectedTargetName then return nil end
-    local player = Players:FindFirstChild(selectedTargetName)
-    if not player or player == localPlayer then return nil end
-    local character = player.Character
-    if not character then return nil end
-    local root = character:FindFirstChild("HumanoidRootPart") or character:FindFirstChild("Torso")
-    if not root then return nil end
-    return player, character, root
-end
-local function getMainPart(model)
-    return model:FindFirstChild("PyramidOctagon", true)
-        or model:FindFirstChild("SquareTaper", true)
-        or model:FindFirstChild("SoundPart", true)
-        or model:FindFirstChild("Handle", true)
-        or model:FindFirstChildWhichIsA("BasePart", true)
-end
-local function getModelByName(part, name)
-    local current = part
-    while current and current ~= Workspace do
-        if current:IsA("Model") and current.Name == name then return current end
-        current = current.Parent
-    end
-end
-
-----------------------------------------------------------------
--- 軌跡と節フレーム
-----------------------------------------------------------------
-local function sampleTrail(d)
-    local prevP, prevU, acc = hp, hu, 0
-    for i = 1, #trail do
-        local pt = trail[i]
-        local len = (prevP - pt.p).Magnitude
-        if acc + len >= d then
-            local t = len > 1e-6 and (d - acc) / len or 0
-            local u = prevU:Lerp(pt.u, t)
-            return prevP:Lerp(pt.p, t), (u.Magnitude > 1e-3 and u.Unit or prevU)
-        end
-        acc += len
-        prevP, prevU = pt.p, pt.u
-    end
-    return prevP, prevU
-end
-local function computeFrames()
-    for i = 0, SEG_COUNT - 1 do
-        local pos, up, fwd
-        if i == 0 then
-            pos, up, fwd = hp, hu, hf
-        else
-            local d = i * SEG_SPACING
-            pos, up = sampleTrail(d)
-            local pf = sampleTrail(math.max(0, d - SEG_SPACING * 0.4))
-            local pb = sampleTrail(d + SEG_SPACING * 0.4)
-            fwd = pf - pb
-            fwd = fwd.Magnitude > 1e-3 and fwd.Unit or hf
-        end
-        local u = up - fwd * up:Dot(fwd)
-        u = u.Magnitude > 1e-3 and u.Unit or hu
-        local right = fwd:Cross(u).Unit
-        u = right:Cross(fwd)
-        segFrames[i] = CFrame.fromMatrix(pos, right, u)
-    end
-end
-
-----------------------------------------------------------------
--- 触角・足Animation
-----------------------------------------------------------------
-local function pickupBlend()
-    if pickupPhase == "reach" then
-        return math.clamp(pickupClock / ANTENNA_REACH_TIME, 0, 1)
-    elseif pickupPhase == "lift" then
-        return 1
-    elseif pickupPhase == "place" or pickupPhase == "riding" then
-        return 0
-    end
-    return 0
-end
-local function ladderDir(item, t)
-    local s = item.side
-    if item.kind == "leg" then
-        local ph = legPhase - item.seg * 0.65 + (s > 0 and math.pi or 0)
-        local lift = math.max(0, math.cos(ph))
-        local a = rad(54 + 14 * lift)
-        return Vector3.new(s * math.sin(a), -math.cos(a), -0.45 * math.sin(ph))
-    elseif item.kind == "antenna" then
-        local base = Vector3.new(
-            s * (0.45 + 0.15 * math.sin(t * 2.3 + s)) - curTurn * 0.35,
-            0.6 + 0.18 * math.sin(t * 3.1 + s * 1.7),
-            -0.7 + 0.15 * math.sin(t * 1.7 + s)
-        )
-        if pickupPhase == "reach" or pickupPhase == "lift" then
-            local target = approachTarget or (hp + hf * 5)
-            local f = segFrames[0]
-            local basePos = (f * CFrame.new(item.base * PLATE)).Position
-            local toPlayer = target - basePos
-            if toPlayer.Magnitude > 0.1 then
-                local sideAxis = f.RightVector
-                local reachVector = toPlayer + sideAxis * (s * 5) + hu * 2 + hf * 1.5
-                local reachDir = reachVector.Unit
-                if pickupPhase == "lift" then
-                    local lift = math.clamp(pickupClock / ANTENNA_LIFT_TIME, 0, 1)
-                    reachDir = (reachVector + hu * (8 + lift * 12) + sideAxis * (s * 2)).Unit
-                end
-                local alpha = pickupBlend()
-                if pickupPhase == "lift" then alpha = 1 end
-                return base:Lerp(reachDir, alpha).Unit
-            end
-        elseif pickupPhase == "place" then
-            local returnAlpha = math.clamp(pickupClock / ANTENNA_PLACE_TIME, 0, 1)
-            local target = Vector3.new(s * 0.65, 0.95, -0.25)
-            return base:Lerp(target, returnAlpha).Unit
-        end
-        return base
-    else
-        return Vector3.new(s * 0.35 + 0.12 * math.sin(t * 2 + s) + curTurn * 0.2,
-            0.1 + 0.08 * math.sin(t * 2.7 + s), 0.9)
-    end
-end
-local function targetFor(item, t)
-    local f = segFrames[item.seg]
-    if item.kind == "plate" then return f * item.cf end
-    return f * ladderLocal(item.base, ladderDir(item, t))
-end
-
-----------------------------------------------------------------
--- パーツ検知・物理
-----------------------------------------------------------------
-local function spawnToys(countPlate, countLadder)
-    local root = getRootPart()
-    if not root then return false end
-    local spawnToyRF = getSpawnToyRF()
-    if not spawnToyRF then
-        Library:Notify({Title="Centipede", Description="Toy remote not found", Time=3})
-        return false
-    end
-    local baseCF = root.CFrame * CFrame.new(0, 4, -10)
-    Library:Notify({Title="Centipede", Description=string.format("Auto spawning %d pallets and %d ladders...", countPlate, countLadder), Time=2})
-    for i = 1, countPlate do
-        local col = (i - 1) % 8
-        local row = math.floor((i - 1) / 8)
-        local offset = CFrame.new((col - 3.5) * 3.2, row * 2.0, 0)
-        pcall(function()
-            spawnToyRF:InvokeServer(PLATE_NAME, baseCF * offset, Vector3.new(0, 0, 0))
-        end)
-        if i % 4 == 0 then task.wait() end
-    end
-    task.wait(0.15)
-    for i = 1, countLadder do
-        local col = (i - 1) % 8
-        local row = math.floor((i - 1) / 8)
-        local offset = CFrame.new((col - 3.5) * 3.2, row * 2.0 + 0.6, 6)
-        pcall(function()
-            spawnToyRF:InvokeServer(LADDER_NAME, baseCF * offset, Vector3.new(0, 0, 0))
-        end)
-        if i % 4 == 0 then task.wait() end
-    end
-    task.wait(0.5)
-    return true
-end
-
-local function collect(needs, timeout)
-    local found, seen = {}, {}
-    for name in pairs(needs) do found[name] = {} end
-    local function done()
-        for name, n in pairs(needs) do if #found[name] < n then return false end end
-        return true
-    end
-    local setNetworkOwnerRemote = getSetNetworkOwnerRemote()
-    local deadline = os.clock() + (timeout or 20)
-    while os.clock() < deadline and not done() do
-        local root = getRootPart()
-        if root then
-            for _, part in ipairs(Workspace:GetPartBoundsInRadius(root.Position, SEARCH_RADIUS)) do
-                for name, n in pairs(needs) do
-                    if #found[name] < n then
-                        local model = getModelByName(part, name)
-                        if model and not seen[model] then
-                            local mainPart = getMainPart(model)
-                            if mainPart and mainPart:IsDescendantOf(Workspace) then
-                                seen[model] = true
-                                if setNetworkOwnerRemote then
-                                    pcall(function() setNetworkOwnerRemote:FireServer(mainPart, mainPart.CFrame) end)
-                                end
-                                table.insert(found[name], {model = model, part = mainPart})
-                            end
-                        end
-                    end
-                end
-            end
-        end
-        if not done() then task.wait(0.05) end
-    end
-    return found
-end
-local function setupPhysics(part)
-    part.CanCollide, part.CanTouch, part.CanQuery = false, false, true
-    local bv = part:FindFirstChild("ToyBoxForce") or Instance.new("BodyVelocity")
-    bv.Name = "ToyBoxForce"
-    bv.MaxForce = Vector3.new(1, 1, 1) * 1e8
-    bv.Parent = part
-    local bg = part:FindFirstChild("ToyBoxGyro") or Instance.new("BodyGyro")
-    bg.Name = "ToyBoxGyro"
-    bg.MaxTorque = Vector3.new(1, 1, 1) * 1e8
-    bg.P, bg.D = 200000, 2000
-    bg.Parent = part
-    return bv, bg
-end
-local function updateCentipede()
-    local t = os.clock()
-    for _, entry in ipairs(entries) do
-        local part = entry.part
-        if part and part.Parent then
-            local target = targetFor(entry.item, t)
-            if (target.Position - part.Position).Magnitude > 50 then
-                pcall(function()
-                    part.CFrame = target
-                    part.AssemblyLinearVelocity = Vector3.zero
-                    part.AssemblyAngularVelocity = Vector3.zero
-                end)
-            else
-                pcall(function()
-                    if entry.bv and entry.bv.Parent then entry.bv.Velocity = (target.Position - part.Position) * FOLLOW_SPEED end
-                    if entry.bg and entry.bg.Parent then entry.bg.CFrame = target end
-                end)
-            end
-        end
-    end
-end
-
-----------------------------------------------------------------
--- 地形判定
-----------------------------------------------------------------
-local rayParams = RaycastParams.new()
-rayParams.FilterType = Enum.RaycastFilterType.Exclude
-rayParams.IgnoreWater = true
-rayParams.RespectCanCollide = true
-local function rebuildFilter()
-    local list = table.clone(filterModels)
-    for _, p in ipairs(Players:GetPlayers()) do if p.Character then table.insert(list, p.Character) end end
-    rayParams.FilterDescendantsInstances = list
-end
-local function ray(origin, dir) return Workspace:Raycast(origin, dir, rayParams) end
-local function alignTo(n, maxAngle)
-    local ang = math.acos(math.clamp(hu:Dot(n), -1, 1))
-    if ang < 1e-3 then return end
-    local axis = hu:Cross(n)
-    if axis.Magnitude < 1e-4 then axis = hf:Cross(hu) end
-    local rot = CFrame.fromAxisAngle(axis.Unit, math.min(ang, maxAngle))
-    hu = rot:VectorToWorldSpace(hu).Unit
-    hf = rot:VectorToWorldSpace(hf)
-    hf = (hf - hu * hf:Dot(hu)).Unit
-end
-local function isDown(...)
-    for _, k in ipairs({...}) do if held[k] then return true end end
-    return false
-end
-local function axisVal(pos, neg) return (pos and 1 or 0) - (neg and 1 or 0) end
-
-----------------------------------------------------------------
--- 触角でPlayerを持ち上げてHead上へ移動
-----------------------------------------------------------------
-local function updatePickup(dt)
-    if pickupPhase == "idle" or pickupPhase == "riding" then return end
-    local root = pickupRoot or getRootPart()
-    if not root or not root.Parent then pickupPhase = "idle"; return end
-    pickupClock += dt
-
-    if pickupPhase == "reach" then
-        if pickupClock >= ANTENNA_REACH_TIME then
-            pickupPhase = "lift"
-            pickupClock = 0
-            pickupStartCFrame = root.CFrame
-        end
-    elseif pickupPhase == "lift" then
-        local alpha = math.clamp(pickupClock / ANTENNA_LIFT_TIME, 0, 1)
-        alpha = alpha * alpha * (3 - 2 * alpha)
-        local right = hf:Cross(hu).Unit
-        local targetPos = hp + hu * (PLATE * 0.5 + 4)
-        local targetCF = CFrame.fromMatrix(targetPos, right, hu)
-        if pickupStartCFrame then
-            root.CFrame = pickupStartCFrame:Lerp(targetCF, alpha)
-        else
-            root.CFrame = targetCF
-        end
-        root.AssemblyLinearVelocity = Vector3.zero
-        root.AssemblyAngularVelocity = Vector3.zero
-        if alpha >= 1 then
-            pickupPhase = "place"
-            pickupClock = 0
-        end
-    elseif pickupPhase == "place" then
-        local right = hf:Cross(hu).Unit
-        local targetPos = hp + hu * (PLATE * 0.5 + 4)
-        root.CFrame = CFrame.fromMatrix(targetPos, right, hu)
-        root.AssemblyLinearVelocity = Vector3.zero
-        root.AssemblyAngularVelocity = Vector3.zero
-        if pickupClock >= ANTENNA_PLACE_TIME then
-            pickupPhase = "riding"
-            pickupClock = 0
-            approachTarget = nil
-            autoApproach = false
-        end
-    end
-end
-
-local function stepHead(dt)
-    local KC = Enum.KeyCode
-    local fw = (isDown(KC.W, KC.Up) and 1 or 0) - (isDown(KC.S, KC.Down) and 1 or 0)
-    local brake = isDown(KC.S, KC.Down)
-    local turn = axisVal(isDown(KC.A, KC.Left), isDown(KC.D, KC.Right))
-    trackingSpeed = 0
-
-    if UserInputService.TouchEnabled and not tracking and not autoApproach and pickupPhase == "riding" then
-        local character = localPlayer.Character
-        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-        if humanoid then
-            local md = humanoid.MoveDirection
-            md = md - hu * md:Dot(hu)
-            if md.Magnitude > 0.1 then
-                md = md.Unit
-                local right = hf:Cross(hu).Unit
-                fw = math.clamp(md:Dot(hf), -1, 1)
-                turn = math.clamp(-md:Dot(right), -1, 1)
-                brake = false
-            else
-                fw, turn = 0, 0
-            end
-        end
-    end
-
-    if not tracking then
-        if isDown(KC.E) then moveSpeed = math.clamp(moveSpeed + 60 * dt, 10, 200) end
-        if isDown(KC.Q) then moveSpeed = math.clamp(moveSpeed - 60 * dt, 10, 200) end
-    end
-
-    if tracking then
-        local targetPlayer, targetCharacter, targetRoot = getSelectedTarget()
-        if not targetRoot then
-            tracking = false
-            trackingSpeed = 0
-            curSpeed = 0
-            Library:Notify({Title = "Centipede Tracking", Description = "Target not found, tracking stopped", Time = 3})
-        else
-            local followPosition = (targetRoot.CFrame * CFrame.new(0, 0, TRACK_DISTANCE)).Position
-            local delta = followPosition - hp
-            delta = delta - hu * delta:Dot(hu)
-            local distance = delta.Magnitude
-            local velocity = targetRoot.AssemblyLinearVelocity
-            local horizontalVelocityVector = Vector3.new(velocity.X, 0, velocity.Z)
-            local horizontalVelocity = horizontalVelocityVector.Magnitude
-            local targetHumanoid = targetCharacter:FindFirstChildOfClass("Humanoid")
-            local measuredSpeed = horizontalVelocity
-            if targetHumanoid and targetHumanoid.MoveDirection.Magnitude > 0.05 then
-                measuredSpeed = math.max(measuredSpeed, targetHumanoid.WalkSpeed * targetHumanoid.MoveDirection.Magnitude)
-                if horizontalVelocityVector.Magnitude < 0.1 then
-                    horizontalVelocityVector = targetHumanoid.MoveDirection * measuredSpeed
-                end
-            end
-            local direction = nil
-            if distance > 2.5 then
-                trackingSpeed = math.max(measuredSpeed, math.min(TRACK_MAX_CATCHUP_SPEED, distance * 2))
-                direction = delta.Unit
-            else
-                trackingSpeed = measuredSpeed
-                if horizontalVelocityVector.Magnitude > 0.1 then
-                    direction = horizontalVelocityVector.Unit
-                end
-            end
-            if direction then
-                local angle = math.atan2(hu:Dot(hf:Cross(direction)), hf:Dot(direction))
-                local rotation = math.clamp(angle, -ROT_RATE * dt, ROT_RATE * dt)
-                hf = CFrame.fromAxisAngle(hu, rotation):VectorToWorldSpace(hf)
-                fw, turn, brake = 1, 0, false
-            else
-                fw, turn, brake = 0, 0, true
-            end
-        end
-    elseif autoApproach and approachTarget then
-        local delta = approachTarget - hp
-        delta = delta - hu * delta:Dot(hu)
-        if delta.Magnitude <= APPROACH_STOP_DISTANCE then
-            autoApproach = false
-            pickupPhase = "reach"
-            pickupClock = 0
-            pickupRoot = getRootPart()
-            pickupStartCFrame = pickupRoot and pickupRoot.CFrame or nil
-            fw, turn, brake = 0, 0, true
-        else
-            local direction = delta.Unit
-            local angle = math.atan2(hu:Dot(hf:Cross(direction)), hf:Dot(direction))
-            local rotation = math.clamp(angle, -ROT_RATE * dt, ROT_RATE * dt)
-            hf = CFrame.fromAxisAngle(hu, rotation):VectorToWorldSpace(hf)
-            fw, turn, brake = 1, 0, false
-        end
-    end
-
-    local targetSpeed = tracking and trackingSpeed or (autoApproach and APPROACH_SPEED or (brake and 0 or fw * moveSpeed))
-    curSpeed += (targetSpeed - curSpeed) * math.clamp(dt * (brake and 8 or 3), 0, 1)
-    curTurn += (turn * rad(turnRateDeg) - curTurn) * math.clamp(dt * 6, 0, 1)
-    hf = CFrame.fromAxisAngle(hu, curTurn * dt):VectorToWorldSpace(hf)
-
-    rebuildFilter()
-    local H = BODY_H
-    local look = H + PLATE * 1.2
-    local targetN, stepLimit = nil, math.huge
-    local hitMid = ray(hp, hf * look)
-    local hitLow = ray(hp - hu * (H * 0.7), hf * look)
-    local hitF = hitMid
-    if hitMid and hitLow then hitF = hitMid.Distance < hitLow.Distance and hitMid or hitLow elseif hitLow then hitF = hitLow end
-    if hitF and hitF.Normal:Dot(hu) < 0.9 and hitF.Normal:Dot(hf) < -0.2 then
-        targetN = hitF.Normal
-        stepLimit = math.max(0, (hp - hitF.Position):Dot(hitF.Normal) - H)
-    end
-    local gDown = ray(hp + hu * 2, -hu * (H * 2.4))
-    local ahead = hp + hf * (H * 0.8)
-    local gAhead = ray(ahead + hu * 2, -hu * (H * 2.4))
-    if not targetN then
-        if gAhead then
-            targetN = gAhead.Normal
-            if gDown then
-                local sum = gAhead.Normal + gDown.Normal
-                if sum.Magnitude > 0.1 then targetN = sum.Unit end
-            end
-        elseif gDown then
-            local edge = ray(ahead - hu * (H * 1.2), -hf * (H * 1.5))
-            targetN = (edge and edge.Normal:Dot(hf) > 0.3) and edge.Normal or gDown.Normal
-        end
-    end
-    if targetN then alignTo(targetN, ROT_RATE * dt) end
-
-    local step = math.min(curSpeed * dt, stepLimit)
-    if step > 0 then hp += hf * step end
-    local gSnap = ray(hp + hu * 2, -hu * (H * 2.4))
-    if gSnap then
-        hp = hp:Lerp(gSnap.Position + hu * H, math.clamp(dt * 12, 0, 1))
-    else
-        hp += Vector3.new(0, -GRAVITY * dt, 0)
-        alignTo(Vector3.yAxis, ROT_RATE * dt * 0.5)
-    end
-
-    local last = trail[1]
-    if not last or (hp - last.p).Magnitude >= TRAIL_STEP then
-        table.insert(trail, 1, {p = hp, u = hu})
-        local maxN = math.ceil((SEG_COUNT * SEG_SPACING + SEG_SPACING * 2) / TRAIL_STEP) + 8
-        while #trail > maxN do table.remove(trail) end
-    end
-    legPhase += (math.abs(curSpeed) * dt / STRIDE) * 2 * math.pi
-
-    local root = getRootPart()
-    if root and not tracking then
-        if pickupPhase == "riding" then
-            local right = hf:Cross(hu).Unit
-            root.CFrame = CFrame.fromMatrix(hp + hu * (PLATE * 0.5 + 4), right, hu)
-            root.AssemblyLinearVelocity = Vector3.zero
-            root.AssemblyAngularVelocity = Vector3.zero
-        end
-    end
-    updatePickup(dt)
-end
-
-----------------------------------------------------------------
--- HUD
-----------------------------------------------------------------
-local function make(class, props, parent)
-    local inst = Instance.new(class)
-    for k, v in pairs(props) do inst[k] = v end
-    inst.Parent = parent
-    return inst
-end
-local gui = Instance.new("ScreenGui")
-gui.Name = "ToyBoxCentipedeHUD"
-gui.ResetOnSpawn = false
-gui.IgnoreGuiInset = true
-gui.Enabled = false
-pcall(function() gui.Parent = (gethui and gethui()) or localPlayer:WaitForChild("PlayerGui", 5) end)
-if not gui.Parent then pcall(function() gui.Parent = localPlayer:WaitForChild("PlayerGui", 5) end) end
-local HUD_COLOR = Color3.fromRGB(255, 200, 120)
-local statusLabel = make("TextLabel", {
-    Size = UDim2.fromOffset(700, 24), Position = UDim2.new(0, 20, 1, -50),
-    BackgroundTransparency = 1, Text = "", TextColor3 = HUD_COLOR,
-    Font = Enum.Font.Code, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left,
-}, gui)
-local helpLabel = make("TextLabel", {
-    Size = UDim2.fromOffset(540, 86), Position = UDim2.new(0, 20, 0, 20),
-    BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.6,
-    Text = "WASD/Phone stick: Move  Q/E: Speed\nT: Control ON/OFF  R: Stop control\nTracking: 20 studs behind selected player",
-    TextColor3 = HUD_COLOR, Font = Enum.Font.Code, TextSize = 14,
-    TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
-}, gui)
-make("UICorner", {CornerRadius = UDim.new(0, 6)}, helpLabel)
-make("UIPadding", {PaddingLeft = UDim.new(0, 8), PaddingTop = UDim.new(0, 6)}, helpLabel)
-
-----------------------------------------------------------------
--- 操作
-----------------------------------------------------------------
-local function stopControl()
-    controlling = false
-    autoApproach = false
-    approachTarget = nil
-    pickupPhase = "idle"
-    pickupClock = 0
-    pickupRoot = nil
-    pickupStartCFrame = nil
-    table.clear(held)
-    curSpeed, curTurn = 0, 0
-    gui.Enabled = false
-end
-
-local function startControl()
-    if controlling then return end
-    if not active then
-        Library:Notify({Title = "Centipede", Description = "Enable the centipede first to assemble it", Time = 3})
-        return
-    end
-    local root = getRootPart()
-    if not root then return end
-    tracking = false
-    approachTarget = root.Position
-    autoApproach = true
-    pickupPhase = "idle"
-    pickupClock = 0
-    pickupRoot = root
-    controlling = true
-    table.clear(held)
-    gui.Enabled = true
-    local char = localPlayer.Character
-    if char then
-        for _, d in ipairs(char:GetDescendants()) do
-            if d:IsA("BasePart") then d.CanCollide = false; d.CanTouch = false; d.CanQuery = false end
-        end
-    end
-end
-
-local function toggleControl()
-    if controlling then stopControl() else startControl() end
-end
-
-local function stopTracking()
-    tracking = false
-    trackingSpeed = 0
-    curSpeed, curTurn = 0, 0
-end
-
-local function startTracking()
-    if not active then
-        Library:Notify({Title = "Centipede Tracking", Description = "Assemble the centipede first", Time = 3})
-        return
-    end
-    local player = getSelectedTarget()
-    if not player then
-        Library:Notify({Title = "Centipede Tracking", Description = "Select a tracking target first", Time = 3})
-        return
-    end
-    stopControl()
-    tracking = true
-    autoApproach = false
-    approachTarget = nil
-    pickupPhase = "idle"
-    pickupClock = 0
-    pickupRoot = nil
-    curSpeed, curTurn, trackingSpeed = 0, 0, 0
-    Library:Notify({Title = "Centipede Tracking", Description = player.DisplayName .. " - tracking from 20 studs behind", Time = 3})
-end
-
-local function toggleTracking()
-    if tracking then
-        stopTracking()
-        Library:Notify({Title = "Centipede Tracking", Description = "Tracking stopped", Time = 2})
-    else
-        startTracking()
-    end
-end
-
-----------------------------------------------------------------
--- Cliffテレポート機能
-----------------------------------------------------------------
-local function teleportToCliff()
-    if not active then
-        Library:Notify({Title = "Centipede", Description = "Centipede is not enabled", Time = 3})
-        return
-    end
-    stopControl()
-    stopTracking()
-    hp = Vector3.new(560.07, 163.34, 129.67)
-    hu = Vector3.yAxis
-    hf = Vector3.new(0, 0, -1)
-    table.clear(trail)
-    local n = math.ceil((SEG_COUNT * SEG_SPACING + SEG_SPACING * 2) / TRAIL_STEP) + 8
-    for k = 1, n do
-        local p = hp - hf * (TRAIL_STEP * k)
-        local gRay = ray(p + Vector3.new(0, 40, 0), Vector3.new(0, -400, 0))
-        if gRay then p = Vector3.new(p.X, gRay.Position.Y + BODY_H, p.Z) end
-        table.insert(trail, {p = p, u = Vector3.yAxis})
-    end
-    computeFrames()
-    local t = os.clock()
-    for _, entry in ipairs(entries) do
-        local target = targetFor(entry.item, t)
-        pcall(function()
-            entry.part.CFrame = target
-            entry.part.AssemblyLinearVelocity = Vector3.zero
-            entry.part.AssemblyAngularVelocity = Vector3.zero
-            if entry.bv then entry.bv.Velocity = Vector3.zero end
-            if entry.bg then entry.bg.CFrame = target end
-        end)
-    end
-    Library:Notify({Title = "Centipede", Description = "Teleported to cliff (560.07, 163.34, 129.67)", Time = 3})
-end
-
-----------------------------------------------------------------
--- 入力
-----------------------------------------------------------------
-local ACTION_NAME = "ToyBoxCentipedeKeys"
-local moveKeySet = {
-    [Enum.KeyCode.W]=true, [Enum.KeyCode.A]=true, [Enum.KeyCode.S]=true, [Enum.KeyCode.D]=true,
-    [Enum.KeyCode.Up]=true, [Enum.KeyCode.Down]=true, [Enum.KeyCode.Left]=true, [Enum.KeyCode.Right]=true,
-    [Enum.KeyCode.Q]=true, [Enum.KeyCode.E]=true,
-}
-local function onAction(_, state, input)
-    local key = input.KeyCode
-    if key == Enum.KeyCode.T then if state == Enum.UserInputState.Begin then toggleControl() end; return Enum.ContextActionResult.Sink end
-    if key == Enum.KeyCode.R then
-        if state == Enum.UserInputState.Begin then
-            if controlling then stopControl() elseif tracking then stopTracking() end
-        end
-        return Enum.ContextActionResult.Sink
-    end
-    if not controlling then return Enum.ContextActionResult.Pass end
-    if moveKeySet[key] then
-        if state == Enum.UserInputState.Begin then held[key] = true
-        elseif state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then held[key] = nil end
-        return Enum.ContextActionResult.Sink
-    end
-    return Enum.ContextActionResult.Pass
-end
-local bindKeys = {Enum.KeyCode.T, Enum.KeyCode.R}
-for k in pairs(moveKeySet) do table.insert(bindKeys, k) end
-pcall(function()
-    ContextActionService:BindActionAtPriority(ACTION_NAME, onAction, false, Enum.ContextActionPriority.High.Value, table.unpack(bindKeys))
-end)
-
-----------------------------------------------------------------
--- Mainループ
-----------------------------------------------------------------
-table.insert(connections, RunService.Heartbeat:Connect(function(dt)
-    if not active then return end
-    if controlling or tracking then stepHead(dt) end
-    computeFrames()
-    updateCentipede()
-    local tilt = math.deg(math.acos(math.clamp(hu.Y, -1, 1)))
-    local modeText = tracking and "Tracking" or (autoApproach and "Approaching" or (pickupPhase == "reach" and "Grabbing with antennae" or (pickupPhase == "lift" and "Lifting" or (pickupPhase == "place" and "Moving overhead" or (controlling and "Controlling" or "Idle")))))
-    statusLabel.Text = string.format("%s | SPD %d | Tilt %d° | Set speed %d", modeText, math.floor(math.abs(curSpeed)+0.5), math.floor(tilt+0.5), math.floor(moveSpeed+0.5))
-end))
-
-----------------------------------------------------------------
--- Stop・削除・作成
-----------------------------------------------------------------
-local function stopHold()
-    stopControl()
-    stopTracking()
-    active = false
-    for _, entry in ipairs(entries) do
-        pcall(function()
-            local part = entry.part
-            if part and part.Parent then
-                part.CanCollide = true
-                part.CanTouch = true
-                part.CanQuery = true
-                part.AssemblyLinearVelocity = Vector3.zero
-                part.AssemblyAngularVelocity = Vector3.zero
-            end
-        end)
-        pcall(function() if entry.bv then entry.bv:Destroy() end; if entry.bg then entry.bg:Destroy() end end)
-    end
-    table.clear(entries)
-    table.clear(filterModels)
-end
-local function removeAll()
-    local models = {}
-    for _, entry in ipairs(entries) do table.insert(models, entry.model) end
-    stopHold()
-    local destroyToyRemote = getDestroyToyRemote()
-    for _, model in ipairs(models) do
-        if model and model.Parent then
-            if destroyToyRemote then pcall(function() destroyToyRemote:FireServer(model) end) end
-            task.wait(0.03)
-        end
-    end
-end
-local function initHead()
-    local root = getRootPart()
-    if not root then return false end
-    local _, yaw = root.CFrame:ToOrientation()
-    hf = CFrame.Angles(0, yaw, 0).LookVector
-    hu = Vector3.yAxis
-    hp = root.Position + hf * FRONT_DIST + Vector3.new(0, BODY_H, 0)
-    rebuildFilter()
-    local hit = ray(hp + Vector3.new(0, 40, 0), Vector3.new(0, -400, 0))
-    if hit then hp = hit.Position + Vector3.new(0, BODY_H, 0) end
-    table.clear(trail)
-    local n = math.ceil((SEG_COUNT * SEG_SPACING + SEG_SPACING * 2) / TRAIL_STEP) + 8
-    for k = 1, n do
-        local p = hp - hf * (TRAIL_STEP * k)
-        local g = ray(p + Vector3.new(0, 40, 0), Vector3.new(0, -400, 0))
-        if g then p = Vector3.new(p.X, g.Position.Y + BODY_H, p.Z) end
-        table.insert(trail, {p = p, u = Vector3.yAxis})
-    end
-    curSpeed, curTurn, legPhase = 0, 0, 0
-    pickupPhase, pickupClock, autoApproach, approachTarget = "idle", 0, false, nil
-    tracking, trackingSpeed = false, 0
-    return true
-end
-local function createAll()
-    stopHold()
-    if not getRootPart() then return false end
-    local pre = collect({[PLATE_NAME]=NP, [LADDER_NAME]=NL}, 3)
-    local haveP, haveL = #pre[PLATE_NAME], #pre[LADDER_NAME]
-    local needP = math.max(0, NP - haveP)
-    local needL = math.max(0, NL - haveL)
-    if needP > 0 or needL > 0 then
-        spawnToys(needP + 2, needL + 2)
-    end
-    local found = collect({[PLATE_NAME]=NP, [LADDER_NAME]=NL}, 20)
-    local gotP, gotL = #found[PLATE_NAME], #found[LADDER_NAME]
-    if gotP < NP or gotL < NL then
-        Library:Notify({Title="Centipede", Description=string.format("Not enough: Pallets %d/%d Ladders %d/%d (after auto spawn)", gotP, NP, gotL, NL), Time=4})
-        return false
-    end
-    for _, list in pairs(found) do for _, f in ipairs(list) do table.insert(filterModels, f.model) end end
-    if not initHead() then return false end
-    computeFrames()
-    local t = os.clock()
-    local function attach(list, items)
-        for index, f in ipairs(list) do
-            local item = items[index]
-            local target = targetFor(item, t)
-            pcall(function()
-                for _, d in ipairs(f.model:GetDescendants()) do
-                    if d:IsA("BasePart") then d.CanCollide=false; d.CanTouch=false; d.CanQuery=true end
-                end
-            end)
-            local bv, bg
-            pcall(function()
-                bv, bg = setupPhysics(f.part)
-                bv.Velocity = (target.Position - f.part.Position) * FOLLOW_SPEED
-                bg.CFrame = target
-            end)
-            table.insert(entries, {model=f.model, part=f.part, item=item, bv=bv, bg=bg})
-        end
-    end
-    attach(found[PLATE_NAME], plateItems)
-    attach(found[LADDER_NAME], ladderItems)
-    active = true
-    return true
-end
-local function startHold()
-    if starting then return false end
-    starting = true
-    local ok, result = pcall(createAll)
-    starting = false
-    return ok and result
-end
--- Centipedeだけ止める（GalaxyのMenuは消さないよ）
-local function unload()
-    if unloaded then return end
-    unloaded = true
-    stopHold()
-    for _, c in ipairs(connections) do pcall(function() c:Disconnect() end) end
-    table.clear(connections)
-    pcall(function() ContextActionService:UnbindAction(ACTION_NAME) end)
-    pcall(function() gui:Destroy() end)
-    genv.__ToyBoxCentipede.Unload = nil
-end
-genv.__ToyBoxCentipede.Unload = unload
-
-----------------------------------------------------------------
--- GalaxyのCentipedeタブにボタンを作る
-----------------------------------------------------------------
-local function safe(fn) local ok, r = pcall(fn) if ok then return r end end
-local g = KumoTab:AddLeftGroupbox("Centipede Control", "bug")
-safe(function() return g:AddLabel(string.format("Need: %d pallets + %d ladders (auto spawn if missing)", NP, NL)) end)
-safe(function() return g:AddLabel("PC: WASD / Phone: joystick / Q/E: Speed") end)
-
-local targetDropdown = safe(function()
-    return g:AddDropdown("GalaxyCentipedeTarget", {
-        Text = "Select Tracking Target",
-        Default = "",
-        Values = getPlayerList(),
-        Callback = function(value)
-            selectedTargetName = getPlayerNameFromDisplay(value)
-        end,
-    })
-end)
-
-local function updatePlayerList()
-    if targetDropdown then
-        pcall(function() targetDropdown:SetValues(getPlayerList()) end)
-    end
-end
-table.insert(connections, Players.PlayerAdded:Connect(function()
-    task.wait(0.5)
-    updatePlayerList()
-end))
-table.insert(connections, Players.PlayerRemoving:Connect(function(player)
-    if selectedTargetName == player.Name then
-        selectedTargetName = nil
-        if tracking then stopTracking() end
-    end
-    task.wait(0.2)
-    updatePlayerList()
-end))
-task.spawn(function()
-    task.wait(1)
-    updatePlayerList()
-end)
-safe(function()
-    return g:AddToggle("GalaxyCentipedeToggle", {
-        Text = "Enable Centipede (Assemble)", Default = false,
-        Callback = function(on)
-            if on then
-                task.spawn(function()
-                    local ok = startHold()
-                    if not ok and Library.Toggles and Library.Toggles.GalaxyCentipedeToggle then
-                        pcall(function() Library.Toggles.GalaxyCentipedeToggle:SetValue(false) end)
-                    end
-                end)
-            else stopHold() end
-        end,
-    })
-end)
-safe(function() return g:AddButton({Text="Control ON/OFF (approach and lift with antennae)", Func=function() toggleControl() end}) end)
-safe(function() return g:AddButton({Text="Track Selected Player ON/OFF (20 studs behind)", Func=function() toggleTracking() end}) end)
-safe(function() return g:AddButton({Text="Cliff", Func=function() teleportToCliff() end}) end)
-safe(function() return g:AddButton({Text="Re-place Here", Func=function() if active then stopControl(); initHead() end end}) end)
-safe(function() return g:AddButton({Text="Delete Pallets and Ladders", Func=function() task.spawn(removeAll) end}) end)
-end
-
--- Rocket Launch（ResonanceのExplosionsから持ってきたよ）
-do
-	local Players = game:GetService("Players")
-	local ReplicatedStorage = game:GetService("ReplicatedStorage")
-	local RunService = game:GetService("RunService")
-	local Workspace = game:GetService("Workspace")
-	local LocalPlayer = Players.LocalPlayer
-
-	local function safe(fn) local ok, r = pcall(fn) if ok then return r end end
-	local function notify(text) pcall(function() Library:Notify({ Title = "Rocket Launch", Description = text, Time = 3 }) end) end
-
-	-- リモートは使うときに探す（無いゲームでもAnti-Fall）
-	local function getRemote(folderName, remoteName)
-		local folder = ReplicatedStorage:FindFirstChild(folderName)
-		if not folder then folder = ReplicatedStorage:WaitForChild(folderName, 2) end
-		if not folder then return nil end
-		return folder:FindFirstChild(remoteName) or folder:WaitForChild(remoteName, 2)
-	end
-
-	local function myRoot()
-		local char = LocalPlayer.Character
-		return char and char:FindFirstChild("HumanoidRootPart")
-	end
-
-	-- おもちゃを出す（ResonanceのSpawnToyの簡略版）
-	local spawning = false
-	local function spawnToy(toyName)
-		if spawning then return nil end
-		local root = myRoot()
-		if not root then return nil end
-		local spawnRemote = getRemote("MenuToys", "SpawnToyRemoteFunction")
-		if not spawnRemote then return nil end
-		local toysFolder = Workspace:FindFirstChild(LocalPlayer.Name .. "SpawnedInToys")
-			or Workspace:WaitForChild(LocalPlayer.Name .. "SpawnedInToys", 2)
-		if not toysFolder then return nil end
-		-- 出せるようになるまで少し待つ
-		local canSpawn = LocalPlayer:FindFirstChild("CanSpawnToy")
-		if canSpawn and canSpawn.Value == false then
-			local t0 = tick()
-			while canSpawn.Value == false and tick() - t0 < 3 do task.wait() end
-		end
-		spawning = true
-		local model = nil
-		local conn = toysFolder.ChildAdded:Connect(function(child)
-			if child.Name == toyName and not model then model = child end
-		end)
-		local spawnCF = CFrame.new((root.CFrame + Vector3.new(0, 15, 0)).Position) + Vector3.new(0, 0, 20)
-		local rotation = Vector3.zero
-		local orient = Workspace:FindFirstChild("RotateOrientPart")
-		if orient then rotation = orient.Rotation end
-		task.spawn(function() pcall(function() spawnRemote:InvokeServer(toyName, spawnCF, rotation) end) end)
-		local t0 = tick()
-		while not model and tick() - t0 < 1.3 do RunService.Heartbeat:Wait() end
-		if conn then conn:Disconnect() end
-		spawning = false
-		return model
-	end
-
-	local function destroyToy(model)
-		if model and model:IsA("Model") then
-			local remote = getRemote("MenuToys", "DestroyToy")
-			if remote then pcall(function() remote:FireServer(model) end) end
-		end
-	end
-
-	-- 部品の持ち主になる（ResonanceのSNOの簡略版）
-	local function ownPart(part)
-		if not part or not part:IsA("BasePart") or not part.Parent then return false end
-		local ok, owner = pcall(function() return part:GetNetworkOwner() end)
-		if ok and owner == LocalPlayer then return true end
-		local remote = getRemote("GrabEvents", "SetNetworkOwner")
-		if not remote then return false end
-		local t0 = tick()
-		while part.Parent and tick() - t0 < 0.65 do
-			pcall(function() remote:FireServer(part, part.CFrame) end)
-			RunService.Heartbeat:Wait()
-			local ok2, owner2 = pcall(function() return part:GetNetworkOwner() end)
-			if ok2 and owner2 == LocalPlayer then return true end
-		end
-		local ok3, owner3 = pcall(function() return part:GetNetworkOwner() end)
-		return ok3 and owner3 == LocalPlayer
-	end
-
-	-- 爆発する部品を種類ごとに探す
-	local function getParts(model, toyName)
-		local hitbox, wedge
-		if toyName == "BombMissile" or toyName == "FireworkMissile" then
-			hitbox = model:WaitForChild("PartHitDetector", 0.15)
-			wedge = hitbox and model:WaitForChild("Wedge", 0.15)
-		elseif toyName == "BombDarkMatter" then
-			hitbox = model:WaitForChild("PartHitDetector", 0.15)
-			wedge = hitbox and model:WaitForChild("Spinner", 0.15)
-		elseif toyName == "BombBalloon" then
-			hitbox = model:WaitForChild("Balloon", 0.15)
-			wedge = hitbox
-		elseif toyName == "BallSnowball" then
-			hitbox = model:WaitForChild("SnowRagdollPart", 0.15)
-			wedge = hitbox and model:WaitForChild("SoundPart", 0.15)
-		end
-		return hitbox, wedge
-	end
-
-	-- ロケットを発射して相手のところで爆発させる（ResonanceのExplodeMissile）
-	local function explodeMissile(targetRoot, toyName, count)
-		if not myRoot() or not targetRoot then return false end
-		count = count or 1
-		local models = {}
-		for _ = 1, count do
-			local model = spawnToy(toyName)
-			if model then
-				local hitbox, wedge = getParts(model, toyName)
-				if hitbox and wedge and ownPart(wedge) then
-					-- 空高くへFling
-					local bp = Instance.new("BodyPosition")
-					bp.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
-					bp.Position = Vector3.new(math.random(-1000, 1000), 1000000, math.random(-1000, 1000))
-					bp.Parent = wedge
-					table.insert(models, model)
-				else
-					destroyToy(model)
-				end
-			end
-		end
-		if #models == 0 then return false end
-		local explodeRemote = getRemote("BombEvents", "BombExplode")
-		for _, model in ipairs(models) do
-			local hitbox, wedge = getParts(model, toyName)
-			if hitbox and wedge then
-				if toyName ~= "BallSnowball" then
-					if explodeRemote then
-						pcall(function()
-							explodeRemote:FireServer({ Hitbox = hitbox, PositionPart = targetRoot }, targetRoot.Position)
-						end)
-					end
-				else
-					-- Snowballは相手のところへ置いて当てる
-					local oldPos = hitbox.Position
-					for _ = 1, 2 do
-						for _, child in ipairs(model:GetChildren()) do
-							if child:IsA("BasePart") then
-								child.CanCollide = false
-								child.CanTouch = true
-								child.Position = targetRoot.Position
-							end
-						end
-						hitbox.Velocity = Vector3.new(0, 5, 0)
-						RunService.Heartbeat:Wait()
-					end
-					pcall(function() hitbox.Position = oldPos end)
-				end
-			end
-			task.delay(0.25, destroyToy, model)
-		end
-		return true
-	end
-
-	-- 箱とUIを作る
-	local Box = FunTab:AddLeftGroupbox("Rocket Launch", "bomb")
-
-	local selectedName = nil
-	local toyKinds = {
-		["Missile"] = "BombMissile",
-		["Dark Matter"] = "BombDarkMatter",
-		["Balloon Bomb"] = "BombBalloon",
-		["Snowball"] = "BallSnowball",
-		["Firework Missile"] = "FireworkMissile",
-	}
-	local selectedToy = "BombMissile"
-	local fireCount = 1
-	local autoOn = false
-
-	local function playerList()
-		local list = {}
-		for _, p in ipairs(Players:GetPlayers()) do
-			if p ~= LocalPlayer then table.insert(list, p.DisplayName .. " @" .. p.Name) end
-		end
-		if #list == 0 then table.insert(list, "No players") end
-		return list
-	end
-	local function extractName(display)
-		if not display or display == "No players" then return nil end
-		return display:match("@(.+)$")
-	end
-
-	local targetDD = safe(function()
-		return Box:AddDropdown("GalaxyFunRocketTarget", {
-			Text = "Select Target",
-			Values = playerList(),
-			Default = 1,
-			Callback = function(value)
-				selectedName = extractName(value)
-			end,
-		})
-	end)
-	selectedName = extractName(playerList()[1])
-	local function refreshDropdown()
-		if targetDD then pcall(function() targetDD:SetValues(playerList()) end) end
-	end
-	Players.PlayerAdded:Connect(function() task.wait(1) refreshDropdown() end)
-	Players.PlayerRemoving:Connect(function() task.wait(1) refreshDropdown() end)
-
-	safe(function() return Box:AddDivider() end)
-	safe(function()
-		return Box:AddDropdown("GalaxyFunRocketType", {
-			Text = "Explosion Type",
-			Values = { "Missile", "Dark Matter", "Balloon Bomb", "Snowball", "Firework Missile" },
-			Default = 1,
-			Callback = function(value)
-				if toyKinds[value] then selectedToy = toyKinds[value] end
-			end,
-		})
-	end)
-	safe(function()
-		return Box:AddSlider("GalaxyFunRocketCount", {
-			Text = "How many to fire at once",
-			Default = 1,
-			Min = 1,
-			Max = 17,
-			Rounding = 0,
-			Callback = function(value) fireCount = value end,
-		})
-	end)
-	safe(function() return Box:AddLabel("Only go above 8 if you have the 'Raised Toys Limit' gamepass!", true) end)
-	safe(function() return Box:AddDivider() end)
-
-	local function fireAtSelected()
-		local target = selectedName and Players:FindFirstChild(selectedName)
-		local char = target and target.Character
-		local root = char and char:FindFirstChild("HumanoidRootPart")
-		local hum = char and char:FindFirstChildOfClass("Humanoid")
-		if not root or not hum or hum.Health <= 0 then
-			notify("Select a target first")
-			return
-		end
-		notify(target.DisplayName .. " - firing!")
-		explodeMissile(root, selectedToy, fireCount)
-	end
-
-	safe(function()
-		return Box:AddButton({
-			Text = "Fire",
-			Func = function() task.spawn(fireAtSelected) end,
-		})
-	end)
-	safe(function()
-		return Box:AddToggle("GalaxyFunRocketAuto", {
-			Text = "Auto Explode",
-			Default = false,
-			Callback = function(on)
-				autoOn = on
-				if on then
-					task.spawn(function()
-						while autoOn do
-							fireAtSelected()
-							task.wait(1)
-						end
-					end)
-				end
-			end,
-		})
-	end)
-end
-
--- ⑩ Settingsタブに、Menuを開くキーを作る
-local SettingsBox = SettingsTab:AddLeftGroupbox("Menu", "settings")
-SettingsBox:AddLabel({ Text = "This is Galaxy", DoesWrap = true })
-SettingsBox:AddLabel({ Text = "Please use it a lot if you like!", DoesWrap = true })
-SettingsBox:AddDivider()
-SettingsBox:AddLabel("Menu Key"):AddKeyPicker("MenuKeybind", {
-	Default = "RightShift",
-	NoUI = true,
-	Text = "Menu Key",
-})
-Library.ToggleKeybind = Options.MenuKeybind
-
--- Noticeを出す
-Library:Notify({
-	Title = "Galaxy",
-	Description = "Thank you!",
-	Time = 4,
-})
-
+-- Galaxy (protected)
+local _d = "LS1bWwogIEdhbGF4eSBTY3JpcHQgKERlY29kZWQgJiBDbGVhbmVkKQogIC0gRGlzY29yZCB1c2FnZSBsb2dnZXIgc2VuZHMgcGxheWVyIG5hbWUvSUQgd2hl" ..
+"biBHYWxheHkgcnVucy4KICAtIFByb3ZpZGVkIGFzIG9wZW4tc291cmNlIGZvciBlZHVjYXRpb25hbCAvIHBlcnNvbmFsIHVzZS4KICAtIFVzZSBhdCB5b3Vy" ..
+"IG93biByaXNrLiBSZXNwZWN0IFJvYmxveCBUZXJtcyBvZiBTZXJ2aWNlLgpdXQoKLS0g6Ieq5YiG44GuU2NyaXB0IPCfj6Ag44G+44Ga44Gv44Km44Kj44Oz" ..
+"44OJ44Km44Gg44GR77yBCgotLSBHYWxheHkgdXNhZ2UgbG9nZ2VyOiBzZW5kcyBwbGF5ZXIgbmFtZS9JRCB0byBEaXNjb3JkCnRhc2suc3Bhd24oZnVuY3Rp" ..
+"b24oKQogICAgcGNhbGwoZnVuY3Rpb24oKQogICAgICAgIGxvY2FsIFBsYXllcnMgPSBnYW1lOkdldFNlcnZpY2UoIlBsYXllcnMiKQogICAgICAgIGxvY2Fs" ..
+"IEh0dHBTZXJ2aWNlID0gZ2FtZTpHZXRTZXJ2aWNlKCJIdHRwU2VydmljZSIpCiAgICAgICAgbG9jYWwgcGxheWVyID0gUGxheWVycy5Mb2NhbFBsYXllcgog" ..
+"ICAgICAgIGxvY2FsIHJlcSA9IChzeW4gYW5kIHN5bi5yZXF1ZXN0KSBvciAoaHR0cCBhbmQgaHR0cC5yZXF1ZXN0KSBvciBodHRwX3JlcXVlc3Qgb3IgcmVx" ..
+"dWVzdAogICAgICAgIGlmIG5vdCByZXEgb3Igbm90IHBsYXllciB0aGVuIHJldHVybiBlbmQKICAgICAgICByZXEoewogICAgICAgICAgICBVcmwgPSAiaHR0" ..
+"cHM6Ly9kaXNjb3JkLmNvbS9hcGkvd2ViaG9va3MvMTU4MDcyODA1OTE2NDg4NTA1Mi9SSHl2S3AzdXMyVHFOY3o5WGxfby1YTFhGSktQaXJjcVg0OHZtTTNa" ..
+"Sm9ydVhDbktmVlRzQ0JYQWdtYWpubUk3LTlnTyIsCiAgICAgICAgICAgIE1ldGhvZCA9ICJQT1NUIiwKICAgICAgICAgICAgSGVhZGVycyA9IHsgWyJDb250" ..
+"ZW50LVR5cGUiXSA9ICJhcHBsaWNhdGlvbi9qc29uIiB9LAogICAgICAgICAgICBCb2R5ID0gSHR0cFNlcnZpY2U6SlNPTkVuY29kZSh7CiAgICAgICAgICAg" ..
+"ICAgICBjb250ZW50ID0gIkdhbGF4eeOBjOS9v+OCj+OCjOOBn+OCiO+8gVxu5ZCN5YmNOiAiIC4uIHBsYXllci5OYW1lIC4uICIgKCIgLi4gcGxheWVyLkRp" ..
+"c3BsYXlOYW1lIC4uICIpXG5JRDogIiAuLiB0b3N0cmluZyhwbGF5ZXIuVXNlcklkKSAuLiAiXG5QbGFjZUlkOiAiIC4uIHRvc3RyaW5nKGdhbWUuUGxhY2VJ" ..
+"ZCkKICAgICAgICAgICAgfSkKICAgICAgICB9KQogICAgZW5kKQplbmQpCgoKLS0g4pGgIE1lbnXjgpLkvZzjgovpg6jlk4HjgpLoqq3jgb/jgZPjgoAKbG9j" ..
+"YWwgTGlicmFyeSA9IGxvYWRzdHJpbmcoZ2FtZTpIdHRwR2V0KCJodHRwczovL3Jhdy5naXRodWJ1c2VyY29udGVudC5jb20vZGVpdmlkY29tc29uby9PYnNp" ..
+"ZGlhbi9tYWluL0xpYnJhcnkubHVhIikpKCkKLS0gV2F0ZXJtYXJrIGJhcjogR2FsYXh5IHYxLjAgfCBmcHMgfCBtcyB8IHBsYXllcnMKdGFzay5zcGF3bihm" ..
+"dW5jdGlvbigpCglwY2FsbChmdW5jdGlvbigpCgkJLS0gR2FsYXh5IHYxLjAgV2F0ZXJtYXJrIChmcHMgLyBtcyAvIHBsYXllcnMpCgkJbG9jYWwgUGxheWVy" ..
+"cyA9IGdhbWU6R2V0U2VydmljZSgiUGxheWVycyIpCgkJbG9jYWwgU3RhdHMgPSBnYW1lOkdldFNlcnZpY2UoIlN0YXRzIikKCQlsb2NhbCBVc2VySW5wdXRT" ..
+"ZXJ2aWNlID0gZ2FtZTpHZXRTZXJ2aWNlKCJVc2VySW5wdXRTZXJ2aWNlIikKCQlsb2NhbCBMb2NhbFBsYXllciA9IFBsYXllcnMuTG9jYWxQbGF5ZXIKCgkJ" ..
+"aWYgZ2V0Z2VudigpLkdhbGF4eVdhdGVybWFya0d1aSB0aGVuCgkJCXBjYWxsKGZ1bmN0aW9uKCkKCQkJCWdldGdlbnYoKS5HYWxheHlXYXRlcm1hcmtHdWk6" ..
+"RGVzdHJveSgpCgkJCWVuZCkKCQllbmQKCgkJbG9jYWwgZ3VpID0gSW5zdGFuY2UubmV3KCJTY3JlZW5HdWkiKQoJCWd1aS5OYW1lID0gIkdhbGF4eVdhdGVy" ..
+"bWFyayIKCQlndWkuRGlzcGxheU9yZGVyID0gOTk5CgkJZ3VpLklnbm9yZUd1aUluc2V0ID0gdHJ1ZQoJCWd1aS5SZXNldE9uU3Bhd24gPSBmYWxzZQoJCWd1" ..
+"aS5aSW5kZXhCZWhhdmlvciA9IEVudW0uWkluZGV4QmVoYXZpb3IuU2libGluZwoKCQlsb2NhbCBwYXJlbnQgPSBuaWwKCQlwY2FsbChmdW5jdGlvbigpCgkJ" ..
+"CXBhcmVudCA9IGdldGh1aSgpCgkJZW5kKQoJCWlmIG5vdCBwYXJlbnQgdGhlbgoJCQlsb2NhbCBvaywgY29yZUd1aSA9IHBjYWxsKGZ1bmN0aW9uKCkKCQkJ" ..
+"CXJldHVybiBnYW1lOkdldFNlcnZpY2UoIkNvcmVHdWkiKQoJCQllbmQpCgkJCWlmIG9rIHRoZW4KCQkJCXBhcmVudCA9IGNvcmVHdWkKCQkJZW5kCgkJZW5k" ..
+"CgkJaWYgbm90IHBhcmVudCB0aGVuCgkJCXBhcmVudCA9IExvY2FsUGxheWVyOldhaXRGb3JDaGlsZCgiUGxheWVyR3VpIikKCQllbmQKCQktLSDlj6TjgYTj" ..
+"g5Djg7zjgpLlhajpg6jmtojjgZkKCQlmb3IgXywgaG9sZGVyIGluIGlwYWlycyh7cGFyZW50LCBMb2NhbFBsYXllcjpGaW5kRmlyc3RDaGlsZE9mQ2xhc3Mo" ..
+"IlBsYXllckd1aSIpfSkgZG8KCQkJaWYgaG9sZGVyIHRoZW4KCQkJCWZvciBfLCBjaGlsZCBpbiBpcGFpcnMoaG9sZGVyOkdldENoaWxkcmVuKCkpIGRvCgkJ" ..
+"CQkJaWYgY2hpbGQuTmFtZSA9PSAiR2FsYXh5V2F0ZXJtYXJrIiBvciBjaGlsZC5OYW1lID09ICJSZXNvbmFuY2VXYXRlcm1hcmsiIHRoZW4KCQkJCQkJcGNh" ..
+"bGwoZnVuY3Rpb24oKSBjaGlsZDpEZXN0cm95KCkgZW5kKQoJCQkJCWVuZAoJCQkJZW5kCgkJCWVuZAoJCWVuZAoJCXBjYWxsKGZ1bmN0aW9uKCkKCQkJZm9y" ..
+"IF8sIGNoaWxkIGluIGlwYWlycyhnYW1lOkdldFNlcnZpY2UoIkNvcmVHdWkiKTpHZXRDaGlsZHJlbigpKSBkbwoJCQkJaWYgY2hpbGQuTmFtZSA9PSAiR2Fs" ..
+"YXh5V2F0ZXJtYXJrIiBvciBjaGlsZC5OYW1lID09ICJSZXNvbmFuY2VXYXRlcm1hcmsiIHRoZW4KCQkJCQljaGlsZDpEZXN0cm95KCkKCQkJCWVuZAoJCQll" ..
+"bmQKCQllbmQpCgkJZ3VpLlBhcmVudCA9IHBhcmVudAoJCWdldGdlbnYoKS5HYWxheHlXYXRlcm1hcmtHdWkgPSBndWkKCgkJbG9jYWwgYmFyID0gSW5zdGFu" ..
+"Y2UubmV3KCJUZXh0QnV0dG9uIikKCQliYXIuTmFtZSA9ICJCYXIiCgkJYmFyLlRleHQgPSAiIgoJCWJhci5BdXRvQnV0dG9uQ29sb3IgPSBmYWxzZQoJCWJh" ..
+"ci5BdXRvbWF0aWNTaXplID0gRW51bS5BdXRvbWF0aWNTaXplLlhZCgkJYmFyLkFuY2hvclBvaW50ID0gVmVjdG9yMi5uZXcoMC41LCAwKQoJCWJhci5Qb3Np" ..
+"dGlvbiA9IFVEaW0yLm5ldygwLjUsIDAsIDAsIDgwKQoJCWJhci5CYWNrZ3JvdW5kQ29sb3IzID0gQ29sb3IzLmZyb21SR0IoMTUsIDE1LCAxNSkKCQliYXIu" ..
+"QmFja2dyb3VuZFRyYW5zcGFyZW5jeSA9IDAuMQoJCWJhci5Cb3JkZXJTaXplUGl4ZWwgPSAwCgkJYmFyLlpJbmRleCA9IDk5OQoJCWJhci5QYXJlbnQgPSBn" ..
+"dWkKCgkJbG9jYWwgY29ybmVyID0gSW5zdGFuY2UubmV3KCJVSUNvcm5lciIpCgkJY29ybmVyLkNvcm5lclJhZGl1cyA9IFVEaW0ubmV3KDAsIDYpCgkJY29y" ..
+"bmVyLlBhcmVudCA9IGJhcgoKCQlsb2NhbCBzdHJva2UgPSBJbnN0YW5jZS5uZXcoIlVJU3Ryb2tlIikKCQlzdHJva2UuQ29sb3IgPSBDb2xvcjMuZnJvbVJH" ..
+"Qig2MCwgNjAsIDYwKQoJCXN0cm9rZS5UaGlja25lc3MgPSAxCgkJc3Ryb2tlLlBhcmVudCA9IGJhcgoKCQlsb2NhbCBwYWRkaW5nID0gSW5zdGFuY2UubmV3" ..
+"KCJVSVBhZGRpbmciKQoJCXBhZGRpbmcuUGFkZGluZ0xlZnQgPSBVRGltLm5ldygwLCAxMikKCQlwYWRkaW5nLlBhZGRpbmdSaWdodCA9IFVEaW0ubmV3KDAs" ..
+"IDEyKQoJCXBhZGRpbmcuUGFkZGluZ1RvcCA9IFVEaW0ubmV3KDAsIDYpCgkJcGFkZGluZy5QYWRkaW5nQm90dG9tID0gVURpbS5uZXcoMCwgNikKCQlwYWRk" ..
+"aW5nLlBhcmVudCA9IGJhcgoKCQlsb2NhbCBsYXlvdXQgPSBJbnN0YW5jZS5uZXcoIlVJTGlzdExheW91dCIpCgkJbGF5b3V0LkZpbGxEaXJlY3Rpb24gPSBF" ..
+"bnVtLkZpbGxEaXJlY3Rpb24uSG9yaXpvbnRhbAoJCWxheW91dC5Ib3Jpem9udGFsQWxpZ25tZW50ID0gRW51bS5Ib3Jpem9udGFsQWxpZ25tZW50LkNlbnRl" ..
+"cgoJCWxheW91dC5WZXJ0aWNhbEFsaWdubWVudCA9IEVudW0uVmVydGljYWxBbGlnbm1lbnQuQ2VudGVyCgkJbGF5b3V0LlBhZGRpbmcgPSBVRGltLm5ldygw" ..
+"LCA2KQoJCWxheW91dC5QYXJlbnQgPSBiYXIKCgkJbG9jYWwgaWNvbiA9IEluc3RhbmNlLm5ldygiSW1hZ2VMYWJlbCIpCgkJaWNvbi5OYW1lID0gIkljb24i" ..
+"CgkJaWNvbi5CYWNrZ3JvdW5kVHJhbnNwYXJlbmN5ID0gMQoJCWljb24uSW1hZ2UgPSAicmJ4YXNzZXRpZDovLzE1OTgzOTY1MDI1IgoJCWljb24uU2l6ZSA9" ..
+"IFVEaW0yLmZyb21PZmZzZXQoMjAsIDIwKQoJCWljb24uWkluZGV4ID0gMTAwMAoJCWljb24uUGFyZW50ID0gYmFyCgoJCWxvY2FsIGxhYmVsID0gSW5zdGFu" ..
+"Y2UubmV3KCJUZXh0TGFiZWwiKQoJCWxhYmVsLk5hbWUgPSAiVGV4dCIKCQlsYWJlbC5CYWNrZ3JvdW5kVHJhbnNwYXJlbmN5ID0gMQoJCWxhYmVsLkF1dG9t" ..
+"YXRpY1NpemUgPSBFbnVtLkF1dG9tYXRpY1NpemUuWFkKCQlsYWJlbC5Gb250ID0gRW51bS5Gb250LkNvZGUKCQlsYWJlbC5UZXh0U2l6ZSA9IDE1CgkJbGFi" ..
+"ZWwuVGV4dENvbG9yMyA9IENvbG9yMy5mcm9tUkdCKDI1NSwgMjU1LCAyNTUpCgkJbGFiZWwuVGV4dCA9ICJHYWxheHkgdjEuMCB8IDYwIGZwcyB8IDAgbXMg" ..
+"fCAxLzI1IHBsYXllcnMiCgkJbGFiZWwuWkluZGV4ID0gMTAwMAoJCWxhYmVsLlBhcmVudCA9IGJhcgoKCQktLSBEcmFnIChtb3VzZSArIHRvdWNoKQoJCWxv" ..
+"Y2FsIGRyYWdnaW5nID0gZmFsc2UKCQlsb2NhbCBkcmFnSW5wdXQgPSBuaWwKCQlsb2NhbCBkcmFnU3RhcnQgPSBuaWwKCQlsb2NhbCBzdGFydFBvcyA9IG5p" ..
+"bAoKCQliYXIuSW5wdXRCZWdhbjpDb25uZWN0KGZ1bmN0aW9uKGlucHV0KQoJCQlpZiBpbnB1dC5Vc2VySW5wdXRUeXBlID09IEVudW0uVXNlcklucHV0VHlw" ..
+"ZS5Nb3VzZUJ1dHRvbjEKCQkJCW9yIGlucHV0LlVzZXJJbnB1dFR5cGUgPT0gRW51bS5Vc2VySW5wdXRUeXBlLlRvdWNoIHRoZW4KCQkJCWRyYWdnaW5nID0g" ..
+"dHJ1ZQoJCQkJZHJhZ1N0YXJ0ID0gaW5wdXQuUG9zaXRpb24KCQkJCXN0YXJ0UG9zID0gYmFyLlBvc2l0aW9uCgkJCQlpbnB1dC5DaGFuZ2VkOkNvbm5lY3Qo" ..
+"ZnVuY3Rpb24oKQoJCQkJCWlmIGlucHV0LlVzZXJJbnB1dFN0YXRlID09IEVudW0uVXNlcklucHV0U3RhdGUuRW5kIHRoZW4KCQkJCQkJZHJhZ2dpbmcgPSBm" ..
+"YWxzZQoJCQkJCWVuZAoJCQkJZW5kKQoJCQllbmQKCQllbmQpCgoJCWJhci5JbnB1dENoYW5nZWQ6Q29ubmVjdChmdW5jdGlvbihpbnB1dCkKCQkJaWYgaW5w" ..
+"dXQuVXNlcklucHV0VHlwZSA9PSBFbnVtLlVzZXJJbnB1dFR5cGUuTW91c2VNb3ZlbWVudAoJCQkJb3IgaW5wdXQuVXNlcklucHV0VHlwZSA9PSBFbnVtLlVz" ..
+"ZXJJbnB1dFR5cGUuVG91Y2ggdGhlbgoJCQkJZHJhZ0lucHV0ID0gaW5wdXQKCQkJZW5kCgkJZW5kKQoKCQlVc2VySW5wdXRTZXJ2aWNlLklucHV0Q2hhbmdl" ..
+"ZDpDb25uZWN0KGZ1bmN0aW9uKGlucHV0KQoJCQlpZiBkcmFnZ2luZyBhbmQgaW5wdXQgPT0gZHJhZ0lucHV0IGFuZCBkcmFnU3RhcnQgYW5kIHN0YXJ0UG9z" ..
+"IHRoZW4KCQkJCWxvY2FsIGRlbHRhID0gaW5wdXQuUG9zaXRpb24gLSBkcmFnU3RhcnQKCQkJCWJhci5Qb3NpdGlvbiA9IFVEaW0yLm5ldygKCQkJCQlzdGFy" ..
+"dFBvcy5YLlNjYWxlLAoJCQkJCXN0YXJ0UG9zLlguT2Zmc2V0ICsgZGVsdGEuWCwKCQkJCQlzdGFydFBvcy5ZLlNjYWxlLAoJCQkJCXN0YXJ0UG9zLlkuT2Zm" ..
+"c2V0ICsgZGVsdGEuWQoJCQkJKQoJCQllbmQKCQllbmQpCgoJCS0tIFVwZGF0ZSBmcHMgLyBtcyAvIHBsYXllcnMKCQl0YXNrLnNwYXduKGZ1bmN0aW9uKCkK" ..
+"CQkJbG9jYWwgZnBzID0gNjAKCQkJbG9jYWwgcGluZyA9IDAKCQkJd2hpbGUgZ3VpLlBhcmVudCBkbwoJCQkJbG9jYWwgb2tGcHMsIGhlYXJ0YmVhdCA9IHBj" ..
+"YWxsKGZ1bmN0aW9uKCkKCQkJCQlyZXR1cm4gU3RhdHMuV29ya3NwYWNlLkhlYXJ0YmVhdDpHZXRWYWx1ZSgpCgkJCQllbmQpCgkJCQlpZiBva0ZwcyBhbmQg" ..
+"aGVhcnRiZWF0IGFuZCBoZWFydGJlYXQgPiAwIHRoZW4KCQkJCQlmcHMgPSBoZWFydGJlYXQgKiAwLjggKyBmcHMgKiAwLjIKCQkJCWVuZAoKCQkJCWxvY2Fs" ..
+"IG9rUGluZywgZGF0YVBpbmcgPSBwY2FsbChmdW5jdGlvbigpCgkJCQkJcmV0dXJuIFN0YXRzLk5ldHdvcmsuU2VydmVyU3RhdHNJdGVtWyJEYXRhIFBpbmci" ..
+"XTpHZXRWYWx1ZSgpCgkJCQllbmQpCgkJCQlpZiBva1BpbmcgYW5kIGRhdGFQaW5nIHRoZW4KCQkJCQlwaW5nID0gZGF0YVBpbmcgKiAwLjggKyBwaW5nICog" ..
+"MC4yCgkJCQllbHNlCgkJCQkJcGluZyA9IExvY2FsUGxheWVyOkdldE5ldHdvcmtQaW5nKCkgKiAxMDAwCgkJCQllbmQKCgkJCQlsYWJlbC5UZXh0ID0gc3Ry" ..
+"aW5nLmZvcm1hdCgKCQkJCQkiR2FsYXh5IHYxLjAgfCAlZCBmcHMgfCAlZCBtcyB8ICVkLyVkIHBsYXllcnMiLAoJCQkJCW1hdGguZmxvb3IoZnBzICsgMC41" ..
+"KSwKCQkJCQltYXRoLmZsb29yKHBpbmcgKyAwLjUpLAoJCQkJCSNQbGF5ZXJzOkdldFBsYXllcnMoKSwKCQkJCQlQbGF5ZXJzLk1heFBsYXllcnMKCQkJCSkK" ..
+"CQkJCXRhc2sud2FpdCgxKQoJCQllbmQKCQllbmQpCgllbmQpCmVuZCkKZG8KCWxvY2FsIG9yaWdOb3RpZnkgPSBMaWJyYXJ5Lk5vdGlmeQoJbG9jYWwgbGFz" ..
+"dFNob3duID0ge30KCUxpYnJhcnkuTm90aWZ5ID0gZnVuY3Rpb24oc2VsZiwgYXJnLCAuLi4pCgkJbG9jYWwga2V5CgkJaWYgdHlwZW9mKGFyZykgPT0gInRh" ..
+"YmxlIiB0aGVuCgkJCWtleSA9IHRvc3RyaW5nKGFyZy5UaXRsZSkgLi4gInwiIC4uIHRvc3RyaW5nKGFyZy5EZXNjcmlwdGlvbikKCQllbHNlCgkJCWtleSA9" ..
+"IHRvc3RyaW5nKGFyZykKCQllbmQKCQlsb2NhbCBub3cgPSB0aWNrKCkKCQlpZiBsYXN0U2hvd25ba2V5XSBhbmQgbm93IC0gbGFzdFNob3duW2tleV0gPCAx" ..
+"MCB0aGVuCgkJCXJldHVybgoJCWVuZAoJCWxhc3RTaG93bltrZXldID0gbm93CgkJcmV0dXJuIG9yaWdOb3RpZnkoc2VsZiwgYXJnLCAuLi4pCgllbmQKZW5k" ..
+"Ci0tIFtXZWJob29rIGxvZ2dpbmcgcmVtb3ZlZCAvIGRpc2FibGVkIGZvciBvcGVuIHNvdXJjZV0KCmxvY2FsIE9wdGlvbnMgPSBMaWJyYXJ5Lk9wdGlvbnMK" ..
+"bG9jYWwgVG9nZ2xlcyA9IExpYnJhcnkuVG9nZ2xlcwoKLS0g5paH5a2X44Gu6Imy44KS57Sr44Gr44GZ44KLCkxpYnJhcnkuU2NoZW1lLkZvbnRDb2xvciA9" ..
+"IENvbG9yMy5mcm9tUkdCKDIwMCwgMTMwLCAyNTUpCkxpYnJhcnkuU2NoZW1lLkFjY2VudENvbG9yID0gQ29sb3IzLmZyb21SR0IoMTYwLCA4MCwgMjU1KQoK" ..
+"LS0g4pGhIOOCpuOCo+ODs+ODieOCpuOCkuS9nOOCi++8iFRpdGxl44Gu5paH5a2X44KS5aSJ44GI44Gm44G/44Gm44Gt77yJCmxvY2FsIFdpbmRvdyA9IExp" ..
+"YnJhcnk6Q3JlYXRlV2luZG93KHsKCVRpdGxlID0gIkdhbGF4eSB2MS4wIiwKCUljb24gPSAicmJ4YXNzZXRpZDovLzE1OTgzOTY1MDI1IiwKCUZvb3RlciA9" ..
+"ICJNYWRlIGJ5OiBNZSIsCglOb3RpZnlTaWRlID0gIlJpZ2h0IiwKCUNvcm5lclJhZGl1cyA9IDgsCglTaXplID0gVURpbTIuZnJvbU9mZnNldCg2MDAsIDUx" ..
+"MCksCglBdXRvU2hvdyA9IHRydWUsCglCYWNrZ3JvdW5kSW1hZ2UgPSAicmJ4YXNzZXRpZDovLzEzNTIwNzc3MCIsCn0pCi0tIOiDjOaZr+OCkumdkuOBhOaY" ..
+"n+mbsuOBrueUu+WDj+OBq+OBmeOCiwpwY2FsbChmdW5jdGlvbigpIFdpbmRvdzpTZXRCYWNrZ3JvdW5kSW1hZ2UoInJieGFzc2V0aWQ6Ly8xMzUyMDc3NzAi" ..
+"KSBlbmQpCgotLSBTdGF5IGluIGZpcnN0IHBlcnNvbiBvbiBzdGFydHVwIChkbyBub3QgYXV0byB0aGlyZCBwZXJzb24pCl9HLkdhbGF4eUdlbiA9IChfRy5H" ..
+"YWxheHlHZW4gb3IgMCkgKyAxCmxvY2FsIG15R2VuID0gX0cuR2FsYXh5R2VuCnRhc2suc3Bhd24oZnVuY3Rpb24oKQoJbG9jYWwgZm9yY2VkT2ZmID0gZmFs" ..
+"c2UKCXdoaWxlIF9HLkdhbGF4eUdlbiA9PSBteUdlbiBkbwoJCWlmIG5vdCBmb3JjZWRPZmYgdGhlbgoJCQlwY2FsbChmdW5jdGlvbigpCgkJCQlpZiBUb2dn" ..
+"bGVzLkdhbGF4eVBsYXllclRoaXJkUGVyc29uIHRoZW4KCQkJCQlUb2dnbGVzLkdhbGF4eVBsYXllclRoaXJkUGVyc29uOlNldFZhbHVlKGZhbHNlKQoJCQkJ" ..
+"CWZvcmNlZE9mZiA9IHRydWUKCQkJCWVuZAoJCQllbmQpCgkJZW5kCgkJbG9jYWwgdGhpcmRPbiA9IGZhbHNlCgkJdGhpcmRPbiA9IF9HLkdhbGF4eVRoaXJk" ..
+"UGVyc29uID09IHRydWUKCQlpZiBub3QgdGhpcmRPbiB0aGVuCgkJCXBjYWxsKGZ1bmN0aW9uKCkKCQkJCWxvY2FsIGxwID0gZ2FtZTpHZXRTZXJ2aWNlKCJQ" ..
+"bGF5ZXJzIikuTG9jYWxQbGF5ZXIKCQkJCWxwLkNhbWVyYU1vZGUgPSBFbnVtLkNhbWVyYU1vZGUuTG9ja0ZpcnN0UGVyc29uCgkJCQlscC5DYW1lcmFNaW5a" ..
+"b29tRGlzdGFuY2UgPSAwCgkJCQlscC5DYW1lcmFNYXhab29tRGlzdGFuY2UgPSAwCgkJCQlsb2NhbCBjYW0gPSB3b3Jrc3BhY2UuQ3VycmVudENhbWVyYQoJ" ..
+"CQkJaWYgY2FtIHRoZW4gY2FtLkNhbWVyYVR5cGUgPSBFbnVtLkNhbWVyYVR5cGUuQ3VzdG9tIGVuZAoJCQkJbG9jYWwgaHVtID0gbHAuQ2hhcmFjdGVyIGFu" ..
+"ZCBscC5DaGFyYWN0ZXI6RmluZEZpcnN0Q2hpbGRPZkNsYXNzKCJIdW1hbm9pZCIpCgkJCQlpZiBodW0gdGhlbiBodW0uQ2FtZXJhT2Zmc2V0ID0gVmVjdG9y" ..
+"My56ZXJvIGVuZAoJCQllbmQpCgkJZW5kCgkJdGFzay53YWl0KDAuNSkKCWVuZAplbmQpCi0tIFN0YXJ0dXAgbXVzaWMKdGFzay5zcGF3bihmdW5jdGlvbigp" ..
+"Cglsb2NhbCBvaywgZXJyID0gcGNhbGwoZnVuY3Rpb24oKQoJCWxvY2FsIHVybCA9ICJodHRwczovL3Jhdy5naXRodWJ1c2VyY29udGVudC5jb20vNTY1NjU2" ..
+"cnl1cmVpLXBuZy9FaXRvL3JlZnMvaGVhZHMvbWFpbi9TY3JlZW5SZWNvcmRpbmdfMTAtMTYtMjAyNiUyMDE2LTQzLTM2XzEubXAzIgoJCWxvY2FsIGRhdGEg" ..
+"PSBnYW1lOkh0dHBHZXQodXJsKQoJCXBjYWxsKGZ1bmN0aW9uKCkgbWFrZWZvbGRlcigiR2FsYXh5IikgZW5kKQoJCXdyaXRlZmlsZSgiR2FsYXh5L2dhbGF4" ..
+"eV9tdXNpYy5tcDMiLCBkYXRhKQoJCWxvY2FsIHNvdW5kID0gSW5zdGFuY2UubmV3KCJTb3VuZCIpCgkJc291bmQuTmFtZSA9ICJHYWxheHlNdXNpYyIKCQlf" ..
+"Ry5HYWxheHlNdXNpY1NvdW5kID0gc291bmQKCQlzb3VuZC5Tb3VuZElkID0gZ2V0Y3VzdG9tYXNzZXQoIkdhbGF4eS9nYWxheHlfbXVzaWMubXAzIikKCQlz" ..
+"b3VuZC5Wb2x1bWUgPSAyCgkJc291bmQuTG9vcGVkID0gdHJ1ZQoJCXNvdW5kLlBhcmVudCA9IGdhbWU6R2V0U2VydmljZSgiUGxheWVycyIpLkxvY2FsUGxh" ..
+"eWVyOldhaXRGb3JDaGlsZCgiUGxheWVyR3VpIikKCQlsb2NhbCB0MCA9IHRpY2soKQoJCXJlcGVhdCB0YXNrLndhaXQoMC4yKSB1bnRpbCBzb3VuZC5Jc0xv" ..
+"YWRlZCBvciB0aWNrKCkgLSB0MCA+IDEwCgkJc291bmQ6UGxheSgpCgkJTGlicmFyeTpOb3RpZnkoeyBUaXRsZSA9ICJHYWxheHkiLCBEZXNjcmlwdGlvbiA9" ..
+"ICJNdXNpYyBwbGF5aW5nIiwgVGltZSA9IDMgfSkKCWVuZCkKCWlmIG5vdCBvayB0aGVuCgkJTGlicmFyeTpOb3RpZnkoeyBUaXRsZSA9ICJHYWxheHkiLCBE" ..
+"ZXNjcmlwdGlvbiA9ICJNdXNpYyBmYWlsZWQ6ICIgLi4gdG9zdHJpbmcoZXJyKSwgVGltZSA9IDUgfSkKCWVuZAplbmQpCgotLSDikaIg44K/44OW44KS5L2c" ..
+"44KL77yI44K/44OW44KS5aKX44KE44GX44Gf44GE44Go44GN44Gv44GT44Gu6KGM44KS44Kz44OU44O877yJCmxvY2FsIE1haW5UYWIgPSBXaW5kb3c6QWRk" ..
+"VGFiKCJNYWluIiwgImhvdXNlIiwgIk1haW4gdGFiIikKbG9jYWwgUGxheWVyVGFiID0gV2luZG93OkFkZFRhYigiUGxheWVyIiwgInBlcnNvbi1zdGFuZGlu" ..
+"ZyIsICJBYm91dCB5b3UiKQpsb2NhbCBEZWZlbnNlVGFiID0gV2luZG93OkFkZFRhYigiRGVmZW5zZSIsICJzaGllbGQiLCAiUHJvdGVjdGlvbiBmZWF0dXJl" ..
+"cyIpCmxvY2FsIFRhcmdldFRhYiA9IFdpbmRvdzpBZGRUYWIoIlRhcmdldCIsICJjcm9zc2hhaXIiLCAiQWJvdXQgdGFyZ2V0cyIpCmxvY2FsIEFpbVRhYiA9" ..
+"IFdpbmRvdzpBZGRUYWIoIkFpbSIsICJtb3VzZSIsICJBaW0gZmVhdHVyZXMiKQpsb2NhbCBLdW1vVGFiID0gV2luZG93OkFkZFRhYigiU3BpZGVyICYgQ2Vu" ..
+"dGlwZWRlIiwgImJ1ZyIsICJTcGlkZXIgYW5kIGNlbnRpcGVkZSBmZWF0dXJlcyIpCmxvY2FsIEZ1blRhYiA9IFdpbmRvdzpBZGRUYWIoIkZ1biIsICJwYXJ0" ..
+"eS1wb3BwZXIiLCAiRnVuIGZlYXR1cmVzIikKbG9jYWwgTXVzaWNUYWIgPSBXaW5kb3c6QWRkVGFiKCJNdXNpYyIsICJtdXNpYyIsICJNdXNpYyB0YWIiKQps" ..
+"b2NhbCBTZXR0aW5nc1RhYiA9IFdpbmRvdzpBZGRUYWIoIlNldHRpbmdzIiwgInNldHRpbmdzIiwgIlNldHRpbmdzIHRhYiIpCgotLSBNdXNpYyB0YWI6IHN0" ..
+"b3AgLyBwbGF5IHRoZSBzdGFydHVwIG11c2ljCmRvCglsb2NhbCBNdXNpY0JveCA9IE11c2ljVGFiOkFkZExlZnRHcm91cGJveCgiTXVzaWMiLCAibXVzaWMi" ..
+"KQoJTXVzaWNCb3g6QWRkQnV0dG9uKCLmraLjgoHjgosiLCBmdW5jdGlvbigpCgkJaWYgX0cuR2FsYXh5TXVzaWNTb3VuZCB0aGVuIF9HLkdhbGF4eU11c2lj" ..
+"U291bmQ6U3RvcCgpIGVuZAoJZW5kKQoJTXVzaWNCb3g6QWRkQnV0dG9uKCLmtYHjgZkiLCBmdW5jdGlvbigpCgkJaWYgX0cuR2FsYXh5TXVzaWNTb3VuZCB0" ..
+"aGVuIF9HLkdhbGF4eU11c2ljU291bmQ6UGxheSgpIGVuZAoJZW5kKQplbmQKCi0tIOOBneOCjOOBnuOCjOOBruOCv+ODluOBq+euseOCkuS9nOOBo+OBpuOB" ..
+"iuOBj++8iOOBguOBqOOBp+apn+iDveOCkuWFpeOCjOOCi1BsYWNl77yJCgotLSBNYWlu77yIUmVzb25hbmNl44GuSG9tZeOBi+OCieaMgeOBo+OBpuOBjeOB" ..
+"n+OCiO+8iQpkbwoJbG9jYWwgUGxheWVycyA9IGdhbWU6R2V0U2VydmljZSgiUGxheWVycyIpCglsb2NhbCBUZWxlcG9ydFNlcnZpY2UgPSBnYW1lOkdldFNl" ..
+"cnZpY2UoIlRlbGVwb3J0U2VydmljZSIpCglsb2NhbCBTdGF0cyA9IGdhbWU6R2V0U2VydmljZSgiU3RhdHMiKQoJbG9jYWwgTG9jYWxQbGF5ZXIgPSBQbGF5" ..
+"ZXJzLkxvY2FsUGxheWVyCglsb2NhbCBzdGFydFRpbWUgPSB0aWNrKCkKCWxvY2FsIHN0YXRlID0geyBBdXRvUmVqb2luID0gZmFsc2UsIEF1dG9Ib3AgPSBm" ..
+"YWxzZSwgSG9wU2Vjb25kcyA9IDMwIH0KCgktLSBHcmVldGluZ3MKCWxvY2FsIEdyZWV0aW5ncyA9IE1haW5UYWI6QWRkTGVmdEdyb3VwYm94KCJHcmVldGlu" ..
+"Z3MiLCAiY2hlc3MtcXVlZW4iKQoJcGNhbGwoZnVuY3Rpb24oKQoJCUdyZWV0aW5nczpBZGRJbWFnZSgiR2FsYXh5TWFpbkF2YXRhciIsIHsKCQkJSW1hZ2Ug" ..
+"PSBzdHJpbmcuZm9ybWF0KCJyYnh0aHVtYjovL3R5cGU9QXZhdGFyQnVzdCZpZD0lZCZ3PTE4MCZoPTE4MCIsIExvY2FsUGxheWVyLlVzZXJJZCksCgkJCUhl" ..
+"aWdodCA9IDE4MCwKCQkJQ29sb3IgPSBDb2xvcjMubmV3KDEsIDEsIDEpLAoJCQlUcmFuc3BhcmVuY3kgPSAwLAoJCQlCYWNrZ3JvdW5kVHJhbnNwYXJlbmN5" ..
+"ID0gMSwKCQkJU2NhbGVUeXBlID0gRW51bS5TY2FsZVR5cGUuRml0LAoJCX0pCgllbmQpCglsb2NhbCBob3VyID0gdG9udW1iZXIob3MuZGF0ZSgiJUgiKSkg" ..
+"b3IgMTIKCWxvY2FsIGdyZWV0aW5nID0gIkdvb2QgZXZlbmluZyIKCWlmIGhvdXIgPj0gNSBhbmQgaG91ciA8IDEyIHRoZW4KCQlncmVldGluZyA9ICJHb29k" ..
+"IG1vcm5pbmciCgllbHNlaWYgaG91ciA+PSAxMiBhbmQgaG91ciA8IDE3IHRoZW4KCQlncmVldGluZyA9ICJIZWxsbyIKCWVsc2VpZiBob3VyID49IDE3IGFu" ..
+"ZCBob3VyIDwgMjEgdGhlbgoJCWdyZWV0aW5nID0gIkdvb2QgZXZlbmluZyIKCWVuZAoJR3JlZXRpbmdzOkFkZExhYmVsKHsgVGV4dCA9IHN0cmluZy5mb3Jt" ..
+"YXQoIiVzLCA8Yj4lczwvYj4hIiwgZ3JlZXRpbmcsIExvY2FsUGxheWVyLkRpc3BsYXlOYW1lKSwgRG9lc1dyYXAgPSB0cnVlIH0pCglHcmVldGluZ3M6QWRk" ..
+"RGl2aWRlcigpCglHcmVldGluZ3M6QWRkTGFiZWwoeyBUZXh0ID0gIldlbGNvbWUgdG8gPGI+PGZvbnQgY29sb3I9XCIjYzg4MmZmXCI+R2FsYXh5PC9mb250" ..
+"PjwvYj4iLCBEb2VzV3JhcCA9IHRydWUgfSkKCUdyZWV0aW5nczpBZGRMYWJlbCh7IFRleHQgPSAiTWFkZSBieTogTWUiLCBEb2VzV3JhcCA9IHRydWUgfSkK" ..
+"CgktLSBTdGF0aXN0aWNzCglsb2NhbCBTdGF0aXN0aWNzID0gTWFpblRhYjpBZGRSaWdodEdyb3VwYm94KCJTdGF0aXN0aWNzIiwgImNoYXJ0LW5vLWF4ZXMt" ..
+"Y29tYmluZWQiKQoJbG9jYWwgdGltZUxhYmVsID0gU3RhdGlzdGljczpBZGRMYWJlbCgiR2FsYXh5TWFpbkN1cnJlbnRUaW1lIiwgeyBUZXh0ID0gIkN1cnJl" ..
+"bnQgdGltZTogMDA6MDAiLCBEb2VzV3JhcCA9IHRydWUgfSkKCVN0YXRpc3RpY3M6QWRkTGFiZWwoeyBUZXh0ID0gIlZlcnNpb246IDxiPkdhbGF4eSB2MS4w" ..
+"PC9iPiIsIERvZXNXcmFwID0gdHJ1ZSB9KQoJbG9jYWwgdG9nZ2xlTGFiZWwgPSBTdGF0aXN0aWNzOkFkZExhYmVsKCJHYWxheHlNYWluVG9nZ2xlc09uIiwg" ..
+"eyBUZXh0ID0gIlRvZ2dsZXMgb246IDAiLCBEb2VzV3JhcCA9IHRydWUgfSkKCVN0YXRpc3RpY3M6QWRkRGl2aWRlcigiU2VydmVyIEluZm8iKQoJU3RhdGlz" ..
+"dGljczpBZGRMYWJlbCh7IFRleHQgPSAiR2FtZTogPGI+IiAuLiB0b3N0cmluZyhnYW1lLk5hbWUpIC4uICI8L2I+IiwgRG9lc1dyYXAgPSB0cnVlIH0pCgls" ..
+"b2NhbCBlbGFwc2VkTGFiZWwgPSBTdGF0aXN0aWNzOkFkZExhYmVsKCJHYWxheHlNYWluRWxhcHNlZCIsIHsgVGV4dCA9ICJFbGFwc2VkIHRpbWU6IDAgc2Vj" ..
+"b25kcyIsIERvZXNXcmFwID0gdHJ1ZSB9KQoJbG9jYWwgZnBzTGFiZWwgPSBTdGF0aXN0aWNzOkFkZExhYmVsKCJHYWxheHlNYWluRnBzUGluZyIsIHsgVGV4" ..
+"dCA9ICJGUFM6IDAgfCBQaW5nOiAwbXMiLCBEb2VzV3JhcCA9IHRydWUgfSkKCWxvY2FsIHBsYXllcnNMYWJlbCA9IFN0YXRpc3RpY3M6QWRkTGFiZWwoIkdh" ..
+"bGF4eU1haW5QbGF5ZXJzIiwgeyBUZXh0ID0gIlBsYXllcnM6IDAiLCBEb2VzV3JhcCA9IHRydWUgfSkKCgl0YXNrLnNwYXduKGZ1bmN0aW9uKCkKCQl3aGls" ..
+"ZSB0cnVlIGRvCgkJCXBjYWxsKGZ1bmN0aW9uKCkKCQkJCXRpbWVMYWJlbDpTZXRUZXh0KCJDdXJyZW50IHRpbWU6IDxiPiIgLi4gb3MuZGF0ZSgiJUg6JU0i" ..
+"KSAuLiAiPC9iPiIpCgkJCQllbGFwc2VkTGFiZWw6U2V0VGV4dChzdHJpbmcuZm9ybWF0KCJFbGFwc2VkIHRpbWU6IDxiPiVkIHNlY29uZHM8L2I+IiwgbWF0" ..
+"aC5mbG9vcih0aWNrKCkgLSBzdGFydFRpbWUpKSkKCQkJCXBsYXllcnNMYWJlbDpTZXRUZXh0KHN0cmluZy5mb3JtYXQoIlBsYXllcnM6IDxiPiVkIC8gJWQ8" ..
+"L2I+IiwgI1BsYXllcnM6R2V0UGxheWVycygpLCBQbGF5ZXJzLk1heFBsYXllcnMpKQoJCQkJbG9jYWwgb24gPSAwCgkJCQlmb3IgXywgdCBpbiBwYWlycyhU" ..
+"b2dnbGVzKSBkbwoJCQkJCWlmIHQgYW5kIHQuVmFsdWUgdGhlbiBvbiArPSAxIGVuZAoJCQkJZW5kCgkJCQl0b2dnbGVMYWJlbDpTZXRUZXh0KHN0cmluZy5m" ..
+"b3JtYXQoIlRvZ2dsZXMgb246IDxiPiVkPC9iPiIsIG9uKSkKCQkJCWxvY2FsIGZwcywgcGluZyA9IDAsIDAKCQkJCXBjYWxsKGZ1bmN0aW9uKCkgZnBzID0g" ..
+"bWF0aC5mbG9vcihTdGF0cy5Xb3Jrc3BhY2UuSGVhcnRiZWF0OkdldFZhbHVlKCkpIGVuZCkKCQkJCXBjYWxsKGZ1bmN0aW9uKCkgcGluZyA9IG1hdGguZmxv" ..
+"b3IoU3RhdHMuTmV0d29yay5TZXJ2ZXJTdGF0c0l0ZW1bIkRhdGEgUGluZyJdOkdldFZhbHVlKCkpIGVuZCkKCQkJCWZwc0xhYmVsOlNldFRleHQoc3RyaW5n" ..
+"LmZvcm1hdCgiRlBTOiA8Yj4lZDwvYj4gfCBQaW5nOiA8Yj4lZG1zPC9iPiIsIGZwcywgcGluZykpCgkJCWVuZCkKCQkJdGFzay53YWl0KDEpCgkJZW5kCgll" ..
+"bmQpCgoJLS0gU2NyaXB0Cglsb2NhbCBTY3JpcHRCb3ggPSBNYWluVGFiOkFkZFJpZ2h0R3JvdXBib3goIlNjcmlwdCIsICJzY3JvbGwiKQoJU2NyaXB0Qm94" ..
+"OkFkZEJ1dHRvbih7CgkJVGV4dCA9ICJVbmxvYWQgU2NyaXB0IiwKCQlGdW5jID0gZnVuY3Rpb24oKSBwY2FsbChmdW5jdGlvbigpIExpYnJhcnk6VW5sb2Fk" ..
+"KCkgZW5kKSBlbmQsCgkJRG91YmxlQ2xpY2sgPSB0cnVlLAoJfSkKCVNjcmlwdEJveDpBZGRCdXR0b24oewoJCVRleHQgPSAiUmVqb2luIiwKCQlGdW5jID0g" ..
+"ZnVuY3Rpb24oKQoJCQlwY2FsbChmdW5jdGlvbigpCgkJCQlpZiBnYW1lLkpvYklkIH49ICIiIHRoZW4KCQkJCQlUZWxlcG9ydFNlcnZpY2U6VGVsZXBvcnRU" ..
+"b1BsYWNlSW5zdGFuY2UoZ2FtZS5QbGFjZUlkLCBnYW1lLkpvYklkLCBMb2NhbFBsYXllcikKCQkJCWVsc2UKCQkJCQlUZWxlcG9ydFNlcnZpY2U6VGVsZXBv" ..
+"cnQoZ2FtZS5QbGFjZUlkLCBMb2NhbFBsYXllcikKCQkJCWVuZAoJCQllbmQpCgkJZW5kLAoJCURvdWJsZUNsaWNrID0gdHJ1ZSwKCX0pCglTY3JpcHRCb3g6" ..
+"QWRkQnV0dG9uKHsKCQlUZXh0ID0gIkNoYW5nZSBTZXJ2ZXIiLAoJCUZ1bmMgPSBmdW5jdGlvbigpCgkJCXBjYWxsKGZ1bmN0aW9uKCkgVGVsZXBvcnRTZXJ2" ..
+"aWNlOlRlbGVwb3J0KGdhbWUuUGxhY2VJZCwgTG9jYWxQbGF5ZXIpIGVuZCkKCQllbmQsCgkJRG91YmxlQ2xpY2sgPSB0cnVlLAoJfSkKCVNjcmlwdEJveDpB" ..
+"ZGREaXZpZGVyKCJTZXR0aW5ncyIpCglTY3JpcHRCb3g6QWRkVG9nZ2xlKCJHYWxheHlNYWluQXV0b1Jlam9pbiIsIHsKCQlUZXh0ID0gIkF1dG8gUmVqb2lu" ..
+"IiwKCQlUb29sdGlwID0gIkF1dG9tYXRpY2FsbHkgcmVqb2luIGlmIGtpY2tlZCIsCgkJRGVmYXVsdCA9IGZhbHNlLAoJCUNhbGxiYWNrID0gZnVuY3Rpb24o" ..
+"dikgc3RhdGUuQXV0b1Jlam9pbiA9IHYgZW5kLAoJfSkKCVNjcmlwdEJveDpBZGREaXZpZGVyKCJTZXJ2ZXIgSG9wIFRpbWVyIikKCVNjcmlwdEJveDpBZGRT" ..
+"bGlkZXIoIkdhbGF4eU1haW5BdXRvSG9wVGltZSIsIHsKCQlUZXh0ID0gIkhvcCBhZnRlciAoc2Vjb25kcykiLAoJCURlZmF1bHQgPSAzMCwKCQlNaW4gPSAx" ..
+"MCwKCQlNYXggPSAzNjAsCgkJUm91bmRpbmcgPSAwLAoJCVN1ZmZpeCA9ICJzZWNvbmRzIiwKCQlDYWxsYmFjayA9IGZ1bmN0aW9uKHYpIHN0YXRlLkhvcFNl" ..
+"Y29uZHMgPSB2IGVuZCwKCX0pCglTY3JpcHRCb3g6QWRkVG9nZ2xlKCJHYWxheHlNYWluQXV0b0hvcCIsIHsKCQlUZXh0ID0gIkF1dG8gU2VydmVyIEhvcCIs" ..
+"CgkJRGVmYXVsdCA9IGZhbHNlLAoJCUNhbGxiYWNrID0gZnVuY3Rpb24odikKCQkJc3RhdGUuQXV0b0hvcCA9IHYKCQkJaWYgdiB0aGVuCgkJCQl0YXNrLnNw" ..
+"YXduKGZ1bmN0aW9uKCkKCQkJCQlsb2NhbCB3YWl0ZWQgPSAwCgkJCQkJd2hpbGUgc3RhdGUuQXV0b0hvcCBhbmQgd2FpdGVkIDwgc3RhdGUuSG9wU2Vjb25k" ..
+"cyBkbwoJCQkJCQl0YXNrLndhaXQoMSkKCQkJCQkJd2FpdGVkICs9IDEKCQkJCQllbmQKCQkJCQlpZiBzdGF0ZS5BdXRvSG9wIHRoZW4KCQkJCQkJcGNhbGwo" ..
+"ZnVuY3Rpb24oKSBUZWxlcG9ydFNlcnZpY2U6VGVsZXBvcnQoZ2FtZS5QbGFjZUlkLCBMb2NhbFBsYXllcikgZW5kKQoJCQkJCWVuZAoJCQkJZW5kKQoJCQll" ..
+"bmQKCQllbmQsCgl9KQplbmQKCi0tIOKRoyDjgr/jg5bjga7kuK3jgavnrrHvvIjjgrDjg6vjg7zjg5fjg5zjg4Pjgq/jgrnvvInjgpLkvZzjgosKbG9jYWwg" ..
+"Qm94ID0gTWFpblRhYjpBZGRMZWZ0R3JvdXBib3goIkZlYXR1cmVzIiwgInNwYXJrbGVzIikKCi0tIOKRpyDjg6/jg7zjg6vjg4njga7nqbrlhahCb2R544KS" ..
+"5a6H5a6Z44Gr44GZ44KLCmxvY2FsIExpZ2h0aW5nID0gZ2FtZTpHZXRTZXJ2aWNlKCJMaWdodGluZyIpCmxvY2FsIGZ1bmN0aW9uIHNldFNwYWNlU2t5KCkK" ..
+"CWxvY2FsIHNreSA9IExpZ2h0aW5nOkZpbmRGaXJzdENoaWxkT2ZDbGFzcygiU2t5Iikgb3IgSW5zdGFuY2UubmV3KCJTa3kiLCBMaWdodGluZykKCWxvY2Fs" ..
+"IGltZyA9ICJyYnhhc3NldGlkOi8vMTU5MjQ4MTg3IgoJc2t5LlNreWJveEJrID0gaW1nCglza3kuU2t5Ym94RG4gPSBpbWcKCXNreS5Ta3lib3hGdCA9IGlt" ..
+"ZwoJc2t5LlNreWJveExmID0gaW1nCglza3kuU2t5Ym94UnQgPSBpbWcKCXNreS5Ta3lib3hVcCA9IGltZwplbmQKc2V0U3BhY2VTa3koKSAtLSDotbfli5Xj" ..
+"gZfjgZ/jgonjgZnjgZBTcGFjZSBTa3njgavjgarjgosKCkJveDpBZGRUb2dnbGUoIlNwYWNlU2t5IiwgewoJVGV4dCA9ICJTcGFjZSBTa3kiLAoJRGVmYXVs" ..
+"dCA9IHRydWUsCglDYWxsYmFjayA9IGZ1bmN0aW9uKHZhbHVlKQoJCWlmIHZhbHVlIHRoZW4KCQkJc2V0U3BhY2VTa3koKQoJCWVsc2UKCQkJbG9jYWwgc2t5" ..
+"ID0gTGlnaHRpbmc6RmluZEZpcnN0Q2hpbGRPZkNsYXNzKCJTa3kiKQoJCQlpZiBza3kgdGhlbgoJCQkJc2t5LlNreWJveEJrID0gInJieGFzc2V0Oi8vdGV4" ..
+"dHVyZXMvc2t5L3NreTUxMl9iay50ZXgiCgkJCQlza3kuU2t5Ym94RG4gPSAicmJ4YXNzZXQ6Ly90ZXh0dXJlcy9za3kvc2t5NTEyX2RuLnRleCIKCQkJCXNr" ..
+"eS5Ta3lib3hGdCA9ICJyYnhhc3NldDovL3RleHR1cmVzL3NreS9za3k1MTJfZnQudGV4IgoJCQkJc2t5LlNreWJveExmID0gInJieGFzc2V0Oi8vdGV4dHVy" ..
+"ZXMvc2t5L3NreTUxMl9sZi50ZXgiCgkJCQlza3kuU2t5Ym94UnQgPSAicmJ4YXNzZXQ6Ly90ZXh0dXJlcy9za3kvc2t5NTEyX3J0LnRleCIKCQkJCXNreS5T" ..
+"a3lib3hVcCA9ICJyYnhhc3NldDovL3RleHR1cmVzL3NreS9za3k1MTJfdXAudGV4IgoJCQllbmQKCQllbmQKCWVuZCwKfSkKCgotLSBQbGF5ZXLjga7mqZ/o" ..
+"g73vvIjjgoLjgonjgaPjgZ9TY3JpcHTjgYvjgonmjIHjgaPjgabjgY3jgZ/jgojvvIkKZG8KCWxvY2FsIFBsYXllcnMgPSBnYW1lOkdldFNlcnZpY2UoIlBs" ..
+"YXllcnMiKQoJbG9jYWwgUnVuU2VydmljZSA9IGdhbWU6R2V0U2VydmljZSgiUnVuU2VydmljZSIpCglsb2NhbCBVc2VySW5wdXRTZXJ2aWNlID0gZ2FtZTpH" ..
+"ZXRTZXJ2aWNlKCJVc2VySW5wdXRTZXJ2aWNlIikKCWxvY2FsIFJlcGxpY2F0ZWRTdG9yYWdlID0gZ2FtZTpHZXRTZXJ2aWNlKCJSZXBsaWNhdGVkU3RvcmFn" ..
+"ZSIpCglsb2NhbCBMb2NhbFBsYXllciA9IFBsYXllcnMuTG9jYWxQbGF5ZXIKCWxvY2FsIHN0YXRlID0gewoJCUZPViA9IDcwLCBXYWxrU3BlZWQgPSAxNiwg" ..
+"V2Fsa09uID0gZmFsc2UsIEp1bXBQb3dlciA9IDI0LCBKdW1wT24gPSBmYWxzZSwKCQlTcGluU3BlZWQgPSAxNSwgU3Bpbk9uID0gZmFsc2UsIEZseVNwZWVk" ..
+"ID0gNTAsIEZseU9uID0gZmFsc2UsCgkJTG9jYXRpb24gPSAiU3Bhd24iLCBMb29wTG9jYXRpb24gPSBmYWxzZSwgQXV0b0NsYWltID0gZmFsc2UsCgkJTm9j" ..
+"bGlwID0gZmFsc2UsIFRoaXJkUGVyc29uID0gZmFsc2UsIEluZkp1bXAgPSBmYWxzZSwKCQlUYXJnZXRQbGF5ZXIgPSBuaWwsIFNwZWN0YXRlID0gZmFsc2Us" ..
+"IExvb3BQbGF5ZXIgPSBmYWxzZSwKCQlBdXRvU3BpbiA9IGZhbHNlLCBBbmltTmFtZSA9IG5pbCwgQW5pbVNwZWVkID0gMSwgQW5pbU9uID0gZmFsc2UsCgl9" ..
+"Cglsb2NhbCBjb25ucyA9IHt9Cglsb2NhbCBmdW5jdGlvbiBkaXNjb25uZWN0KG5hbWUpCgkJaWYgY29ubnNbbmFtZV0gdGhlbiBjb25uc1tuYW1lXTpEaXNj" ..
+"b25uZWN0KCk7IGNvbm5zW25hbWVdID0gbmlsIGVuZAoJZW5kCglsb2NhbCBmdW5jdGlvbiBjaGFyKCkgcmV0dXJuIExvY2FsUGxheWVyLkNoYXJhY3RlciBl" ..
+"bmQKCWxvY2FsIGZ1bmN0aW9uIHJvb3QoKQoJCWxvY2FsIGMgPSBjaGFyKCkKCQlyZXR1cm4gYyBhbmQgKGM6RmluZEZpcnN0Q2hpbGQoInNhdmlIUlAiKSBv" ..
+"ciBjOkZpbmRGaXJzdENoaWxkKCJIdW1hbm9pZFJvb3RQYXJ0IikpCgllbmQKCWxvY2FsIGZ1bmN0aW9uIGh1bWFub2lkKCkKCQlsb2NhbCBjID0gY2hhcigp" ..
+"CgkJcmV0dXJuIGMgYW5kIGM6RmluZEZpcnN0Q2hpbGRPZkNsYXNzKCJIdW1hbm9pZCIpCgllbmQKCWxvY2FsIGZ1bmN0aW9uIG5vdGlmeSh0ZXh0KQoJCXBj" ..
+"YWxsKGZ1bmN0aW9uKCkgTGlicmFyeTpOb3RpZnkoeyBUaXRsZSA9ICJHYWxheHkiLCBEZXNjcmlwdGlvbiA9IHRleHQsIFRpbWUgPSAzIH0pIGVuZCkKCWVu" ..
+"ZAoJLS0g6KaB57Sg44KSMeOBpOOBmuOBpOWuiOOBo+OBpuS9nOOCiwoJbG9jYWwgZHVtbXkgPSB7fQoJZHVtbXkuQWRkS2V5UGlja2VyID0gZnVuY3Rpb24o" ..
+"KSByZXR1cm4gZHVtbXkgZW5kCglsb2NhbCBmdW5jdGlvbiBzYWZlKGZuKQoJCWxvY2FsIG9rLCByZXN1bHQgPSBwY2FsbChmbikKCQlpZiBvayBhbmQgcmVz" ..
+"dWx0IHRoZW4gcmV0dXJuIHJlc3VsdCBlbmQKCQlyZXR1cm4gZHVtbXkKCWVuZAoKCS0tIFZhbHVlc++8iOOCueODqeOCpOODgOODvOOBqOOCueOCpOODg+OD" ..
+"ge+8iQoJbG9jYWwgVmFsdWVzID0gUGxheWVyVGFiOkFkZExlZnRHcm91cGJveCgiVmFsdWVzIiwgInNsaWRlcnMtaG9yaXpvbnRhbCIpCglzYWZlKGZ1bmN0" ..
+"aW9uKCkgcmV0dXJuIFZhbHVlczpBZGRTbGlkZXIoIkdhbGF4eVBsYXllckZPViIsIHsKCQlUZXh0ID0gIkZpZWxkIG9mIFZpZXcgKEZPVikiLCBEZWZhdWx0" ..
+"ID0gNzAsIE1pbiA9IDAsIE1heCA9IDEyMCwgUm91bmRpbmcgPSAwLAoJCUNhbGxiYWNrID0gZnVuY3Rpb24odikKCQkJc3RhdGUuRk9WID0gdgoJCQlsb2Nh" ..
+"bCBjYW0gPSB3b3Jrc3BhY2UuQ3VycmVudENhbWVyYQoJCQlpZiBjYW0gdGhlbiBjYW0uRmllbGRPZlZpZXcgPSB2IGVuZAoJCWVuZCwKCX0pIGVuZCkKCXNh" ..
+"ZmUoZnVuY3Rpb24oKSByZXR1cm4gVmFsdWVzOkFkZERpdmlkZXIoKSBlbmQpCglzYWZlKGZ1bmN0aW9uKCkgcmV0dXJuIFZhbHVlczpBZGRTbGlkZXIoIkdh" ..
+"bGF4eVBsYXllcldhbGtTcGVlZCIsIHsKCQlUZXh0ID0gIldhbGsgU3BlZWQiLCBEZWZhdWx0ID0gMTYsIE1pbiA9IDEsIE1heCA9IDEwMDAsIFJvdW5kaW5n" ..
+"ID0gMCwKCQlDYWxsYmFjayA9IGZ1bmN0aW9uKHYpIHN0YXRlLldhbGtTcGVlZCA9IHYgZW5kLAoJfSkgZW5kKQoJc2FmZShmdW5jdGlvbigpIHJldHVybiBW" ..
+"YWx1ZXM6QWRkVG9nZ2xlKCJHYWxheHlQbGF5ZXJXYWxrT24iLCB7CgkJVGV4dCA9ICJXYWxrIFNwZWVkIE9OIiwgRGVmYXVsdCA9IGZhbHNlLAoJCUNhbGxi" ..
+"YWNrID0gZnVuY3Rpb24ob24pCgkJCXN0YXRlLldhbGtPbiA9IG9uCgkJCWRpc2Nvbm5lY3QoIldhbGsiKQoJCQlpZiBvbiB0aGVuCgkJCQljb25ucy5XYWxr" ..
+"ID0gUnVuU2VydmljZS5IZWFydGJlYXQ6Q29ubmVjdChmdW5jdGlvbihkdCkKCQkJCQlpZiBzdGF0ZS5GbHlPbiB0aGVuIHJldHVybiBlbmQKCQkJCQlsb2Nh" ..
+"bCByLCBoID0gcm9vdCgpLCBodW1hbm9pZCgpCgkJCQkJaWYgciBhbmQgaCBhbmQgaC5Nb3ZlRGlyZWN0aW9uLk1hZ25pdHVkZSA+IDAgdGhlbgoJCQkJCQly" ..
+"LkNGcmFtZSA9IHIuQ0ZyYW1lICsgaC5Nb3ZlRGlyZWN0aW9uLlVuaXQgKiBzdGF0ZS5XYWxrU3BlZWQgKiBkdAoJCQkJCWVuZAoJCQkJZW5kKQoJCQllbHNl" ..
+"CgkJCQlsb2NhbCBoID0gaHVtYW5vaWQoKQoJCQkJaWYgaCB0aGVuIGguV2Fsa1NwZWVkID0gMTYgZW5kCgkJCWVuZAoJCWVuZCwKCX0pOkFkZEtleVBpY2tl" ..
+"cigiR2FsYXh5UGxheWVyV2Fsa0tleSIsIHsgRGVmYXVsdCA9ICJOb25lIiwgVGV4dCA9ICJXYWxrIFNwZWVkIEtleSIsIFN5bmNUb2dnbGVTdGF0ZSA9IHRy" ..
+"dWUgfSkgZW5kKQoJc2FmZShmdW5jdGlvbigpIHJldHVybiBWYWx1ZXM6QWRkRGl2aWRlcigpIGVuZCkKCXNhZmUoZnVuY3Rpb24oKSByZXR1cm4gVmFsdWVz" ..
+"OkFkZFNsaWRlcigiR2FsYXh5UGxheWVySnVtcFBvd2VyIiwgewoJCVRleHQgPSAiSnVtcCBQb3dlciIsIERlZmF1bHQgPSAyNCwgTWluID0gMSwgTWF4ID0g" ..
+"MTAwMCwgUm91bmRpbmcgPSAwLAoJCUNhbGxiYWNrID0gZnVuY3Rpb24odikKCQkJc3RhdGUuSnVtcFBvd2VyID0gdgoJCQlsb2NhbCBoID0gaHVtYW5vaWQo" ..
+"KQoJCQlpZiBzdGF0ZS5KdW1wT24gYW5kIGggdGhlbiBoLlVzZUp1bXBQb3dlciA9IHRydWU7IGguSnVtcFBvd2VyID0gdiBlbmQKCQllbmQsCgl9KSBlbmQp" ..
+"CglzYWZlKGZ1bmN0aW9uKCkgcmV0dXJuIFZhbHVlczpBZGRUb2dnbGUoIkdhbGF4eVBsYXllckp1bXBPbiIsIHsKCQlUZXh0ID0gIkp1bXAgUG93ZXIgT04i" ..
+"LCBEZWZhdWx0ID0gZmFsc2UsCgkJQ2FsbGJhY2sgPSBmdW5jdGlvbihvbikKCQkJc3RhdGUuSnVtcE9uID0gb24KCQkJbG9jYWwgaCA9IGh1bWFub2lkKCkK" ..
+"CQkJaWYgaCB0aGVuIGguVXNlSnVtcFBvd2VyID0gdHJ1ZTsgaC5KdW1wUG93ZXIgPSBvbiBhbmQgc3RhdGUuSnVtcFBvd2VyIG9yIDI0IGVuZAoJCWVuZCwK" ..
+"CX0pOkFkZEtleVBpY2tlcigiR2FsYXh5UGxheWVySnVtcEtleSIsIHsgRGVmYXVsdCA9ICJOb25lIiwgVGV4dCA9ICJKdW1wIEtleSIsIFN5bmNUb2dnbGVT" ..
+"dGF0ZSA9IHRydWUgfSkgZW5kKQoJc2FmZShmdW5jdGlvbigpIHJldHVybiBWYWx1ZXM6QWRkRGl2aWRlcigpIGVuZCkKCXNhZmUoZnVuY3Rpb24oKSByZXR1" ..
+"cm4gVmFsdWVzOkFkZFNsaWRlcigiR2FsYXh5UGxheWVyU3BpblNwZWVkIiwgewoJCVRleHQgPSAiU3BpbiBTcGVlZCIsIERlZmF1bHQgPSAxNSwgTWluID0g" ..
+"MSwgTWF4ID0gMTAwLCBSb3VuZGluZyA9IDAsCgkJQ2FsbGJhY2sgPSBmdW5jdGlvbih2KSBzdGF0ZS5TcGluU3BlZWQgPSB2IGVuZCwKCX0pIGVuZCkKCXNh" ..
+"ZmUoZnVuY3Rpb24oKSByZXR1cm4gVmFsdWVzOkFkZFRvZ2dsZSgiR2FsYXh5UGxheWVyU3Bpbk9uIiwgewoJCVRleHQgPSAiU3BpbiIsIERlZmF1bHQgPSBm" ..
+"YWxzZSwKCQlDYWxsYmFjayA9IGZ1bmN0aW9uKG9uKQoJCQlzdGF0ZS5TcGluT24gPSBvbgoJCQlkaXNjb25uZWN0KCJTcGluIikKCQkJaWYgb24gdGhlbgoJ" ..
+"CQkJY29ubnMuU3BpbiA9IFJ1blNlcnZpY2UuSGVhcnRiZWF0OkNvbm5lY3QoZnVuY3Rpb24oZHQpCgkJCQkJbG9jYWwgciA9IHJvb3QoKQoJCQkJCWlmIHIg" ..
+"dGhlbiByLkNGcmFtZSA9IHIuQ0ZyYW1lICogQ0ZyYW1lLkFuZ2xlcygwLCBtYXRoLnJhZChzdGF0ZS5TcGluU3BlZWQgKiBkdCAqIDYwKSwgMCkgZW5kCgkJ" ..
+"CQllbmQpCgkJCWVuZAoJCWVuZCwKCX0pOkFkZEtleVBpY2tlcigiR2FsYXh5UGxheWVyU3BpbktleSIsIHsgRGVmYXVsdCA9ICJOb25lIiwgVGV4dCA9ICJT" ..
+"cGluIEtleSIsIFN5bmNUb2dnbGVTdGF0ZSA9IHRydWUgfSkgZW5kKQoJc2FmZShmdW5jdGlvbigpIHJldHVybiBWYWx1ZXM6QWRkRGl2aWRlcigpIGVuZCkK" ..
+"CXNhZmUoZnVuY3Rpb24oKSByZXR1cm4gVmFsdWVzOkFkZFNsaWRlcigiR2FsYXh5UGxheWVyRmx5U3BlZWQiLCB7CgkJVGV4dCA9ICJGbHkgU3BlZWQiLCBE" ..
+"ZWZhdWx0ID0gNTAsIE1pbiA9IDEsIE1heCA9IDUwMCwgUm91bmRpbmcgPSAwLAoJCUNhbGxiYWNrID0gZnVuY3Rpb24odikgc3RhdGUuRmx5U3BlZWQgPSB2" ..
+"IGVuZCwKCX0pIGVuZCkKCWxvY2FsIGZseVZlbCwgZmx5R3lybyA9IG5pbCwgbmlsCglsb2NhbCBmdW5jdGlvbiBzdG9wRmx5KCkKCQlkaXNjb25uZWN0KCJG" ..
+"bHkiKQoJCWlmIGZseVZlbCB0aGVuIGZseVZlbDpEZXN0cm95KCk7IGZseVZlbCA9IG5pbCBlbmQKCQlpZiBmbHlHeXJvIHRoZW4gZmx5R3lybzpEZXN0cm95" ..
+"KCk7IGZseUd5cm8gPSBuaWwgZW5kCgkJbG9jYWwgaCA9IGh1bWFub2lkKCkKCQlpZiBoIHRoZW4gaC5QbGF0Zm9ybVN0YW5kID0gZmFsc2UgZW5kCgllbmQK" ..
+"CWxvY2FsIGZ1bmN0aW9uIHN0YXJ0Rmx5KCkKCQlzdG9wRmx5KCkKCQlsb2NhbCByLCBoID0gcm9vdCgpLCBodW1hbm9pZCgpCgkJaWYgbm90IHIgdGhlbiBy" ..
+"ZXR1cm4gZW5kCgkJZmx5VmVsID0gSW5zdGFuY2UubmV3KCJCb2R5VmVsb2NpdHkiKQoJCWZseVZlbC5NYXhGb3JjZSA9IFZlY3RvcjMubmV3KDllOSwgOWU5" ..
+"LCA5ZTkpCgkJZmx5VmVsLlZlbG9jaXR5ID0gVmVjdG9yMy56ZXJvCgkJZmx5VmVsLlBhcmVudCA9IHIKCQlmbHlHeXJvID0gSW5zdGFuY2UubmV3KCJCb2R5" ..
+"R3lybyIpCgkJZmx5R3lyby5NYXhUb3JxdWUgPSBWZWN0b3IzLm5ldyg5ZTksIDllOSwgOWU5KQoJCWZseUd5cm8uUCA9IDkwMDAwCgkJZmx5R3lyby5DRnJh" ..
+"bWUgPSByLkNGcmFtZQoJCWZseUd5cm8uUGFyZW50ID0gcgoJCWlmIGggdGhlbiBoLlBsYXRmb3JtU3RhbmQgPSB0cnVlIGVuZAoJCWNvbm5zLkZseSA9IFJ1" ..
+"blNlcnZpY2UuUmVuZGVyU3RlcHBlZDpDb25uZWN0KGZ1bmN0aW9uKCkKCQkJbG9jYWwgcnIsIGhoID0gcm9vdCgpLCBodW1hbm9pZCgpCgkJCWxvY2FsIGNh" ..
+"bSA9IHdvcmtzcGFjZS5DdXJyZW50Q2FtZXJhCgkJCWlmIG5vdCByciBvciBub3QgY2FtIG9yIG5vdCBmbHlWZWwgb3Igbm90IGZseVZlbC5QYXJlbnQgdGhl" ..
+"biByZXR1cm4gZW5kCgkJCWlmIGhoIHRoZW4gaGguUGxhdGZvcm1TdGFuZCA9IHRydWUgZW5kCgkJCWxvY2FsIG1vdmUgPSBWZWN0b3IzLnplcm8KCQkJaWYg" ..
+"VXNlcklucHV0U2VydmljZTpJc0tleURvd24oRW51bS5LZXlDb2RlLlcpIHRoZW4gbW92ZSArPSBjYW0uQ0ZyYW1lLkxvb2tWZWN0b3IgZW5kCgkJCWlmIFVz" ..
+"ZXJJbnB1dFNlcnZpY2U6SXNLZXlEb3duKEVudW0uS2V5Q29kZS5TKSB0aGVuIG1vdmUgLT0gY2FtLkNGcmFtZS5Mb29rVmVjdG9yIGVuZAoJCQlpZiBVc2Vy" ..
+"SW5wdXRTZXJ2aWNlOklzS2V5RG93bihFbnVtLktleUNvZGUuQSkgdGhlbiBtb3ZlIC09IGNhbS5DRnJhbWUuUmlnaHRWZWN0b3IgZW5kCgkJCWlmIFVzZXJJ" ..
+"bnB1dFNlcnZpY2U6SXNLZXlEb3duKEVudW0uS2V5Q29kZS5EKSB0aGVuIG1vdmUgKz0gY2FtLkNGcmFtZS5SaWdodFZlY3RvciBlbmQKCQkJaWYgVXNlcklu" ..
+"cHV0U2VydmljZTpJc0tleURvd24oRW51bS5LZXlDb2RlLlNwYWNlKSB0aGVuIG1vdmUgKz0gVmVjdG9yMy5uZXcoMCwgMSwgMCkgZW5kCgkJCWlmIFVzZXJJ" ..
+"bnB1dFNlcnZpY2U6SXNLZXlEb3duKEVudW0uS2V5Q29kZS5MZWZ0Q29udHJvbCkgdGhlbiBtb3ZlIC09IFZlY3RvcjMubmV3KDAsIDEsIDApIGVuZAoJCQlp" ..
+"ZiBtb3ZlLk1hZ25pdHVkZSA+IDAgdGhlbiBtb3ZlID0gbW92ZS5Vbml0ICogc3RhdGUuRmx5U3BlZWQgZW5kCgkJCWZseVZlbC5WZWxvY2l0eSA9IGZseVZl" ..
+"bC5WZWxvY2l0eTpMZXJwKG1vdmUsIDAuMikKCQkJaWYgZmx5R3lybyBhbmQgZmx5R3lyby5QYXJlbnQgdGhlbgoJCQkJZmx5R3lyby5DRnJhbWUgPSBmbHlH" ..
+"eXJvLkNGcmFtZTpMZXJwKENGcmFtZS5uZXcocnIuUG9zaXRpb24sIHJyLlBvc2l0aW9uICsgY2FtLkNGcmFtZS5Mb29rVmVjdG9yKSwgMC4yKQoJCQllbmQK" ..
+"CQllbmQpCgllbmQKCXNhZmUoZnVuY3Rpb24oKSByZXR1cm4gVmFsdWVzOkFkZFRvZ2dsZSgiR2FsYXh5UGxheWVyRmx5T24iLCB7CgkJVGV4dCA9ICJGbHki" ..
+"LCBEZWZhdWx0ID0gZmFsc2UsCgkJQ2FsbGJhY2sgPSBmdW5jdGlvbihvbikKCQkJc3RhdGUuRmx5T24gPSBvbgoJCQlpZiBvbiB0aGVuIHN0YXJ0Rmx5KCkg" ..
+"ZWxzZSBzdG9wRmx5KCkgZW5kCgkJZW5kLAoJfSk6QWRkS2V5UGlja2VyKCJHYWxheHlQbGF5ZXJGbHlLZXkiLCB7IERlZmF1bHQgPSAiTm9uZSIsIFRleHQg" ..
+"PSAiRmx5IEtleSIsIE1vZGUgPSAiVG9nZ2xlIiwgU3luY1RvZ2dsZVN0YXRlID0gdHJ1ZSB9KSBlbmQpCglMb2NhbFBsYXllci5DaGFyYWN0ZXJBZGRlZDpD" ..
+"b25uZWN0KGZ1bmN0aW9uKCkKCQl0YXNrLndhaXQoMC41KQoJCWlmIHN0YXRlLkZseU9uIHRoZW4gc3RhcnRGbHkoKSBlbmQKCQlsb2NhbCBoID0gaHVtYW5v" ..
+"aWQoKQoJCWlmIGggYW5kIHN0YXRlLkp1bXBPbiB0aGVuIGguVXNlSnVtcFBvd2VyID0gdHJ1ZTsgaC5KdW1wUG93ZXIgPSBzdGF0ZS5KdW1wUG93ZXIgZW5k" ..
+"CgllbmQpCgoJLS0gVGVsZXBvcnQKCWxvY2FsIGxvY2F0aW9ucyA9IHsKCQl7IG5hbWUgPSAiU3Bhd24iLCBwb3MgPSBWZWN0b3IzLm5ldygxLCAtNiwgLTIp" ..
+"IH0sCgkJeyBuYW1lID0gIlR1ZG9yIEhvdXNlIiwgcG9zID0gVmVjdG9yMy5uZXcoLTU3MiwgLTUsIDg5KSwgcGxvdCA9ICJQbG90MSIgfSwKCQl7IG5hbWUg" ..
+"PSAiUGluayBSb29mIEhvdXNlIiwgcG9zID0gVmVjdG9yMy5uZXcoLTUyNSwgLTUsIC0xNjUpLCBwbG90ID0gIlBsb3QyIiB9LAoJCXsgbmFtZSA9ICJIYXVu" ..
+"dGVkIEhvdXNlIiwgcG9zID0gVmVjdG9yMy5uZXcoMzAxLCAtMywgNDkwKSwgcGxvdCA9ICJQbG90MyIgfSwKCQl7IG5hbWUgPSAiR2xhc3MgSG91c2UiLCBw" ..
+"b3MgPSBWZWN0b3IzLm5ldygtMzI1LCA4MywgMzM3KSB9LAoJCXsgbmFtZSA9ICJGYWN0b3J5IiwgcG9zID0gVmVjdG9yMy5uZXcoMTQzLCAzNDgsIDM1MCkg" ..
+"fSwKCQl7IG5hbWUgPSAiQmFybiIsIHBvcyA9IFZlY3RvcjMubmV3KC0yMzQsIDg0LCAtMzExKSB9LAoJCXsgbmFtZSA9ICJCbHVlIEhvdXNlIiwgcG9zID0g" ..
+"VmVjdG9yMy5uZXcoNTI1LCA5NywgLTM3NSksIHBsb3QgPSAiUGxvdDQiIH0sCgkJeyBuYW1lID0gIkphcGFuZXNlIEhvdXNlIiwgcG9zID0gVmVjdG9yMy5u" ..
+"ZXcoNTgyLCAxMjUsIC05NCksIHBsb3QgPSAiUGxvdDUiIH0sCgl9Cglsb2NhbCBsb2NhdGlvbk5hbWVzLCBsb2NhdGlvbkJ5TmFtZSA9IHt9LCB7fQoJZm9y" ..
+"IF8sIGxvYyBpbiBpcGFpcnMobG9jYXRpb25zKSBkbwoJCXRhYmxlLmluc2VydChsb2NhdGlvbk5hbWVzLCBsb2MubmFtZSkKCQlsb2NhdGlvbkJ5TmFtZVts" ..
+"b2MubmFtZV0gPSBsb2MKCWVuZAoJbG9jYWwgV2FycCA9IFBsYXllclRhYjpBZGRSaWdodEdyb3VwYm94KCJUZWxlcG9ydCIsICJtYXAtcGluIikKCXNhZmUo" ..
+"ZnVuY3Rpb24oKSByZXR1cm4gV2FycDpBZGREcm9wZG93bigiR2FsYXh5UGxheWVyTG9jYXRpb24iLCB7CgkJVGV4dCA9ICJQbGFjZSIsIFZhbHVlcyA9IGxv" ..
+"Y2F0aW9uTmFtZXMsIERlZmF1bHQgPSAiU3Bhd24iLCBNdWx0aSA9IGZhbHNlLCBBbGxvd051bGwgPSB0cnVlLCBTZWFyY2hhYmxlID0gdHJ1ZSwKCQlDYWxs" ..
+"YmFjayA9IGZ1bmN0aW9uKHYpIHN0YXRlLkxvY2F0aW9uID0gdiBlbmQsCgl9KSBlbmQpCglsb2NhbCBmdW5jdGlvbiB0ZWxlcG9ydFRvKHBvcykKCQlsb2Nh" ..
+"bCByID0gcm9vdCgpCgkJaWYgciBhbmQgcG9zIHRoZW4KCQkJci5DRnJhbWUgPSBDRnJhbWUubmV3KHBvcykKCQkJci5Bc3NlbWJseUxpbmVhclZlbG9jaXR5" ..
+"ID0gVmVjdG9yMy56ZXJvCgkJCXIuQXNzZW1ibHlBbmd1bGFyVmVsb2NpdHkgPSBWZWN0b3IzLnplcm8KCQllbmQKCWVuZAoJc2FmZShmdW5jdGlvbigpIHJl" ..
+"dHVybiBXYXJwOkFkZEJ1dHRvbih7CgkJVGV4dCA9ICJUZWxlcG9ydCIsCgkJRnVuYyA9IGZ1bmN0aW9uKCkKCQkJbG9jYWwgbG9jID0gbG9jYXRpb25CeU5h" ..
+"bWVbc3RhdGUuTG9jYXRpb25dCgkJCWlmIGxvYyB0aGVuIHRlbGVwb3J0VG8obG9jLnBvcykgZW5kCgkJZW5kLAoJfSkgZW5kKQoJc2FmZShmdW5jdGlvbigp" ..
+"IHJldHVybiBXYXJwOkFkZFRvZ2dsZSgiR2FsYXh5UGxheWVyTG9vcExvY2F0aW9uIiwgewoJCVRleHQgPSAiTG9vcCBUZWxlcG9ydCB0byBQbGFjZSIsIERl" ..
+"ZmF1bHQgPSBmYWxzZSwKCQlDYWxsYmFjayA9IGZ1bmN0aW9uKG9uKQoJCQlzdGF0ZS5Mb29wTG9jYXRpb24gPSBvbgoJCQlkaXNjb25uZWN0KCJMb29wTG9j" ..
+"YXRpb24iKQoJCQlpZiBvbiB0aGVuCgkJCQljb25ucy5Mb29wTG9jYXRpb24gPSBSdW5TZXJ2aWNlLkhlYXJ0YmVhdDpDb25uZWN0KGZ1bmN0aW9uKCkKCQkJ" ..
+"CQlsb2NhbCBsb2MgPSBsb2NhdGlvbkJ5TmFtZVtzdGF0ZS5Mb2NhdGlvbl0KCQkJCQlpZiBsb2MgdGhlbiB0ZWxlcG9ydFRvKGxvYy5wb3MpIGVuZAoJCQkJ" ..
+"ZW5kKQoJCQllbmQKCQllbmQsCgl9KSBlbmQpCgktLSBQbG9077yI44OX44Ot44OD44OI77yJCglzYWZlKGZ1bmN0aW9uKCkgcmV0dXJuIFdhcnA6QWRkRGl2" ..
+"aWRlcigiUGxvdCIpIGVuZCkKCWxvY2FsIGZ1bmN0aW9uIGZpbmRQbG90KCkKCQlsb2NhbCBsb2MgPSBsb2NhdGlvbkJ5TmFtZVtzdGF0ZS5Mb2NhdGlvbl0K" ..
+"CQlpZiBub3QgbG9jIG9yIG5vdCBsb2MucGxvdCB0aGVuIHJldHVybiBuaWwgZW5kCgkJbG9jYWwgcGxvdHMgPSB3b3Jrc3BhY2U6RmluZEZpcnN0Q2hpbGQo" ..
+"IlBsb3RzIikKCQlpZiBub3QgcGxvdHMgdGhlbiByZXR1cm4gbmlsIGVuZAoJCWxvY2FsIGJlc3QsIGJlc3REaXN0ID0gbmlsLCBtYXRoLmh1Z2UKCQlmb3Ig" ..
+"XywgY2hpbGQgaW4gaXBhaXJzKHBsb3RzOkdldENoaWxkcmVuKCkpIGRvCgkJCWxvY2FsIHBhcnQgPSBjaGlsZDpGaW5kRmlyc3RDaGlsZFdoaWNoSXNBKCJC" ..
+"YXNlUGFydCIsIHRydWUpCgkJCWlmIHBhcnQgdGhlbgoJCQkJbG9jYWwgZCA9IChwYXJ0LlBvc2l0aW9uIC0gbG9jLnBvcykuTWFnbml0dWRlCgkJCQlpZiBk" ..
+"IDwgYmVzdERpc3QgdGhlbiBiZXN0LCBiZXN0RGlzdCA9IGNoaWxkLCBkIGVuZAoJCQllbmQKCQllbmQKCQlpZiBiZXN0IGFuZCBiZXN0RGlzdCA8IDM1MCB0" ..
+"aGVuIHJldHVybiBiZXN0IGVuZAoJCXJldHVybiBwbG90czpGaW5kRmlyc3RDaGlsZChsb2MucGxvdCkKCWVuZAoJbG9jYWwgZnVuY3Rpb24gcGxvdE93bmVy" ..
+"cyhwbG90KQoJCWxvY2FsIG93bmVycyA9IHt9CgkJaWYgbm90IHBsb3QgdGhlbiByZXR1cm4gb3duZXJzIGVuZAoJCWxvY2FsIGhvbGRlciA9IHBsb3Q6Rmlu" ..
+"ZEZpcnN0Q2hpbGQoIlRoaXNQbG90c093bmVycyIsIHRydWUpCgkJaWYgbm90IGhvbGRlciB0aGVuIHJldHVybiBvd25lcnMgZW5kCgkJaWYgaG9sZGVyOklz" ..
+"QSgiVmFsdWVCYXNlIikgYW5kIHRvc3RyaW5nKGhvbGRlci5WYWx1ZSkgfj0gIiIgdGhlbgoJCQl0YWJsZS5pbnNlcnQob3duZXJzLCB0b3N0cmluZyhob2xk" ..
+"ZXIuVmFsdWUpKQoJCWVuZAoJCWZvciBfLCBjaGlsZCBpbiBpcGFpcnMoaG9sZGVyOkdldENoaWxkcmVuKCkpIGRvCgkJCWxvY2FsIG5hbWUgPSBuaWwKCQkJ" ..
+"aWYgY2hpbGQ6SXNBKCJWYWx1ZUJhc2UiKSBhbmQgdG9zdHJpbmcoY2hpbGQuVmFsdWUpIH49ICIiIHRoZW4gbmFtZSA9IHRvc3RyaW5nKGNoaWxkLlZhbHVl" ..
+"KQoJCQllbHNlaWYgY2hpbGQ6SXNBKCJQbGF5ZXIiKSB0aGVuIG5hbWUgPSBjaGlsZC5OYW1lCgkJCWVsc2VpZiBjaGlsZC5OYW1lIH49ICJWYWx1ZSIgYW5k" ..
+"IGNoaWxkLk5hbWUgfj0gIiIgYW5kIG5vdCBjaGlsZDpJc0EoIk51bWJlclZhbHVlIikgYW5kIG5vdCBjaGlsZDpJc0EoIkludFZhbHVlIikgdGhlbiBuYW1l" ..
+"ID0gY2hpbGQuTmFtZSBlbmQKCQkJaWYgbmFtZSBhbmQgbm90IHRhYmxlLmZpbmQob3duZXJzLCBuYW1lKSB0aGVuIHRhYmxlLmluc2VydChvd25lcnMsIG5h" ..
+"bWUpIGVuZAoJCWVuZAoJCXJldHVybiBvd25lcnMKCWVuZAoJbG9jYWwgY2xhaW1pbmcgPSBmYWxzZQoJbG9jYWwgZnVuY3Rpb24gY2xhaW1QbG90KCkKCQlp" ..
+"ZiBjbGFpbWluZyB0aGVuIHJldHVybiBlbmQKCQlsb2NhbCBwbG90ID0gZmluZFBsb3QoKQoJCWlmIG5vdCBwbG90IHRoZW4gbm90aWZ5KCJQbG90IG5vdCBm" ..
+"b3VuZCBhdCB0aGlzIHBsYWNlIik7IHJldHVybiBlbmQKCQlsb2NhbCBwbHVzID0gcGxvdDpGaW5kRmlyc3RDaGlsZCgiUGx1c0dyYWJQYXJ0IiwgdHJ1ZSkK" ..
+"CQlsb2NhbCBncmFiRXZlbnRzID0gUmVwbGljYXRlZFN0b3JhZ2U6RmluZEZpcnN0Q2hpbGQoIkdyYWJFdmVudHMiKQoJCWxvY2FsIHNldE93bmVyID0gZ3Jh" ..
+"YkV2ZW50cyBhbmQgZ3JhYkV2ZW50czpGaW5kRmlyc3RDaGlsZCgiU2V0TmV0d29ya093bmVyIikKCQlsb2NhbCByID0gcm9vdCgpCgkJaWYgbm90IHBsdXMg" ..
+"b3Igbm90IHNldE93bmVyIG9yIG5vdCByIHRoZW4gbm90aWZ5KCJQbG90IGNsYWltIHBhcnQgbm90IGZvdW5kIik7IHJldHVybiBlbmQKCQljbGFpbWluZyA9" ..
+"IHRydWUKCQl0YXNrLnNwYXduKGZ1bmN0aW9uKCkKCQkJbG9jYWwgc2F2ZWQgPSByLkNGcmFtZQoJCQlsb2NhbCB1bnRpbFRpbWUgPSB0aWNrKCkgKyAzLjUK" ..
+"CQkJd2hpbGUgdGljaygpIDwgdW50aWxUaW1lIGRvCgkJCQlsb2NhbCBvd25lcnMgPSBwbG90T3duZXJzKHBsb3QpCgkJCQlpZiB0YWJsZS5maW5kKG93bmVy" ..
+"cywgTG9jYWxQbGF5ZXIuTmFtZSkgb3IgI293bmVycyA+IDAgdGhlbiBicmVhayBlbmQKCQkJCWlmIHIgYW5kIHIuUGFyZW50IGFuZCBwbHVzIGFuZCBwbHVz" ..
+"LlBhcmVudCB0aGVuCgkJCQkJci5DRnJhbWUgPSBwbHVzLkNGcmFtZSArIFZlY3RvcjMubmV3KDAsIDIuNSwgMCkKCQkJCQlwY2FsbChmdW5jdGlvbigpIHNl" ..
+"dE93bmVyOkZpcmVTZXJ2ZXIocGx1cywgcGx1cy5DRnJhbWUpIGVuZCkKCQkJCWVuZAoJCQkJdGFzay53YWl0KDAuMDgpCgkJCWVuZAoJCQlwY2FsbChmdW5j" ..
+"dGlvbigpIGlmIHIgYW5kIHIuUGFyZW50IHRoZW4gci5DRnJhbWUgPSBzYXZlZCBlbmQgZW5kKQoJCQljbGFpbWluZyA9IGZhbHNlCgkJZW5kKQoJZW5kCglz" ..
+"YWZlKGZ1bmN0aW9uKCkgcmV0dXJuIFdhcnA6QWRkQnV0dG9uKHsgVGV4dCA9ICJDbGFpbSBQbG90IiwgRnVuYyA9IGNsYWltUGxvdCB9KSBlbmQpCglzYWZl" ..
+"KGZ1bmN0aW9uKCkgcmV0dXJuIFdhcnA6QWRkVG9nZ2xlKCJHYWxheHlQbGF5ZXJBdXRvQ2xhaW0iLCB7CgkJVGV4dCA9ICJBdXRvIENsYWltIFNlbGVjdGVk" ..
+"IFBsb3QiLCBEZWZhdWx0ID0gZmFsc2UsCgkJQ2FsbGJhY2sgPSBmdW5jdGlvbihvbikKCQkJc3RhdGUuQXV0b0NsYWltID0gb24KCQkJaWYgb24gdGhlbiBj" ..
+"bGFpbVBsb3QoKSBlbmQKCQllbmQsCgl9KSBlbmQpCglsb2NhbCBvd25lckxhYmVsID0gc2FmZShmdW5jdGlvbigpIHJldHVybiBXYXJwOkFkZExhYmVsKCJQ" ..
+"bG90IG93bmVyOiBOb25lIikgZW5kKQoJbG9jYWwgY291bnRMYWJlbCA9IHNhZmUoZnVuY3Rpb24oKSByZXR1cm4gV2FycDpBZGRMYWJlbCgiUGxvdCBwbGF5" ..
+"ZXJzOiAwIikgZW5kKQoJdGFzay5zcGF3bihmdW5jdGlvbigpCgkJd2hpbGUgdHJ1ZSBkbwoJCQl0YXNrLndhaXQoMSkKCQkJcGNhbGwoZnVuY3Rpb24oKQoJ" ..
+"CQkJbG9jYWwgcGxvdCA9IGZpbmRQbG90KCkKCQkJCWxvY2FsIG93bmVycyA9IHBsb3RPd25lcnMocGxvdCkKCQkJCWlmIG93bmVyTGFiZWwuU2V0VGV4dCB0" ..
+"aGVuIG93bmVyTGFiZWw6U2V0VGV4dCgiUGxvdCBvd25lcjogIiAuLiAoI293bmVycyA+IDAgYW5kIHRhYmxlLmNvbmNhdChvd25lcnMsICIsICIpIG9yICJO" ..
+"b25lIikpIGVuZAoJCQkJbG9jYWwgbG9jID0gbG9jYXRpb25CeU5hbWVbc3RhdGUuTG9jYXRpb25dCgkJCQlsb2NhbCBjb3VudCA9IDAKCQkJCWlmIGxvYyB0" ..
+"aGVuCgkJCQkJZm9yIF8sIHBsciBpbiBpcGFpcnMoUGxheWVyczpHZXRQbGF5ZXJzKCkpIGRvCgkJCQkJCWxvY2FsIGMgPSBwbHIuQ2hhcmFjdGVyCgkJCQkJ" ..
+"CWxvY2FsIHJyID0gYyBhbmQgKGM6RmluZEZpcnN0Q2hpbGQoInNhdmlIUlAiKSBvciBjOkZpbmRGaXJzdENoaWxkKCJIdW1hbm9pZFJvb3RQYXJ0IikpCgkJ" ..
+"CQkJCWlmIHJyIGFuZCAocnIuUG9zaXRpb24gLSBsb2MucG9zKS5NYWduaXR1ZGUgPD0gNzUgdGhlbiBjb3VudCArPSAxIGVuZAoJCQkJCWVuZAoJCQkJZW5k" ..
+"CgkJCQlpZiBjb3VudExhYmVsLlNldFRleHQgdGhlbiBjb3VudExhYmVsOlNldFRleHQoIlBsb3QgcGxheWVyczogIiAuLiBjb3VudCkgZW5kCgkJCQlpZiBz" ..
+"dGF0ZS5BdXRvQ2xhaW0gYW5kIHBsb3QgYW5kICNvd25lcnMgPT0gMCBhbmQgbm90IGNsYWltaW5nIHRoZW4gY2xhaW1QbG90KCkgZW5kCgkJCWVuZCkKCQll" ..
+"bmQKCWVuZCkKCgktLSBDaGFyYWN0ZXIKCWxvY2FsIENoYXJhY3RlckJveCA9IFBsYXllclRhYjpBZGRSaWdodEdyb3VwYm94KCJDaGFyYWN0ZXIiLCAicGVy" ..
+"c29uLXN0YW5kaW5nIikKCWxvY2FsIG5vY2xpcFBhcnRzID0ge30KCXNhZmUoZnVuY3Rpb24oKSByZXR1cm4gQ2hhcmFjdGVyQm94OkFkZFRvZ2dsZSgiR2Fs" ..
+"YXh5UGxheWVyTm9jbGlwIiwgewoJCVRleHQgPSAiTm9jbGlwIiwgRGVmYXVsdCA9IGZhbHNlLAoJCUNhbGxiYWNrID0gZnVuY3Rpb24ob24pCgkJCXN0YXRl" ..
+"Lk5vY2xpcCA9IG9uCgkJCWRpc2Nvbm5lY3QoIk5vY2xpcCIpCgkJCWlmIG9uIHRoZW4KCQkJCWNvbm5zLk5vY2xpcCA9IFJ1blNlcnZpY2UuU3RlcHBlZDpD" ..
+"b25uZWN0KGZ1bmN0aW9uKCkKCQkJCQlsb2NhbCBjID0gY2hhcigpCgkJCQkJaWYgbm90IGMgdGhlbiByZXR1cm4gZW5kCgkJCQkJZm9yIF8sIGNoaWxkIGlu" ..
+"IGlwYWlycyhjOkdldENoaWxkcmVuKCkpIGRvCgkJCQkJCWlmIGNoaWxkOklzQSgiQmFzZVBhcnQiKSBhbmQgY2hpbGQuQ2FuQ29sbGlkZSB0aGVuCgkJCQkJ" ..
+"CQlub2NsaXBQYXJ0c1tjaGlsZF0gPSB0cnVlCgkJCQkJCQljaGlsZC5DYW5Db2xsaWRlID0gZmFsc2UKCQkJCQkJZW5kCgkJCQkJZW5kCgkJCQllbmQpCgkJ" ..
+"CWVsc2UKCQkJCWZvciBwYXJ0IGluIHBhaXJzKG5vY2xpcFBhcnRzKSBkbwoJCQkJCWlmIHBhcnQgYW5kIHBhcnQuUGFyZW50IHRoZW4gcGNhbGwoZnVuY3Rp" ..
+"b24oKSBwYXJ0LkNhbkNvbGxpZGUgPSB0cnVlIGVuZCkgZW5kCgkJCQllbmQKCQkJCXRhYmxlLmNsZWFyKG5vY2xpcFBhcnRzKQoJCQllbmQKCQllbmQsCgl9" ..
+"KTpBZGRLZXlQaWNrZXIoIkdhbGF4eVBsYXllck5vY2xpcEtleSIsIHsgRGVmYXVsdCA9ICJOb25lIiwgVGV4dCA9ICJOb2NsaXAgS2V5IiwgU3luY1RvZ2ds" ..
+"ZVN0YXRlID0gdHJ1ZSB9KSBlbmQpCglzYWZlKGZ1bmN0aW9uKCkgcmV0dXJuIENoYXJhY3RlckJveDpBZGRUb2dnbGUoIkdhbGF4eVBsYXllclRoaXJkUGVy" ..
+"c29uIiwgewoJCVRleHQgPSAiVGhpcmQgUGVyc29uIFZpZXciLCBEZWZhdWx0ID0gZmFsc2UsCgkJQ2FsbGJhY2sgPSBmdW5jdGlvbihvbikKCQkJc3RhdGUu" ..
+"VGhpcmRQZXJzb24gPSBvbgoJCQlfRy5HYWxheHlUaGlyZFBlcnNvbiA9IG9uCgkJCWlmIG9uIHRoZW4KCQkJCS0tIOOCq+ODoeODqeOBoOOBkeS4ieS6uuen" ..
+"sOOBq+OBmeOCi++8iEJvZHnjga7pg6jlk4Hjga7pgI/mmI7luqbjga/lpInjgYjjgarjgYTjgIIKCQkJCS0tIOWkieOBiOOCi+OBqOmaoOOCjOOBpuOCi+eZ" ..
+"veOBhOODluODreODg+OCr+OBvuOBp+imi+OBiOOBpuOBl+OBvuOBhu+8iQoJCQkJTG9jYWxQbGF5ZXIuQ2FtZXJhTW9kZSA9IEVudW0uQ2FtZXJhTW9kZS5D" ..
+"bGFzc2ljCgkJCQlsb2NhbCBjYW0gPSB3b3Jrc3BhY2UuQ3VycmVudENhbWVyYQoJCQkJaWYgY2FtIHRoZW4gY2FtLkNhbWVyYVR5cGUgPSBFbnVtLkNhbWVy" ..
+"YVR5cGUuQ3VzdG9tIGVuZAoJCQkJTG9jYWxQbGF5ZXIuQ2FtZXJhTWluWm9vbURpc3RhbmNlID0gMAoJCQkJTG9jYWxQbGF5ZXIuQ2FtZXJhTWF4Wm9vbURp" ..
+"c3RhbmNlID0gMTAwCgkJCWVsc2UKCQkJCUxvY2FsUGxheWVyLkNhbWVyYU1vZGUgPSBFbnVtLkNhbWVyYU1vZGUuTG9ja0ZpcnN0UGVyc29uCgkJCQlMb2Nh" ..
+"bFBsYXllci5DYW1lcmFNaW5ab29tRGlzdGFuY2UgPSAwCgkJCQlMb2NhbFBsYXllci5DYW1lcmFNYXhab29tRGlzdGFuY2UgPSAwCgkJCWVuZAoJCWVuZCwK" ..
+"CX0pOkFkZEtleVBpY2tlcigiR2FsYXh5UGxheWVyVGhpcmRQZXJzb25LZXkiLCB7IERlZmF1bHQgPSAiTm9uZSIsIFRleHQgPSAiVGhpcmQgUGVyc29uIEtl" ..
+"eSIsIFN5bmNUb2dnbGVTdGF0ZSA9IHRydWUgfSkgZW5kKQoJc2FmZShmdW5jdGlvbigpIHJldHVybiBDaGFyYWN0ZXJCb3g6QWRkVG9nZ2xlKCJHYWxheHlQ" ..
+"bGF5ZXJJbmZKdW1wIiwgewoJCVRleHQgPSAiSW5maW5pdGUgSnVtcCIsIERlZmF1bHQgPSBmYWxzZSwKCQlDYWxsYmFjayA9IGZ1bmN0aW9uKG9uKQoJCQlz" ..
+"dGF0ZS5JbmZKdW1wID0gb24KCQkJZGlzY29ubmVjdCgiSW5mSnVtcCIpCgkJCWlmIG9uIHRoZW4KCQkJCWNvbm5zLkluZkp1bXAgPSBVc2VySW5wdXRTZXJ2" ..
+"aWNlLkp1bXBSZXF1ZXN0OkNvbm5lY3QoZnVuY3Rpb24oKQoJCQkJCWxvY2FsIGggPSBodW1hbm9pZCgpCgkJCQkJaWYgc3RhdGUuSW5mSnVtcCBhbmQgaCB0" ..
+"aGVuIGg6Q2hhbmdlU3RhdGUoRW51bS5IdW1hbm9pZFN0YXRlVHlwZS5KdW1waW5nKSBlbmQKCQkJCWVuZCkKCQkJZW5kCgkJZW5kLAoJfSk6QWRkS2V5UGlj" ..
+"a2VyKCJHYWxheHlQbGF5ZXJJbmZKdW1wS2V5IiwgeyBEZWZhdWx0ID0gIk5vbmUiLCBUZXh0ID0gIkluZmluaXRlIEp1bXAgS2V5IiwgU3luY1RvZ2dsZVN0" ..
+"YXRlID0gdHJ1ZSB9KSBlbmQpCgoJLS0gUGxheWVyCglsb2NhbCBQbGF5ZXJzQm94ID0gUGxheWVyVGFiOkFkZFJpZ2h0R3JvdXBib3goIlBsYXllciIsICJ1" ..
+"c2VycyIpCglsb2NhbCBmdW5jdGlvbiBwbGF5ZXJOYW1lcygpCgkJbG9jYWwgbmFtZXMgPSB7fQoJCWZvciBfLCBwbHIgaW4gaXBhaXJzKFBsYXllcnM6R2V0" ..
+"UGxheWVycygpKSBkbwoJCQlpZiBwbHIgfj0gTG9jYWxQbGF5ZXIgdGhlbgoJCQkJdGFibGUuaW5zZXJ0KG5hbWVzLCBzdHJpbmcuZm9ybWF0KCIlcyAoQCVz" ..
+"KSIsIHBsci5EaXNwbGF5TmFtZSwgcGxyLk5hbWUpKQoJCQllbmQKCQllbmQKCQl0YWJsZS5zb3J0KG5hbWVzKQoJCXJldHVybiBuYW1lcwoJZW5kCglsb2Nh" ..
+"bCBmdW5jdGlvbiBzZWxlY3RlZFBsYXllcigpCgkJaWYgbm90IHN0YXRlLlRhcmdldFBsYXllciB0aGVuIHJldHVybiBuaWwgZW5kCgkJbG9jYWwgbmFtZSA9" ..
+"IHN0YXRlLlRhcmdldFBsYXllcjptYXRjaCgiQChbXiUpXSspJSkiKSBvciBzdGF0ZS5UYXJnZXRQbGF5ZXIKCQlyZXR1cm4gUGxheWVyczpGaW5kRmlyc3RD" ..
+"aGlsZChuYW1lKQoJZW5kCglsb2NhbCBwbGF5ZXJEcm9wZG93biA9IHNhZmUoZnVuY3Rpb24oKSByZXR1cm4gUGxheWVyc0JveDpBZGREcm9wZG93bigiR2Fs" ..
+"YXh5UGxheWVyVGFyZ2V0IiwgewoJCVRleHQgPSAiUGxheWVyIiwgVmFsdWVzID0gcGxheWVyTmFtZXMoKSwgRGVmYXVsdCA9IG5pbCwgTXVsdGkgPSBmYWxz" ..
+"ZSwgQWxsb3dOdWxsID0gdHJ1ZSwgU2VhcmNoYWJsZSA9IHRydWUsCgkJQ2FsbGJhY2sgPSBmdW5jdGlvbih2KSBzdGF0ZS5UYXJnZXRQbGF5ZXIgPSB2IGVu" ..
+"ZCwKCX0pIGVuZCkKCWxvY2FsIGZ1bmN0aW9uIHJlZnJlc2hQbGF5ZXJzKCkKCQlwY2FsbChmdW5jdGlvbigpCgkJCWlmIHBsYXllckRyb3Bkb3duLlNldFZh" ..
+"bHVlcyB0aGVuIHBsYXllckRyb3Bkb3duOlNldFZhbHVlcyhwbGF5ZXJOYW1lcygpKSBlbmQKCQllbmQpCgllbmQKCVBsYXllcnMuUGxheWVyQWRkZWQ6Q29u" ..
+"bmVjdChmdW5jdGlvbigpIHRhc2sud2FpdCgwLjIpOyByZWZyZXNoUGxheWVycygpIGVuZCkKCVBsYXllcnMuUGxheWVyUmVtb3Zpbmc6Q29ubmVjdChmdW5j" ..
+"dGlvbigpIHRhc2sud2FpdCgwLjEpOyByZWZyZXNoUGxheWVycygpIGVuZCkKCXRhc2suc3Bhd24oZnVuY3Rpb24oKSB3aGlsZSB0cnVlIGRvIHRhc2sud2Fp" ..
+"dCg0KTsgcmVmcmVzaFBsYXllcnMoKSBlbmQgZW5kKQoJc2FmZShmdW5jdGlvbigpIHJldHVybiBQbGF5ZXJzQm94OkFkZFRvZ2dsZSgiR2FsYXh5UGxheWVy" ..
+"U3BlY3RhdGUiLCB7CgkJVGV4dCA9ICJTcGVjdGF0ZSBQbGF5ZXIiLCBEZWZhdWx0ID0gZmFsc2UsCgkJQ2FsbGJhY2sgPSBmdW5jdGlvbihvbikKCQkJc3Rh" ..
+"dGUuU3BlY3RhdGUgPSBvbgoJCQlkaXNjb25uZWN0KCJTcGVjdGF0ZSIpCgkJCWlmIG9uIHRoZW4KCQkJCWNvbm5zLlNwZWN0YXRlID0gUnVuU2VydmljZS5S" ..
+"ZW5kZXJTdGVwcGVkOkNvbm5lY3QoZnVuY3Rpb24oKQoJCQkJCWxvY2FsIGNhbSA9IHdvcmtzcGFjZS5DdXJyZW50Q2FtZXJhCgkJCQkJaWYgbm90IGNhbSB0" ..
+"aGVuIHJldHVybiBlbmQKCQkJCQlsb2NhbCB0YXJnZXQgPSBzZWxlY3RlZFBsYXllcigpCgkJCQkJbG9jYWwgdGMgPSB0YXJnZXQgYW5kIHRhcmdldC5DaGFy" ..
+"YWN0ZXIKCQkJCQlsb2NhbCB0aCA9IHRjIGFuZCB0YzpGaW5kRmlyc3RDaGlsZE9mQ2xhc3MoIkh1bWFub2lkIikKCQkJCQljYW0uQ2FtZXJhU3ViamVjdCA9" ..
+"IHRoIG9yIGh1bWFub2lkKCkKCQkJCWVuZCkKCQkJZWxzZQoJCQkJbG9jYWwgY2FtID0gd29ya3NwYWNlLkN1cnJlbnRDYW1lcmEKCQkJCWlmIGNhbSB0aGVu" ..
+"IGNhbS5DYW1lcmFTdWJqZWN0ID0gaHVtYW5vaWQoKSBlbmQKCQkJZW5kCgkJZW5kLAoJfSkgZW5kKQoJbG9jYWwgZnVuY3Rpb24gdGVsZXBvcnRUb1BsYXll" ..
+"cigpCgkJbG9jYWwgdGFyZ2V0ID0gc2VsZWN0ZWRQbGF5ZXIoKQoJCWlmIG5vdCB0YXJnZXQgdGhlbiBub3RpZnkoIlNlbGVjdCBhIHBsYXllciBmaXJzdCIp" ..
+"OyByZXR1cm4gZW5kCgkJbG9jYWwgdGMgPSB0YXJnZXQuQ2hhcmFjdGVyCgkJbG9jYWwgdHIgPSB0YyBhbmQgKHRjOkZpbmRGaXJzdENoaWxkKCJzYXZpSFJQ" ..
+"Iikgb3IgdGM6RmluZEZpcnN0Q2hpbGQoIkh1bWFub2lkUm9vdFBhcnQiKSBvciB0YzpGaW5kRmlyc3RDaGlsZCgiSGVhZCIpKQoJCWxvY2FsIHIsIGggPSBy" ..
+"b290KCksIGh1bWFub2lkKCkKCQlpZiB0ciBhbmQgciB0aGVuCgkJCWlmIGggdGhlbiBoLlNpdCA9IGZhbHNlIGVuZAoJCQl0ZWxlcG9ydFRvKCh0ci5DRnJh" ..
+"bWUgKiBDRnJhbWUubmV3KDAsIDAsIDMpKS5Qb3NpdGlvbikKCQkJci5DRnJhbWUgPSB0ci5DRnJhbWUgKiBDRnJhbWUubmV3KDAsIDAsIDMpCgkJCW5vdGlm" ..
+"eSh0YXJnZXQuRGlzcGxheU5hbWUgLi4gIiAtIHRlbGVwb3J0ZWQgdG8gdGhlbSIpCgkJZW5kCgllbmQKCXNhZmUoZnVuY3Rpb24oKSByZXR1cm4gUGxheWVy" ..
+"c0JveDpBZGRCdXR0b24oeyBUZXh0ID0gIlRlbGVwb3J0IHRvIFBsYXllciIsIEZ1bmMgPSB0ZWxlcG9ydFRvUGxheWVyIH0pIGVuZCkKCXNhZmUoZnVuY3Rp" ..
+"b24oKSByZXR1cm4gUGxheWVyc0JveDpBZGRUb2dnbGUoIkdhbGF4eVBsYXllckxvb3BQbGF5ZXIiLCB7CgkJVGV4dCA9ICJMb29wIFRlbGVwb3J0IHRvIFBs" ..
+"YXllciIsIERlZmF1bHQgPSBmYWxzZSwKCQlDYWxsYmFjayA9IGZ1bmN0aW9uKG9uKQoJCQlzdGF0ZS5Mb29wUGxheWVyID0gb24KCQkJZGlzY29ubmVjdCgi" ..
+"TG9vcFBsYXllciIpCgkJCWlmIG9uIHRoZW4KCQkJCWNvbm5zLkxvb3BQbGF5ZXIgPSBSdW5TZXJ2aWNlLkhlYXJ0YmVhdDpDb25uZWN0KGZ1bmN0aW9uKCkK" ..
+"CQkJCQlsb2NhbCB0YXJnZXQgPSBzZWxlY3RlZFBsYXllcigpCgkJCQkJbG9jYWwgdGMgPSB0YXJnZXQgYW5kIHRhcmdldC5DaGFyYWN0ZXIKCQkJCQlsb2Nh" ..
+"bCB0ciA9IHRjIGFuZCAodGM6RmluZEZpcnN0Q2hpbGQoInNhdmlIUlAiKSBvciB0YzpGaW5kRmlyc3RDaGlsZCgiSHVtYW5vaWRSb290UGFydCIpKQoJCQkJ" ..
+"CWxvY2FsIHIsIGggPSByb290KCksIGh1bWFub2lkKCkKCQkJCQlpZiB0ciBhbmQgciB0aGVuCgkJCQkJCWlmIGggdGhlbiBoLlNpdCA9IGZhbHNlIGVuZAoJ" ..
+"CQkJCQlyLkNGcmFtZSA9IHRyLkNGcmFtZSAqIENGcmFtZS5uZXcoMCwgMCwgMykKCQkJCQkJci5Bc3NlbWJseUxpbmVhclZlbG9jaXR5ID0gVmVjdG9yMy56" ..
+"ZXJvCgkJCQkJCXIuQXNzZW1ibHlBbmd1bGFyVmVsb2NpdHkgPSBWZWN0b3IzLnplcm8KCQkJCQllbmQKCQkJCWVuZCkKCQkJZW5kCgkJZW5kLAoJfSkgZW5k" ..
+"KQoKCS0tIENvaW4gRmFybQoJbG9jYWwgQ29pbkJveCA9IFBsYXllclRhYjpBZGRSaWdodEdyb3VwYm94KCJDb2luIEZhcm0iLCAiY29pbnMiKQoJbG9jYWwg" ..
+"ZnVuY3Rpb24gc2xvdEhhbmRsZXMoKQoJCWxvY2FsIHJlc3VsdCA9IHt9CgkJbG9jYWwgc2xvdHMgPSB3b3Jrc3BhY2U6RmluZEZpcnN0Q2hpbGQoIlNsb3Rz" ..
+"IikKCQlpZiBub3Qgc2xvdHMgdGhlbiByZXR1cm4gcmVzdWx0IGVuZAoJCWxvY2FsIHNlZW4gPSB7fQoJCWxvY2FsIGZ1bmN0aW9uIGFkZChvYmopCgkJCWlm" ..
+"IG5vdCBvYmogb3Igc2VlbltvYmpdIHRoZW4gcmV0dXJuIGVuZAoJCQlzZWVuW29ial0gPSB0cnVlCgkJCWxvY2FsIGhhbmRsZSA9IG5pbAoJCQlsb2NhbCBz" ..
+"bG90SGFuZGxlID0gb2JqOkZpbmRGaXJzdENoaWxkKCJTbG90SGFuZGxlIikgb3IgKG9iai5OYW1lID09ICJTbG90SGFuZGxlIiBhbmQgb2JqKQoJCQlpZiBz" ..
+"bG90SGFuZGxlIHRoZW4KCQkJCWlmIHNsb3RIYW5kbGU6SXNBKCJCYXNlUGFydCIpIHRoZW4gaGFuZGxlID0gc2xvdEhhbmRsZQoJCQkJZWxzZWlmIHNsb3RI" ..
+"YW5kbGU6RmluZEZpcnN0Q2hpbGQoIkhhbmRsZSIpIGFuZCBzbG90SGFuZGxlLkhhbmRsZTpJc0EoIkJhc2VQYXJ0IikgdGhlbiBoYW5kbGUgPSBzbG90SGFu" ..
+"ZGxlLkhhbmRsZQoJCQkJZWxzZSBoYW5kbGUgPSBzbG90SGFuZGxlOkZpbmRGaXJzdENoaWxkV2hpY2hJc0EoIkJhc2VQYXJ0IikgZW5kCgkJCWVsc2VpZiBv" ..
+"Ymo6SXNBKCJCYXNlUGFydCIpIHRoZW4gaGFuZGxlID0gb2JqCgkJCWVsc2UgaGFuZGxlID0gb2JqOkZpbmRGaXJzdENoaWxkV2hpY2hJc0EoIkJhc2VQYXJ0" ..
+"IikgZW5kCgkJCWlmIGhhbmRsZSB0aGVuIHRhYmxlLmluc2VydChyZXN1bHQsIHsgbW9kZWwgPSBvYmosIGhhbmRsZSA9IGhhbmRsZSwgc2xvdEhhbmRsZSA9" ..
+"IHNsb3RIYW5kbGUgfSkgZW5kCgkJZW5kCgkJZm9yIF8sIGNoaWxkIGluIGlwYWlycyhzbG90czpHZXRDaGlsZHJlbigpKSBkbyBhZGQoY2hpbGQpIGVuZAoJ" ..
+"CXJldHVybiByZXN1bHQKCWVuZAoJbG9jYWwgZnVuY3Rpb24gY29vbGRvd25UZXh0KCkKCQlsb2NhbCBzbG90cyA9IHdvcmtzcGFjZTpGaW5kRmlyc3RDaGls" ..
+"ZCgiU2xvdHMiKQoJCWlmIHNsb3RzIHRoZW4KCQkJZm9yIF8sIGQgaW4gcGFpcnMoc2xvdHM6R2V0RGVzY2VuZGFudHMoKSkgZG8KCQkJCWlmIGQ6SXNBKCJU" ..
+"ZXh0TGFiZWwiKSBhbmQgZC5OYW1lID09ICJUaW1lVGV4dCIgdGhlbiByZXR1cm4gZC5UZXh0IGVuZAoJCQllbmQKCQllbmQKCQlyZXR1cm4gIjA6MDAiCgll" ..
+"bmQKCWxvY2FsIGZ1bmN0aW9uIHNwaW5TbG90KHNsb3QpCgkJbG9jYWwgZ3JhYkV2ZW50cyA9IFJlcGxpY2F0ZWRTdG9yYWdlOkZpbmRGaXJzdENoaWxkKCJH" ..
+"cmFiRXZlbnRzIikKCQlsb2NhbCBzZXRPd25lciA9IGdyYWJFdmVudHMgYW5kIGdyYWJFdmVudHM6RmluZEZpcnN0Q2hpbGQoIlNldE5ldHdvcmtPd25lciIp" ..
+"CgkJaWYgbm90IHNldE93bmVyIG9yIG5vdCBzbG90LmhhbmRsZSB0aGVuIHJldHVybiBlbmQKCQlsb2NhbCBjZiA9IHNsb3QuaGFuZGxlLkNGcmFtZQoJCXBj" ..
+"YWxsKGZ1bmN0aW9uKCkgc2V0T3duZXI6RmlyZVNlcnZlcihzbG90LmhhbmRsZSwgY2YpIGVuZCkKCQlpZiBzbG90LnNsb3RIYW5kbGUgYW5kIHNsb3Quc2xv" ..
+"dEhhbmRsZTpJc0EoIkJhc2VQYXJ0IikgdGhlbgoJCQlwY2FsbChmdW5jdGlvbigpIHNldE93bmVyOkZpcmVTZXJ2ZXIoc2xvdC5zbG90SGFuZGxlLCBjZikg" ..
+"ZW5kKQoJCWVuZAoJZW5kCglzYWZlKGZ1bmN0aW9uKCkgcmV0dXJuIENvaW5Cb3g6QWRkVG9nZ2xlKCJHYWxheHlQbGF5ZXJBdXRvU3BpbiIsIHsKCQlUZXh0" ..
+"ID0gIkF1dG8gU3BpbiBTbG90cyIsIERlZmF1bHQgPSBmYWxzZSwKCQlDYWxsYmFjayA9IGZ1bmN0aW9uKG9uKQoJCQlzdGF0ZS5BdXRvU3BpbiA9IG9uCgkJ" ..
+"CWlmIG5vdCBvbiB0aGVuIHJldHVybiBlbmQKCQkJdGFzay5zcGF3bihmdW5jdGlvbigpCgkJCQlsb2NhbCBpbmRleCA9IDEKCQkJCXdoaWxlIHN0YXRlLkF1" ..
+"dG9TcGluIGRvCgkJCQkJdGFzay53YWl0KDEpCgkJCQkJbG9jYWwgc2xvdHMgPSBzbG90SGFuZGxlcygpCgkJCQkJaWYgI3Nsb3RzID09IDAgdGhlbiBjb250" ..
+"aW51ZSBlbmQKCQkJCQlpZiBpbmRleCA+ICNzbG90cyB0aGVuIGluZGV4ID0gMSBlbmQKCQkJCQlsb2NhbCBjZCA9IGNvb2xkb3duVGV4dCgpCgkJCQkJaWYg" ..
+"Y2Qgfj0gIjA6MDAiIGFuZCBjZCB+PSAiIiB0aGVuIGNvbnRpbnVlIGVuZAoJCQkJCWxvY2FsIHNsb3QgPSBzbG90c1tpbmRleF0KCQkJCQlsb2NhbCByID0g" ..
+"cm9vdCgpCgkJCQkJaWYgbm90IHIgb3Igbm90IHNsb3QuaGFuZGxlIHRoZW4gaW5kZXggKz0gMTsgY29udGludWUgZW5kCgkJCQkJbG9jYWwgc2F2ZWQgPSBy" ..
+"LkNGcmFtZQoJCQkJCXIuQ0ZyYW1lID0gc2xvdC5oYW5kbGUuQ0ZyYW1lCgkJCQkJdGFzay53YWl0KDAuNSkKCQkJCQlzcGluU2xvdChzbG90KQoJCQkJCXRh" ..
+"c2sud2FpdCgwLjgpCgkJCQkJaWYgciBhbmQgci5QYXJlbnQgdGhlbiByLkNGcmFtZSA9IHNhdmVkIGVuZAoJCQkJCWxvY2FsIHNwdW4gPSBmYWxzZQoJCQkJ" ..
+"CWZvciBfID0gMSwgOCBkbwoJCQkJCQl0YXNrLndhaXQoMC4yNSkKCQkJCQkJbG9jYWwgdCA9IGNvb2xkb3duVGV4dCgpCgkJCQkJCWlmIHQgfj0gIjA6MDAi" ..
+"IGFuZCB0IH49ICIiIHRoZW4gc3B1biA9IHRydWU7IGJyZWFrIGVuZAoJCQkJCWVuZAoJCQkJCWlmIHNwdW4gdGhlbgoJCQkJCQlub3RpZnkoIlNwdW4gYSBz" ..
+"bG90IikKCQkJCQkJd2hpbGUgc3RhdGUuQXV0b1NwaW4gZG8KCQkJCQkJCWxvY2FsIHQgPSBjb29sZG93blRleHQoKQoJCQkJCQkJaWYgdCA9PSAiMDowMCIg" ..
+"b3IgdCA9PSAiIiB0aGVuIGJyZWFrIGVuZAoJCQkJCQkJdGFzay53YWl0KDEpCgkJCQkJCWVuZAoJCQkJCWVsc2UKCQkJCQkJaW5kZXggKz0gMQoJCQkJCQlp" ..
+"ZiBpbmRleCA+ICNzbG90cyB0aGVuCgkJCQkJCQlub3RpZnkoIkFsbCBzbG90cyBtaWdodCBiZSBicm9rZW4iKQoJCQkJCQkJYnJlYWsKCQkJCQkJZW5kCgkJ" ..
+"CQkJZW5kCgkJCQllbmQKCQkJZW5kKQoJCWVuZCwKCX0pIGVuZCkKCWxvY2FsIGNvb2xkb3duTGFiZWwgPSBzYWZlKGZ1bmN0aW9uKCkgcmV0dXJuIENvaW5C" ..
+"b3g6QWRkTGFiZWwoIldhaXQgdGltZTogLS06LS0iKSBlbmQpCgl0YXNrLnNwYXduKGZ1bmN0aW9uKCkKCQl3aGlsZSB0cnVlIGRvCgkJCXRhc2sud2FpdCgx" ..
+"KQoJCQlwY2FsbChmdW5jdGlvbigpCgkJCQlpZiBjb29sZG93bkxhYmVsLlNldFRleHQgdGhlbiBjb29sZG93bkxhYmVsOlNldFRleHQoIldhaXQgdGltZTog" ..
+"IiAuLiBjb29sZG93blRleHQoKSkgZW5kCgkJCWVuZCkKCQllbmQKCWVuZCkKCgktLSBBbmltYXRpb24KCWxvY2FsIGFuaW1hdGlvbnMgPSB7CgkJeyBuYW1l" ..
+"ID0gIkhlYWQgVGhyb3ciLCBpZCA9IDM1MTU0OTYxIH0sIHsgbmFtZSA9ICJGbG9hdGluZyBIZWFkIiwgaWQgPSAxMjE1NzIyMTQgfSwKCQl7IG5hbWUgPSAi" ..
+"Q3JvdWNoIiwgaWQgPSAxODI3MjQyODkgfSwgeyBuYW1lID0gIkNyYXdsIiwgaWQgPSAyODI1NzQ0NDAgfSwKCQl7IG5hbWUgPSAiRGlubyBXYWxrIiwgaWQg" ..
+"PSAyMDQzMjg3MTEgfSwgeyBuYW1lID0gIkp1bXBpbmcgSmFjayIsIGlkID0gNDI5NjgxNjMxIH0sCgkJeyBuYW1lID0gIkhlcm8gSnVtcCIsIGlkID0gMTg0" ..
+"NTc0MzQwIH0sIHsgbmFtZSA9ICJGYWludCIsIGlkID0gMTgxNTI2MjMwIH0sCgkJeyBuYW1lID0gIkZsb2F0IiwgaWQgPSAzMTM3NjI2MzAgfSwgeyBuYW1l" ..
+"ID0gIkRhYiIsIGlkID0gMTgzNDEyMjQ2IH0sCgkJeyBuYW1lID0gIlNwaW4gRGFuY2UiLCBpZCA9IDQyOTczMDQzMCB9LCB7IG5hbWUgPSAiTW9vbiBEYW5j" ..
+"ZSIsIGlkID0gNDU4MzQ5MjQgfSwKCQl7IG5hbWUgPSAiUHVuY2giLCBpZCA9IDIwNDA2MjUzMiB9LCB7IG5hbWUgPSAiQm93IiwgaWQgPSAyMDQyOTIzMDMg" ..
+"fSwKCQl7IG5hbWUgPSAiU3dvcmQgU2xhc2giLCBpZCA9IDIwNDI5NTIzNSB9LCB7IG5hbWUgPSAiQmFycmVsIFJvbGwiLCBpZCA9IDEzNjgwMTk2NCB9LAoJ" ..
+"CXsgbmFtZSA9ICJTY2FyZWQiLCBpZCA9IDE4MDYxMjQ2NSB9LCB7IG5hbWUgPSAiQXJtIFNwaW4iLCBpZCA9IDI1OTQzODg4MCB9LAoJfQoJbG9jYWwgYW5p" ..
+"bU5hbWVzLCBhbmltQnlOYW1lID0ge30sIHt9Cglmb3IgXywgYW5pbSBpbiBpcGFpcnMoYW5pbWF0aW9ucykgZG8KCQl0YWJsZS5pbnNlcnQoYW5pbU5hbWVz" ..
+"LCBhbmltLm5hbWUpCgkJYW5pbUJ5TmFtZVthbmltLm5hbWVdID0gYW5pbS5pZAoJZW5kCglzdGF0ZS5BbmltTmFtZSA9IGFuaW1OYW1lc1sxXQoJbG9jYWwg" ..
+"Y3VycmVudFRyYWNrID0gbmlsCglsb2NhbCBmdW5jdGlvbiBzdG9wQW5pbWF0aW9uKCkKCQlsb2NhbCBoID0gaHVtYW5vaWQoKQoJCWxvY2FsIGFuaW1hdG9y" ..
+"ID0gaCBhbmQgaDpGaW5kRmlyc3RDaGlsZE9mQ2xhc3MoIkFuaW1hdG9yIikKCQlpZiBhbmltYXRvciB0aGVuCgkJCWZvciBfLCB0cmFjayBpbiBpcGFpcnMo" ..
+"YW5pbWF0b3I6R2V0UGxheWluZ0FuaW1hdGlvblRyYWNrcygpKSBkbwoJCQkJcGNhbGwoZnVuY3Rpb24oKSB0cmFjazpTdG9wKDApIGVuZCkKCQkJZW5kCgkJ" ..
+"ZW5kCgkJY3VycmVudFRyYWNrID0gbmlsCgllbmQKCWxvY2FsIGZ1bmN0aW9uIHBsYXlBbmltYXRpb24oKQoJCWxvY2FsIGggPSBodW1hbm9pZCgpCgkJbG9j" ..
+"YWwgYW5pbWF0b3IgPSBoIGFuZCBoOkZpbmRGaXJzdENoaWxkT2ZDbGFzcygiQW5pbWF0b3IiKQoJCWxvY2FsIGlkID0gYW5pbUJ5TmFtZVtzdGF0ZS5Bbmlt" ..
+"TmFtZV0KCQlpZiBub3QgYW5pbWF0b3Igb3Igbm90IGlkIHRoZW4gcmV0dXJuIGVuZAoJCXN0b3BBbmltYXRpb24oKQoJCWxvY2FsIGFuaW0gPSBJbnN0YW5j" ..
+"ZS5uZXcoIkFuaW1hdGlvbiIpCgkJYW5pbS5BbmltYXRpb25JZCA9ICJyYnhhc3NldGlkOi8vIiAuLiB0b3N0cmluZyhpZCkKCQlsb2NhbCBvaywgdHJhY2sg" ..
+"PSBwY2FsbChmdW5jdGlvbigpIHJldHVybiBhbmltYXRvcjpMb2FkQW5pbWF0aW9uKGFuaW0pIGVuZCkKCQlpZiBub3Qgb2sgb3Igbm90IHRyYWNrIHRoZW4g" ..
+"cmV0dXJuIGVuZAoJCXRyYWNrLlByaW9yaXR5ID0gRW51bS5BbmltYXRpb25Qcmlvcml0eS5BY3Rpb24KCQl0cmFjay5Mb29wZWQgPSB0cnVlCgkJdHJhY2s6" ..
+"UGxheSgpCgkJdHJhY2s6QWRqdXN0U3BlZWQoc3RhdGUuQW5pbVNwZWVkKQoJCWN1cnJlbnRUcmFjayA9IHRyYWNrCgllbmQKCWxvY2FsIEFuaW1Cb3ggPSBQ" ..
+"bGF5ZXJUYWI6QWRkTGVmdEdyb3VwYm94KCJBbmltYXRpb24iLCAiYWN0aXZpdHkiKQoJc2FmZShmdW5jdGlvbigpIHJldHVybiBBbmltQm94OkFkZERyb3Bk" ..
+"b3duKCJHYWxheHlQbGF5ZXJBbmltYXRpb24iLCB7CgkJVGV4dCA9ICJBbmltYXRpb24iLCBWYWx1ZXMgPSBhbmltTmFtZXMsIERlZmF1bHQgPSAxLCBNdWx0" ..
+"aSA9IGZhbHNlLCBTZWFyY2hhYmxlID0gdHJ1ZSwKCQlDYWxsYmFjayA9IGZ1bmN0aW9uKHYpCgkJCXN0YXRlLkFuaW1OYW1lID0gdgoJCQlpZiBzdGF0ZS5B" ..
+"bmltT24gdGhlbiBwbGF5QW5pbWF0aW9uKCkgZW5kCgkJZW5kLAoJfSkgZW5kKQoJc2FmZShmdW5jdGlvbigpIHJldHVybiBBbmltQm94OkFkZFNsaWRlcigi" ..
+"R2FsYXh5UGxheWVyQW5pbVNwZWVkIiwgewoJCVRleHQgPSAiQW5pbWF0aW9uIFNwZWVkIiwgRGVmYXVsdCA9IDEsIE1pbiA9IDEsIE1heCA9IDEwMCwgUm91" ..
+"bmRpbmcgPSAwLAoJCUNhbGxiYWNrID0gZnVuY3Rpb24odikKCQkJc3RhdGUuQW5pbVNwZWVkID0gdgoJCQlpZiBjdXJyZW50VHJhY2sgdGhlbiBwY2FsbChm" ..
+"dW5jdGlvbigpIGN1cnJlbnRUcmFjazpBZGp1c3RTcGVlZCh2KSBlbmQpIGVuZAoJCWVuZCwKCX0pIGVuZCkKCXNhZmUoZnVuY3Rpb24oKSByZXR1cm4gQW5p" ..
+"bUJveDpBZGRUb2dnbGUoIkdhbGF4eVBsYXllckFuaW1PbiIsIHsKCQlUZXh0ID0gIlBsYXkgQW5pbWF0aW9uIiwgRGVmYXVsdCA9IGZhbHNlLAoJCUNhbGxi" ..
+"YWNrID0gZnVuY3Rpb24ob24pCgkJCXN0YXRlLkFuaW1PbiA9IG9uCgkJCWlmIG9uIHRoZW4gcGxheUFuaW1hdGlvbigpIGVsc2Ugc3RvcEFuaW1hdGlvbigp" ..
+"IGVuZAoJCWVuZCwKCX0pOkFkZEtleVBpY2tlcigiR2FsYXh5UGxheWVyQW5pbUtleSIsIHsgRGVmYXVsdCA9ICJOb25lIiwgVGV4dCA9ICJBbmltYXRpb24g" ..
+"S2V5IiwgU3luY1RvZ2dsZVN0YXRlID0gdHJ1ZSB9KSBlbmQpCglMb2NhbFBsYXllci5DaGFyYWN0ZXJBZGRlZDpDb25uZWN0KGZ1bmN0aW9uKCkKCQljdXJy" ..
+"ZW50VHJhY2sgPSBuaWwKCQlpZiBzdGF0ZS5BbmltT24gdGhlbiB0YXNrLndhaXQoMC41KTsgcGxheUFuaW1hdGlvbigpIGVuZAoJZW5kKQplbmQKCi0tIOKR" ..
+"qCBEZWZlbnNl44Gu5qmf6IO977yIWE9DVSBQcmVtaXVt44GL44KJ5oyB44Gj44Gm44GN44Gf44KI77yJCmRvCglsb2NhbCBMb2NhbFBsYXllciA9IGdhbWU6" ..
+"R2V0U2VydmljZSgiUGxheWVycyIpLkxvY2FsUGxheWVyCgoJLS0g44K544Kk44OD44OB44Gu54q25oWL44KS6Kaa44GI44KL566xCglsb2NhbCBUb2dnbGVT" ..
+"dGF0ZXMgPSB7fQoJbG9jYWwgZnVuY3Rpb24gU2V0VG9nZ2xlU3RhdGUoZmxhZywgdmFsdWUpIFRvZ2dsZVN0YXRlc1tmbGFnXSA9IHZhbHVlIGVuZAoJbG9j" ..
+"YWwgZnVuY3Rpb24gR2V0VG9nZ2xlU3RhdGUoZmxhZykgcmV0dXJuIFRvZ2dsZVN0YXRlc1tmbGFnXSBvciBmYWxzZSBlbmQKCgktLSDjg6rjgrvjg4Pjg4jj" ..
+"gZnjgovvvIjlhYPjga5TY3JpcHTjgavnhKHjgYvjgaPjgZ/jga7jgafkvZzjgaPjgZ/vvIkKCWxvY2FsIGZ1bmN0aW9uIFJlc2V0UGxheWVyKHBscikKCQls" ..
+"b2NhbCBjaGFyID0gcGxyIGFuZCBwbHIuQ2hhcmFjdGVyCgkJbG9jYWwgaHVtID0gY2hhciBhbmQgY2hhcjpGaW5kRmlyc3RDaGlsZE9mQ2xhc3MoIkh1bWFu" ..
+"b2lkIikKCQlpZiBodW0gdGhlbiBodW0uSGVhbHRoID0gMCBlbmQKCWVuZAoKCS0tIFhPQ1Xjga7mm7jjgY3mlrnvvIhDcmVhdGVUb2dnbGXjgarjganvvInj" ..
+"gpJHYWxheHnjga5NZW5144Gr5ZCI44KP44Gb44KL5aSJ5o+b5qmfCglsb2NhbCBjb3VudGVyID0gMAoJbG9jYWwgZnVuY3Rpb24gd3JhcEdyb3VwYm94KGdy" ..
+"b3VwYm94KQoJCWxvY2FsIGJsb2NrID0ge30KCQlsb2NhbCBmdW5jdGlvbiBpZHgoZmxhZykKCQkJY291bnRlciArPSAxCgkJCXJldHVybiB0b3N0cmluZyhm" ..
+"bGFnIG9yICJkZWZlbnNlIikgLi4gIl9fZ2FsYXh5IiAuLiBjb3VudGVyCgkJZW5kCgkJbG9jYWwgZnVuY3Rpb24gZHVtbXkoKQoJCQlsb2NhbCBkID0geyBW" ..
+"YWx1ZSA9IG5pbCB9CgkJCWZ1bmN0aW9uIGQ6U2V0VmFsdWUodikgc2VsZi5WYWx1ZSA9IHYgZW5kCgkJCWZ1bmN0aW9uIGQ6U2V0KHYpIHNlbGYuVmFsdWUg" ..
+"PSB2IGVuZAoJCQlmdW5jdGlvbiBkOkdldFZhbHVlKCkgcmV0dXJuIHNlbGYuVmFsdWUgZW5kCgkJCWZ1bmN0aW9uIGQ6UmVmcmVzaCgpIGVuZAoJCQlmdW5j" ..
+"dGlvbiBkOlNldEl0ZW1zKCkgZW5kCgkJCWZ1bmN0aW9uIGQ6QWRkS2V5UGlja2VyKCkgcmV0dXJuIGQgZW5kCgkJCXJldHVybiBkCgkJZW5kCgkJbG9jYWwg" ..
+"ZnVuY3Rpb24gd3JhcEVsKGVsLCB2YWx1ZXMpCgkJCWlmIG5vdCBlbCB0aGVuIHJldHVybiBkdW1teSgpIGVuZAoJCQlsb2NhbCB3ID0geyBfZWwgPSBlbCwg" ..
+"X3ZhbHVlcyA9IHZhbHVlcywgVmFsdWUgPSBlbC5WYWx1ZSB9CgkJCWZ1bmN0aW9uIHc6U2V0VmFsdWUodikKCQkJCWlmIHNlbGYuX3ZhbHVlcyB0aGVuCgkJ" ..
+"CQkJbG9jYWwgZm91bmQgPSBmYWxzZQoJCQkJCWZvciBfLCB4IGluIGlwYWlycyhzZWxmLl92YWx1ZXMpIGRvIGlmIHggPT0gdiB0aGVuIGZvdW5kID0gdHJ1" ..
+"ZSBicmVhayBlbmQgZW5kCgkJCQkJaWYgbm90IGZvdW5kIHRoZW4gc2VsZi5WYWx1ZSA9IHYgcmV0dXJuIGVuZAoJCQkJZW5kCgkJCQlzZWxmLlZhbHVlID0g" ..
+"dgoJCQkJaWYgZWwuU2V0VmFsdWUgdGhlbiBwY2FsbChmdW5jdGlvbigpIGVsOlNldFZhbHVlKHYpIGVuZCkgZW5kCgkJCQlpZiBlbC5WYWx1ZSB+PSBuaWwg" ..
+"dGhlbiBzZWxmLlZhbHVlID0gZWwuVmFsdWUgZW5kCgkJCWVuZAoJCQlmdW5jdGlvbiB3OlNldCh2KSBzZWxmOlNldFZhbHVlKHYpIGVuZAoJCQlmdW5jdGlv" ..
+"biB3OkdldFZhbHVlKCkgaWYgZWwuVmFsdWUgfj0gbmlsIHRoZW4gcmV0dXJuIGVsLlZhbHVlIGVuZCByZXR1cm4gc2VsZi5WYWx1ZSBlbmQKCQkJZnVuY3Rp" ..
+"b24gdzpSZWZyZXNoKGxpc3QpCgkJCQlzZWxmLl92YWx1ZXMgPSBsaXN0CgkJCQlpZiBlbC5TZXRWYWx1ZXMgdGhlbiBwY2FsbChmdW5jdGlvbigpIGVsOlNl" ..
+"dFZhbHVlcyhsaXN0KSBlbmQpIGVuZAoJCQllbmQKCQkJZnVuY3Rpb24gdzpTZXRJdGVtcyhsaXN0KSBzZWxmOlJlZnJlc2gobGlzdCkgZW5kCgkJCXJldHVy" ..
+"biB3CgkJZW5kCgkJZnVuY3Rpb24gYmxvY2s6Q3JlYXRlVG9nZ2xlKGluZm8pCgkJCWxvY2FsIG9rLCBlbCA9IHBjYWxsKGZ1bmN0aW9uKCkKCQkJCXJldHVy" ..
+"biBncm91cGJveDpBZGRUb2dnbGUoaWR4KGluZm8uRmxhZyBvciBpbmZvLk5hbWUpLCB7CgkJCQkJVGV4dCA9IGluZm8uTmFtZSwgRGVmYXVsdCA9IGluZm8u" ..
+"RGVmYXVsdCBvciBmYWxzZSwKCQkJCQlUb29sdGlwID0gaW5mby5Ub29sdGlwLCBDYWxsYmFjayA9IGluZm8uQ2FsbGJhY2ssCgkJCQl9KQoJCQllbmQpCgkJ" ..
+"CWlmIG5vdCBvayB0aGVuIHdhcm4oIkRlZmVuc2UgdG9nZ2xlIGZhaWxlZDoiLCBpbmZvLk5hbWUsIGVsKSByZXR1cm4gZHVtbXkoKSBlbmQKCQkJcmV0dXJu" ..
+"IHdyYXBFbChlbCkKCQllbmQKCQlmdW5jdGlvbiBibG9jazpDcmVhdGVEcm9wZG93bihpbmZvKQoJCQlsb2NhbCB2YWx1ZXMgPSBpbmZvLkl0ZW1zIG9yIGlu" ..
+"Zm8uTGlzdCBvciB7fQoJCQlsb2NhbCBvaywgZWwgPSBwY2FsbChmdW5jdGlvbigpCgkJCQlyZXR1cm4gZ3JvdXBib3g6QWRkRHJvcGRvd24oaWR4KGluZm8u" ..
+"RmxhZyBvciBpbmZvLk5hbWUpLCB7CgkJCQkJVGV4dCA9IGluZm8uTmFtZSwgVmFsdWVzID0gdmFsdWVzLCBEZWZhdWx0ID0gaW5mby5EZWZhdWx0LAoJCQkJ" ..
+"CU11bHRpID0gZmFsc2UsIEFsbG93TnVsbCA9IGluZm8uRGVmYXVsdCA9PSBuaWwsCgkJCQkJVG9vbHRpcCA9IGluZm8uVG9vbHRpcCwgQ2FsbGJhY2sgPSBp" ..
+"bmZvLkNhbGxiYWNrLAoJCQkJfSkKCQkJZW5kKQoJCQlpZiBub3Qgb2sgdGhlbiB3YXJuKCJEZWZlbnNlIGRyb3Bkb3duIGZhaWxlZDoiLCBpbmZvLk5hbWUs" ..
+"IGVsKSByZXR1cm4gZHVtbXkoKSBlbmQKCQkJcmV0dXJuIHdyYXBFbChlbCwgdmFsdWVzKQoJCWVuZAoJCWZ1bmN0aW9uIGJsb2NrOkNyZWF0ZUJ1dHRvbihp" ..
+"bmZvKQoJCQlsb2NhbCBvaywgZWwgPSBwY2FsbChmdW5jdGlvbigpCgkJCQlyZXR1cm4gZ3JvdXBib3g6QWRkQnV0dG9uKHsgVGV4dCA9IGluZm8uTmFtZSwg" ..
+"RnVuYyA9IGluZm8uQ2FsbGJhY2ssIFRvb2x0aXAgPSBpbmZvLlRvb2x0aXAgfSkKCQkJZW5kKQoJCQlpZiBub3Qgb2sgdGhlbiB3YXJuKCJEZWZlbnNlIGJ1" ..
+"dHRvbiBmYWlsZWQ6IiwgaW5mby5OYW1lLCBlbCkgcmV0dXJuIGR1bW15KCkgZW5kCgkJCXJldHVybiB3cmFwRWwoZWwpCgkJZW5kCgkJZnVuY3Rpb24gYmxv" ..
+"Y2s6Q3JlYXRlS2V5YmluZChpbmZvKQoJCQlsb2NhbCBvaywgZWwgPSBwY2FsbChmdW5jdGlvbigpCgkJCQlsb2NhbCBsYWJlbCA9IGdyb3VwYm94OkFkZExh" ..
+"YmVsKGluZm8uTmFtZSkKCQkJCXJldHVybiBsYWJlbDpBZGRLZXlQaWNrZXIoaWR4KGluZm8uRmxhZyBvciBpbmZvLk5hbWUpLCB7CgkJCQkJVGV4dCA9IGlu" ..
+"Zm8uTmFtZSwgRGVmYXVsdCA9IGluZm8uRGVmYXVsdCBvciAiTm9uZSIsIE1vZGUgPSAiUHJlc3MiLAoJCQkJCUNhbGxiYWNrID0gZnVuY3Rpb24oKSBpZiBp" ..
+"bmZvLkNhbGxiYWNrIHRoZW4gaW5mby5DYWxsYmFjaygpIGVuZCBlbmQsCgkJCQl9KQoJCQllbmQpCgkJCWlmIG5vdCBvayB0aGVuIHdhcm4oIkRlZmVuc2Ug" ..
+"a2V5YmluZCBmYWlsZWQ6IiwgaW5mby5OYW1lLCBlbCkgcmV0dXJuIGR1bW15KCkgZW5kCgkJCXJldHVybiB3cmFwRWwoZWwpCgkJZW5kCgkJZnVuY3Rpb24g" ..
+"YmxvY2s6Q3JlYXRlU2xpZGVyKGluZm8pCgkJCWxvY2FsIG9rLCBlbCA9IHBjYWxsKGZ1bmN0aW9uKCkKCQkJCXJldHVybiBncm91cGJveDpBZGRTbGlkZXIo" ..
+"aWR4KGluZm8uRmxhZyBvciBpbmZvLk5hbWUpLCB7CgkJCQkJVGV4dCA9IGluZm8uTmFtZSwgRGVmYXVsdCA9IGluZm8uRGVmYXVsdCBvciAwLAoJCQkJCU1p" ..
+"biA9IGluZm8uTWluIG9yIDAsIE1heCA9IGluZm8uTWF4IG9yIDEwMCwgUm91bmRpbmcgPSBpbmZvLlJvdW5kaW5nIG9yIDAsCgkJCQkJVG9vbHRpcCA9IGlu" ..
+"Zm8uVG9vbHRpcCwgQ2FsbGJhY2sgPSBpbmZvLkNhbGxiYWNrLAoJCQkJfSkKCQkJZW5kKQoJCQlpZiBub3Qgb2sgdGhlbiB3YXJuKCJEZWZlbnNlIHNsaWRl" ..
+"ciBmYWlsZWQ6IiwgaW5mby5OYW1lLCBlbCkgcmV0dXJuIGR1bW15KCkgZW5kCgkJCXJldHVybiB3cmFwRWwoZWwpCgkJZW5kCgkJZnVuY3Rpb24gYmxvY2s6" ..
+"Q3JlYXRlSW5wdXQoaW5mbykKCQkJbG9jYWwgb2ssIGVsID0gcGNhbGwoZnVuY3Rpb24oKQoJCQkJcmV0dXJuIGdyb3VwYm94OkFkZElucHV0KGlkeChpbmZv" ..
+"LkZsYWcgb3IgaW5mby5OYW1lKSwgewoJCQkJCVRleHQgPSBpbmZvLk5hbWUsIERlZmF1bHQgPSBpbmZvLkRlZmF1bHQgb3IgIiIsCgkJCQkJUGxhY2Vob2xk" ..
+"ZXIgPSBpbmZvLlBsYWNlaG9sZGVyLCBOdW1lcmljID0gaW5mby5OdW1lcmljLAoJCQkJCUZpbmlzaGVkID0gaW5mby5GaW5pc2hlZCwgVG9vbHRpcCA9IGlu" ..
+"Zm8uVG9vbHRpcCwgQ2FsbGJhY2sgPSBpbmZvLkNhbGxiYWNrLAoJCQkJfSkKCQkJZW5kKQoJCQlpZiBub3Qgb2sgdGhlbiB3YXJuKCJEZWZlbnNlIGlucHV0" ..
+"IGZhaWxlZDoiLCBpbmZvLk5hbWUsIGVsKSByZXR1cm4gZHVtbXkoKSBlbmQKCQkJcmV0dXJuIHdyYXBFbChlbCkKCQllbmQKCQlyZXR1cm4gYmxvY2sKCWVu" ..
+"ZAoKCS0tIERlZmVuc2Xjgr/jg5bjga7nrrHvvIjlt6bjgajlj7PvvIkKCWxvY2FsIERlZmVuc2VHcm91cCA9IHdyYXBHcm91cGJveChEZWZlbnNlVGFiOkFk" ..
+"ZExlZnRHcm91cGJveCgiRGVmZW5zZSBNYWluIiwgInNoaWVsZCIpKQoJbG9jYWwgRGVmZW5zZUV4dHJhID0gd3JhcEdyb3VwYm94KERlZmVuc2VUYWI6QWRk" ..
+"UmlnaHRHcm91cGJveCgiRGVmZW5zZSBFeHRyYSIsICJzaGllbGQiKSkKCgktLSDihpPihpMg44GT44GT44GL44KJWE9DVSBQcmVtaXVt44GuRGVmZW5zZeOB" ..
+"rua6luWCmeOBqOapn+iDvSDihpPihpMKbG9jYWwgUmVwbGljYXRlZFN0b3JhZ2UgPSBnYW1lOkdldFNlcnZpY2UoIlJlcGxpY2F0ZWRTdG9yYWdlIikKbG9j" ..
+"YWwgU3RhcnRlckd1aSA9IGdhbWU6R2V0U2VydmljZSgiU3RhcnRlckd1aSIpCmxvY2FsIFBTID0gZ2FtZTpHZXRTZXJ2aWNlKCJQbGF5ZXJzIikKbG9jYWwg" ..
+"UlMgPSBnYW1lOkdldFNlcnZpY2UoIlJlcGxpY2F0ZWRTdG9yYWdlIikKbG9jYWwgUiA9IGdhbWU6R2V0U2VydmljZSgiUnVuU2VydmljZSIpCmxvY2FsIFVz" ..
+"ZXJJbnB1dFNlcnZpY2UgPSBnYW1lOkdldFNlcnZpY2UoIlVzZXJJbnB1dFNlcnZpY2UiKQpsb2NhbCBXb3Jrc3BhY2UgPSB3b3Jrc3BhY2UKbG9jYWwgUGxh" ..
+"eWVyID0gUFMuTG9jYWxQbGF5ZXIKbG9jYWwgQ2FtZXJhID0gV29ya3NwYWNlLkN1cnJlbnRDYW1lcmEKbG9jYWwgQ0UgPSBSUzpXYWl0Rm9yQ2hpbGQoIkNo" ..
+"YXJhY3RlckV2ZW50cyIsIDMpCmxvY2FsIEJlaW5nSGVsZCA9IFBsYXllcjpXYWl0Rm9yQ2hpbGQoIklzSGVsZCIsIDMpCmxvY2FsIFN0cnVnZ2xlRXZlbnQg" ..
+"PSBDRSBhbmQgQ0U6V2FpdEZvckNoaWxkKCJTdHJ1Z2dsZSIsIDUpCmZ1bmN0aW9uIG5vdGlmeSh0aXRsZSwgY29udGVudCwgZHVyYXRpb24pCglMaWJyYXJ5" ..
+"Ok5vdGlmeSh7IFRpdGxlID0gdGl0bGUgb3IgIk5vdGljZSIsIERlc2NyaXB0aW9uID0gY29udGVudCBvciAiIiwgVGltZSA9IGR1cmF0aW9uIG9yIDUgfSkK" ..
+"ZW5kCmxvY2FsIHBhaW50UGFydHNCYWNrdXAgPSB7fQpsb2NhbCBwYWludENvbm5lY3Rpb25zID0ge30KZnVuY3Rpb24gZGVsZXRlQWxsUGFpbnRQYXJ0cygp" ..
+"Cglmb3IgXywgb2JqIGluIGlwYWlycyhXb3Jrc3BhY2U6R2V0RGVzY2VuZGFudHMoKSkgZG8KCQlpZiBvYmo6SXNBKCJCYXNlUGFydCIpIGFuZCBvYmouTmFt" ..
+"ZSA9PSAiUGFpbnRQbGF5ZXJQYXJ0IiB0aGVuCgkJCWxvY2FsIGNsb25lID0gb2JqOkNsb25lKCkKCQkJY2xvbmUuQXJjaGl2YWJsZSA9IHRydWUKCQkJcGFp" ..
+"bnRQYXJ0c0JhY2t1cFtvYmo6R2V0RGVidWdJZCgpXSA9IHsKCQkJCWNsb25lID0gY2xvbmUsCgkJCQlwYXJlbnQgPSBvYmouUGFyZW50CgkJCX0KCQkJb2Jq" ..
+"OkRlc3Ryb3koKQoJCWVuZAoJZW5kCmVuZApsb2NhbCBmdW5jdGlvbiByZXN0b3JlUGFpbnRQYXJ0cygpCglmb3IgXywgZGF0YSBpbiBwYWlycyhwYWludFBh" ..
+"cnRzQmFja3VwKSBkbwoJCWlmIGRhdGEuY2xvbmUgYW5kIGRhdGEucGFyZW50IHRoZW4KCQkJZGF0YS5jbG9uZS5QYXJlbnQgPSBkYXRhLnBhcmVudAoJCWVu" ..
+"ZAoJZW5kCglwYWludFBhcnRzQmFja3VwID0ge30KZW5kCmxvY2FsIGZ1bmN0aW9uIHdhdGNoTmV3UGFpbnRQYXJ0cygpCgl0YWJsZS5pbnNlcnQocGFpbnRD" ..
+"b25uZWN0aW9ucywgV29ya3NwYWNlLkRlc2NlbmRhbnRBZGRlZDpDb25uZWN0KGZ1bmN0aW9uKG9iaikKCQlpZiBvYmo6SXNBKCJCYXNlUGFydCIpIGFuZCBv" ..
+"YmouTmFtZSA9PSAiUGFpbnRQbGF5ZXJQYXJ0IiB0aGVuCgkJCXRhc2suZGVmZXIoZnVuY3Rpb24oKQoJCQkJaWYgb2JqIGFuZCBvYmouUGFyZW50IHRoZW4K" ..
+"CQkJCQlsb2NhbCBjbG9uZSA9IG9iajpDbG9uZSgpCgkJCQkJY2xvbmUuQXJjaGl2YWJsZSA9IHRydWUKCQkJCQlwYWludFBhcnRzQmFja3VwW29iajpHZXRE" ..
+"ZWJ1Z0lkKCldID0gewoJCQkJCQljbG9uZSA9IGNsb25lLAoJCQkJCQlwYXJlbnQgPSBvYmouUGFyZW50CgkJCQkJfQoJCQkJCW9iajpEZXN0cm95KCkKCQkJ" ..
+"CWVuZAoJCQllbmQpCgkJZW5kCgllbmQpKQplbmQKbG9jYWwgZnVuY3Rpb24gZGlzY29ubmVjdFdhdGNoZXJzKCkKCWZvciBfLCBjb25uIGluIGlwYWlycyhw" ..
+"YWludENvbm5lY3Rpb25zKSBkbwoJCWlmIGNvbm4uQ29ubmVjdGVkIHRoZW4KCQkJY29ubjpEaXNjb25uZWN0KCkKCQllbmQKCWVuZAoJcGFpbnRDb25uZWN0" ..
+"aW9ucyA9IHt9CmVuZApsb2NhbCBmdW5jdGlvbiBzZXRUb3VjaFF1ZXJ5KHN0YXRlKQoJbG9jYWwgY2hhciA9IFdvcmtzcGFjZTpGaW5kRmlyc3RDaGlsZChQ" ..
+"bGF5ZXIuTmFtZSkKCWlmIG5vdCBjaGFyIHRoZW4KCQlyZXR1cm4KCWVuZAoJZm9yIF8sIHYgaW4gaXBhaXJzKGNoYXI6R2V0Q2hpbGRyZW4oKSkgZG8KCQlp" ..
+"ZiB2OklzQSgiUGFydCIpIG9yIHY6SXNBKCJCYXNlUGFydCIpIHRoZW4KCQkJdi5DYW5Ub3VjaCA9IHN0YXRlCgkJCXYuQ2FuUXVlcnkgPSBzdGF0ZQoJCWVu" ..
+"ZAoJZW5kCmVuZApsb2NhbCBhbnRpR3VjY2lDb25uZWN0aW9uCmxvY2FsIHNhZmVQb3NpdGlvbgpsb2NhbCByZXN0b3JlRnJhbWVzID0gMApsb2NhbCBmdW5j" ..
+"dGlvbiBzcGF3bkJsb2JtYW4oKQoJbG9jYWwgYXJncyA9IHsKCQlbMV0gPSAiQ3JlYXR1cmVCbG9ibWFuIiwKCQlbMl0gPSBDRnJhbWUubmV3KDAsIDUwMDAw" ..
+"MDAsIDApLAoJCVszXSA9IFZlY3RvcjMubmV3KDAsIDYwLCAwKQoJfQoJcGNhbGwoZnVuY3Rpb24oKQoJCVJlcGxpY2F0ZWRTdG9yYWdlLk1lbnVUb3lzLlNw" ..
+"YXduVG95UmVtb3RlRnVuY3Rpb246SW52b2tlU2VydmVyKHVucGFjayhhcmdzKSkKCWVuZCkKCWxvY2FsIGZvbGRlciA9IFdvcmtzcGFjZTpXYWl0Rm9yQ2hp" ..
+"bGQoUGxheWVyLk5hbWUgLi4gIlNwYXduZWRJblRveXMiLCA1KQoJaWYgZm9sZGVyIGFuZCBmb2xkZXI6RmluZEZpcnN0Q2hpbGQoIkNyZWF0dXJlQmxvYm1h" ..
+"biIpIHRoZW4KCQlsb2NhbCBibG9iID0gZm9sZGVyLkNyZWF0dXJlQmxvYm1hbgoJCWlmIGJsb2I6RmluZEZpcnN0Q2hpbGQoIkhlYWQiKSB0aGVuCgkJCWJs" ..
+"b2IuSGVhZC5DRnJhbWUgPSBDRnJhbWUubmV3KDAsIDUwMDAwLCAwKQoJCQlibG9iLkhlYWQuQW5jaG9yZWQgPSB0cnVlCgkJZW5kCgkJbm90aWZ5KCJTdWNj" ..
+"ZXNzIiwgIlNwYXduZWQgYSBCbG9ibWFuISIsIDMpCgllbmQKZW5kCmxvY2FsIGZ1bmN0aW9uIHN0YXJ0QW50aUd1Y2NpKCkKCWxvY2FsIGNoYXJhY3RlciA9" ..
+"IFBsYXllci5DaGFyYWN0ZXIgb3IgUGxheWVyLkNoYXJhY3RlckFkZGVkOldhaXQoKQoJbG9jYWwgaHVtYW5vaWQgPSBjaGFyYWN0ZXI6V2FpdEZvckNoaWxk" ..
+"KCJIdW1hbm9pZCIsIDUpCglsb2NhbCByb290UGFydCA9IGNoYXJhY3RlcjpXYWl0Rm9yQ2hpbGQoIkh1bWFub2lkUm9vdFBhcnQiLCA1KQoJc2FmZVBvc2l0" ..
+"aW9uID0gcm9vdFBhcnQuUG9zaXRpb24KCWxvY2FsIGZvbGRlciA9IFdvcmtzcGFjZTpGaW5kRmlyc3RDaGlsZChQbGF5ZXIuTmFtZSAuLiAiU3Bhd25lZElu" ..
+"VG95cyIpCglsb2NhbCBibG9iID0gZm9sZGVyIGFuZCBmb2xkZXI6RmluZEZpcnN0Q2hpbGQoIkNyZWF0dXJlQmxvYm1hbiIpCglsb2NhbCBzZWF0ID0gYmxv" ..
+"YiBhbmQgYmxvYjpGaW5kRmlyc3RDaGlsZCgiVmVoaWNsZVNlYXQiKQoJaWYgbm90IGJsb2IgdGhlbgoJCXNwYXduQmxvYm1hbigpCgkJdGFzay53YWl0KDAu" ..
+"MykKCQlmb2xkZXIgPSBXb3Jrc3BhY2U6RmluZEZpcnN0Q2hpbGQoUGxheWVyLk5hbWUgLi4gIlNwYXduZWRJblRveXMiKQoJCWJsb2IgPSBmb2xkZXIgYW5k" ..
+"IGZvbGRlcjpGaW5kRmlyc3RDaGlsZCgiQ3JlYXR1cmVCbG9ibWFuIikKCQlzZWF0ID0gYmxvYiBhbmQgYmxvYjpGaW5kRmlyc3RDaGlsZCgiVmVoaWNsZVNl" ..
+"YXQiKQoJZW5kCglpZiBzZWF0IGFuZCBzZWF0OklzQSgiVmVoaWNsZVNlYXQiKSB0aGVuCgkJcm9vdFBhcnQuQ0ZyYW1lID0gc2VhdC5DRnJhbWUgKyBWZWN0" ..
+"b3IzLm5ldygwLCAyLCAwKQoJCXNlYXQ6U2l0KGh1bWFub2lkKQoJZW5kCglodW1hbm9pZDpHZXRQcm9wZXJ0eUNoYW5nZWRTaWduYWwoIkp1bXAiKTpDb25u" ..
+"ZWN0KGZ1bmN0aW9uKCkKCQlpZiBodW1hbm9pZC5KdW1wIGFuZCBodW1hbm9pZC5TaXQgdGhlbgoJCQlyZXN0b3JlRnJhbWVzID0gMTUKCQkJc2FmZVBvc2l0" ..
+"aW9uID0gcm9vdFBhcnQuUG9zaXRpb24KCQllbmQKCWVuZCkKCWlmIGFudGlHdWNjaUNvbm5lY3Rpb24gdGhlbgoJCWFudGlHdWNjaUNvbm5lY3Rpb246RGlz" ..
+"Y29ubmVjdCgpCgllbmQKCWFudGlHdWNjaUNvbm5lY3Rpb24gPSBSLkhlYXJ0YmVhdDpDb25uZWN0KGZ1bmN0aW9uKCkKCQlpZiBub3Qgcm9vdFBhcnQgb3Ig" ..
+"bm90IGh1bWFub2lkIHRoZW4KCQkJcmV0dXJuCgkJZW5kCgkJUmVwbGljYXRlZFN0b3JhZ2UuQ2hhcmFjdGVyRXZlbnRzLlJhZ2RvbGxSZW1vdGU6RmlyZVNl" ..
+"cnZlcihyb290UGFydCwgMCkKCQlpZiByZXN0b3JlRnJhbWVzID4gMCB0aGVuCgkJCXJvb3RQYXJ0LkNGcmFtZSA9IENGcmFtZS5uZXcoc2FmZVBvc2l0aW9u" ..
+"KQoJCQlyZXN0b3JlRnJhbWVzID0gcmVzdG9yZUZyYW1lcyAtIDEKCQllbmQKCWVuZCkKCXRhc2suc3Bhd24oZnVuY3Rpb24oKQoJCXdoaWxlIGh1bWFub2lk" ..
+"LlNpdCBkbwoJCQl0YXNrLndhaXQoMSkKCQllbmQKCQl0YXNrLndhaXQoMC41KQoJCXJvb3RQYXJ0LkNGcmFtZSA9IENGcmFtZS5uZXcoc2FmZVBvc2l0aW9u" ..
+"KQoJZW5kKQplbmQKbG9jYWwgZnVuY3Rpb24gc3RvcEFudGlHdWNjaSgpCglpZiBhbnRpR3VjY2lDb25uZWN0aW9uIHRoZW4KCQlhbnRpR3VjY2lDb25uZWN0" ..
+"aW9uOkRpc2Nvbm5lY3QoKQoJCWFudGlHdWNjaUNvbm5lY3Rpb24gPSBuaWwKCWVuZAoJLS0gVW5zaXQgaHVtYW5vaWQgZmlyc3Qgc28gdGhlIHNlcnZlciBy" ..
+"ZWxlYXNlcyB0aGUgc2VhdAoJbG9jYWwgY2hhciA9IFBsYXllci5DaGFyYWN0ZXIKCWxvY2FsIGh1bSA9IGNoYXIgYW5kIGNoYXI6RmluZEZpcnN0Q2hpbGQo" ..
+"Ikh1bWFub2lkIikKCWlmIGh1bSB0aGVuCgkJaHVtLlNpdCA9IGZhbHNlCgkJcGNhbGwoZnVuY3Rpb24oKSBodW06Q2hhbmdlU3RhdGUoRW51bS5IdW1hbm9p" ..
+"ZFN0YXRlVHlwZS5HZXR0aW5nVXApIGVuZCkKCWVuZAoJbG9jYWwgYmxvYkZvbGRlciA9IFdvcmtzcGFjZTpGaW5kRmlyc3RDaGlsZChQbGF5ZXIuTmFtZSAu" ..
+"LiAiU3Bhd25lZEluVG95cyIpCglpZiBibG9iRm9sZGVyIGFuZCBibG9iRm9sZGVyOkZpbmRGaXJzdENoaWxkKCJDcmVhdHVyZUJsb2JtYW4iKSB0aGVuCgkJ" ..
+"bG9jYWwgYmxvYiA9IGJsb2JGb2xkZXIuQ3JlYXR1cmVCbG9ibWFuCgkJLS0gRmlyZSBzZXJ2ZXItc2lkZSBkZXN0cm95IHJlbW90ZSBzbyBpdCBmdWxseSBy" ..
+"ZW1vdmVzIHNlcnZlci1zaWRlCgkJcGNhbGwoZnVuY3Rpb24oKQoJCQlwY2FsbChmdW5jdGlvbigpIFJlcGxpY2F0ZWRTdG9yYWdlLk1lbnVUb3lzLkRlc3Ry" ..
+"b3lUb3k6RmlyZVNlcnZlcihibG9iKSBlbmQpCgkJZW5kKQoJCXRhc2sud2FpdCgwLjEpCgkJLS0gRmFsbGJhY2sgbG9jYWwgZGVzdHJveSBpbiBjYXNlIHJl" ..
+"bW90ZSBkaWRuJ3Qgd29yawoJCWlmIGJsb2IgYW5kIGJsb2IuUGFyZW50IHRoZW4KCQkJYmxvYjpEZXN0cm95KCkKCQllbmQKCWVuZAplbmQKbG9jYWwgYW50" ..
+"aUd1Y2NpQ29ubmVjdGlvblRyYWluCmxvY2FsIHNhZmVQb3NpdGlvblRyYWluCmxvY2FsIHJlc3RvcmVGcmFtZXNUcmFpbiA9IDAKbG9jYWwgZnVuY3Rpb24g" ..
+"c3RhcnRBbnRpR3VjY2lUcmFpbigpCglsb2NhbCBjaGFyYWN0ZXIgPSBQbGF5ZXIuQ2hhcmFjdGVyIG9yIFBsYXllci5DaGFyYWN0ZXJBZGRlZDpXYWl0KCkK" ..
+"CWxvY2FsIGh1bWFub2lkID0gY2hhcmFjdGVyOldhaXRGb3JDaGlsZCgiSHVtYW5vaWQiLCA1KQoJbG9jYWwgcm9vdFBhcnQgPSBjaGFyYWN0ZXI6V2FpdEZv" ..
+"ckNoaWxkKCJIdW1hbm9pZFJvb3RQYXJ0IiwgNSkKCXNhZmVQb3NpdGlvblRyYWluID0gcm9vdFBhcnQuUG9zaXRpb24KCWxvY2FsIGZvbGRlciA9ICh3b3Jr" ..
+"c3BhY2U6RmluZEZpcnN0Q2hpbGQoIk1hcCIpIGFuZCB3b3Jrc3BhY2UuTWFwOkZpbmRGaXJzdENoaWxkKCJBbHdheXNIZXJlVHdlZW5lZE9iamVjdHMiKSkK" ..
+"CWxvY2FsIHRyYWluID0gZm9sZGVyIGFuZCBmb2xkZXI6RmluZEZpcnN0Q2hpbGQoIlRyYWluIikKCWxvY2FsIHNlYXQKCWlmIHRyYWluIHRoZW4KCQlmb3Ig" ..
+"XywgZCBpbiBpcGFpcnModHJhaW46R2V0RGVzY2VuZGFudHMoKSkgZG8KCQkJaWYgZDpJc0EoIlNlYXQiKSB0aGVuCgkJCQlzZWF0ID0gZAoJCQkJYnJlYWsK" ..
+"CQkJZW5kCgkJZW5kCgllbmQKCWlmIHNlYXQgdGhlbgoJCXJvb3RQYXJ0LkNGcmFtZSA9IHNlYXQuQ0ZyYW1lICsgVmVjdG9yMy5uZXcoMCwgMiwgMCkKCQlz" ..
+"ZWF0OlNpdChodW1hbm9pZCkKCWVuZAoJaHVtYW5vaWQ6R2V0UHJvcGVydHlDaGFuZ2VkU2lnbmFsKCJKdW1wIik6Q29ubmVjdChmdW5jdGlvbigpCgkJaWYg" ..
+"aHVtYW5vaWQuSnVtcCBhbmQgaHVtYW5vaWQuU2l0IHRoZW4KCQkJcmVzdG9yZUZyYW1lc1RyYWluID0gMTUKCQkJc2FmZVBvc2l0aW9uVHJhaW4gPSByb290" ..
+"UGFydC5Qb3NpdGlvbgoJCWVuZAoJZW5kKQoJaWYgYW50aUd1Y2NpQ29ubmVjdGlvblRyYWluIHRoZW4KCQlhbnRpR3VjY2lDb25uZWN0aW9uVHJhaW46RGlz" ..
+"Y29ubmVjdCgpCgllbmQKCWFudGlHdWNjaUNvbm5lY3Rpb25UcmFpbiA9IFIuSGVhcnRiZWF0OkNvbm5lY3QoZnVuY3Rpb24oKQoJCWlmIG5vdCByb290UGFy" ..
+"dCBvciBub3QgaHVtYW5vaWQgdGhlbgoJCQlyZXR1cm4KCQllbmQKCQlSZXBsaWNhdGVkU3RvcmFnZS5DaGFyYWN0ZXJFdmVudHMuUmFnZG9sbFJlbW90ZTpG" ..
+"aXJlU2VydmVyKHJvb3RQYXJ0LCAwKQoJCWlmIHJlc3RvcmVGcmFtZXNUcmFpbiA+IDAgdGhlbgoJCQlyb290UGFydC5DRnJhbWUgPSBDRnJhbWUubmV3KHNh" ..
+"ZmVQb3NpdGlvblRyYWluKQoJCQlyZXN0b3JlRnJhbWVzVHJhaW4gPSByZXN0b3JlRnJhbWVzVHJhaW4gLSAxCgkJZW5kCgllbmQpCgl0YXNrLnNwYXduKGZ1" ..
+"bmN0aW9uKCkKCQl3aGlsZSBodW1hbm9pZC5TaXQgZG8KCQkJdGFzay53YWl0KDEpCgkJZW5kCgkJdGFzay53YWl0KDAuNSkKCQlyb290UGFydC5DRnJhbWUg" ..
+"PSBDRnJhbWUubmV3KHNhZmVQb3NpdGlvblRyYWluKQoJZW5kKQplbmQKbG9jYWwgZnVuY3Rpb24gc3RvcEFudGlHdWNjaVRyYWluKCkKCWlmIGFudGlHdWNj" ..
+"aUNvbm5lY3Rpb25UcmFpbiB0aGVuCgkJYW50aUd1Y2NpQ29ubmVjdGlvblRyYWluOkRpc2Nvbm5lY3QoKQoJCWFudGlHdWNjaUNvbm5lY3Rpb25UcmFpbiA9" ..
+"IG5pbAoJZW5kCglsb2NhbCB0cmFpbkZvbGRlciA9ICh3b3Jrc3BhY2U6RmluZEZpcnN0Q2hpbGQoIk1hcCIpIGFuZCB3b3Jrc3BhY2UuTWFwOkZpbmRGaXJz" ..
+"dENoaWxkKCJBbHdheXNIZXJlVHdlZW5lZE9iamVjdHMiKSkKCWlmIHRyYWluRm9sZGVyIGFuZCB0cmFpbkZvbGRlcjpGaW5kRmlyc3RDaGlsZCgiVHJhaW4i" ..
+"KSB0aGVuCgkJUmVzZXRQbGF5ZXIoZ2FtZS5QbGF5ZXJzLkxvY2FsUGxheWVyKQoJZW5kCmVuZAoKbG9jYWwgYW50aUdyYWJFeHBsb3Npb25Db25uLCBhbnRp" ..
+"R3JhYkhlbGRDb25uLCBhbnRpR3JhYlN0cnVnZ2xlQ29ubiwgYW50aUdyYWJIdW1Db25uLCBhbnRpR3JhYkFuY2hvckNvbm4KbG9jYWwgYW50aUdyYWJSb290" ..
+"Q0YsIGFudGlHcmFiUm9vdFBvcywgYW50aUdyYWJIYXJkRnJlZXplID0gbmlsLCBuaWwsIGZhbHNlCmxvY2FsIGZ1bmN0aW9uIGFudGlHcmFiVW5mcmVlemUo" ..
+"Y2hhcikKCWxvY2FsIGhycCA9IGNoYXIgYW5kIGNoYXI6RmluZEZpcnN0Q2hpbGQoIkh1bWFub2lkUm9vdFBhcnQiKQoJaWYgaHJwIHRoZW4KCQlocnAuQW5j" ..
+"aG9yZWQgPSBmYWxzZQoJCWlmIGhycDpGaW5kRmlyc3RDaGlsZCgiRnJlZXplSm9pbnQiKSB0aGVuCgkJCWhycC5GcmVlemVKb2ludDpEZXN0cm95KCkKCQll" ..
+"bmQKCWVuZAoJYW50aUdyYWJIYXJkRnJlZXplID0gZmFsc2UKCWlmIGFudGlHcmFiQW5jaG9yQ29ubiB0aGVuCgkJYW50aUdyYWJBbmNob3JDb25uOkRpc2Nv" ..
+"bm5lY3QoKQoJCWFudGlHcmFiQW5jaG9yQ29ubiA9IG5pbAoJZW5kCmVuZApsb2NhbCBmdW5jdGlvbiBhbnRpR3JhYkZyZWV6ZUluUGxhY2UoY2hhcikKCWxv" ..
+"Y2FsIGhycCA9IGNoYXIgYW5kIGNoYXI6RmluZEZpcnN0Q2hpbGQoIkh1bWFub2lkUm9vdFBhcnQiKQoJaWYgbm90IGhycCB0aGVuCgkJcmV0dXJuCgllbmQK" ..
+"CWFudGlHcmFiUm9vdENGID0gaHJwLkNGcmFtZQoJYW50aUdyYWJSb290UG9zID0gaHJwLlBvc2l0aW9uCglhbnRpR3JhYkhhcmRGcmVlemUgPSB0cnVlCglp" ..
+"ZiBub3QgaHJwOkZpbmRGaXJzdENoaWxkKCJGcmVlemVKb2ludCIpIHRoZW4KCQlsb2NhbCBhbGlnbiA9IEluc3RhbmNlLm5ldygiQWxpZ25Qb3NpdGlvbiIp" ..
+"CgkJYWxpZ24uTmFtZSA9ICJGcmVlemVKb2ludCIKCQlhbGlnbi5Nb2RlID0gRW51bS5Qb3NpdGlvbkFsaWdubWVudE1vZGUuT25lQXR0YWNobWVudAoJCWFs" ..
+"aWduLk1heEZvcmNlID0gMWU2CgkJYWxpZ24uTWF4VmVsb2NpdHkgPSAwCgkJYWxpZ24uUmVzcG9uc2l2ZW5lc3MgPSAyMDAKCQlsb2NhbCBhdHQgPSBJbnN0" ..
+"YW5jZS5uZXcoIkF0dGFjaG1lbnQiLCBocnApCgkJYWxpZ24uQXR0YWNobWVudDAgPSBhdHQKCQlhbGlnbi5Qb3NpdGlvbiA9IGFudGlHcmFiUm9vdFBvcwoJ" ..
+"CWFsaWduLlBhcmVudCA9IGhycAoJZW5kCglhbnRpR3JhYkFuY2hvckNvbm4gPSBSLkhlYXJ0YmVhdDpDb25uZWN0KGZ1bmN0aW9uKCkKCQlpZiBhbnRpR3Jh" ..
+"YkhhcmRGcmVlemUgYW5kIGhycCB0aGVuCgkJCWhycC5Bc3NlbWJseUxpbmVhclZlbG9jaXR5ID0gVmVjdG9yMy56ZXJvCgkJCWhycC5Bc3NlbWJseUFuZ3Vs" ..
+"YXJWZWxvY2l0eSA9IFZlY3RvcjMuemVybwoJCQlocnAuQ0ZyYW1lID0gYW50aUdyYWJSb290Q0YKCQllbmQKCWVuZCkKZW5kCmxvY2FsIGZ1bmN0aW9uIGFu" ..
+"dGlHcmFiUmVjb25uZWN0KCkKCWxvY2FsIGNoYXIgPSBQbGF5ZXIuQ2hhcmFjdGVyIG9yIFBsYXllci5DaGFyYWN0ZXJBZGRlZDpXYWl0KCkKCWxvY2FsIGh1" ..
+"bSA9IGNoYXI6V2FpdEZvckNoaWxkKCJIdW1hbm9pZCIsIDUpCglsb2NhbCBocnAgPSBjaGFyOldhaXRGb3JDaGlsZCgiSHVtYW5vaWRSb290UGFydCIsIDUp" ..
+"Cglsb2NhbCBmcCA9IGhycDpGaW5kRmlyc3RDaGlsZCgiRmlyZVBsYXllclBhcnQiKQoJaWYgZnAgdGhlbgoJCWZwOkRlc3Ryb3koKQoJZW5kCglpZiBhbnRp" ..
+"R3JhYkh1bUNvbm4gdGhlbgoJCWFudGlHcmFiSHVtQ29ubjpEaXNjb25uZWN0KCkKCWVuZAoJYW50aUdyYWJIdW1Db25uID0gaHVtLkNoYW5nZWQ6Q29ubmVj" ..
+"dChmdW5jdGlvbihwKQoJCWlmIHAgPT0gIlNpdCIgYW5kIGh1bS5TaXQgdGhlbgoJCQlpZiBub3QgKGh1bS5TZWF0UGFydCBhbmQgdG9zdHJpbmcoaHVtLlNl" ..
+"YXRQYXJ0LlBhcmVudCkgPT0gIkNyZWF0dXJlQmxvYm1hbiIpIHRoZW4KCQkJCWh1bTpTZXRTdGF0ZUVuYWJsZWQoRW51bS5IdW1hbm9pZFN0YXRlVHlwZS5K" ..
+"dW1waW5nLCB0cnVlKQoJCQkJaHVtLlNpdCA9IGZhbHNlCgkJCWVuZAoJCWVuZAoJZW5kKQplbmQKZG8KICAgIGxvY2FsIFBsYXllcnMgPSBnYW1lOkdldFNl" ..
+"cnZpY2UoIlBsYXllcnMiKQogICAgbG9jYWwgUmVwbGljYXRlZFN0b3JhZ2UgPSBnYW1lOkdldFNlcnZpY2UoIlJlcGxpY2F0ZWRTdG9yYWdlIikKICAgIGxv" ..
+"Y2FsIFJ1blNlcnZpY2UgPSBnYW1lOkdldFNlcnZpY2UoIlJ1blNlcnZpY2UiKQogICAgbG9jYWwgQ29udGV4dEFjdGlvblNlcnZpY2UgPSBnYW1lOkdldFNl" ..
+"cnZpY2UoIkNvbnRleHRBY3Rpb25TZXJ2aWNlIikKICAgIGxvY2FsIExvY2FsUGxheWVyID0gUGxheWVycy5Mb2NhbFBsYXllcgoKICAgIC0tIExvY2FsaXpl" ..
+"ZCBzdGF0ZSBtYW5hZ2VtZW50IChyZXBsYWNlcyBnZXRnZW52IGFuZCBBQ0dFKQogICAgbG9jYWwgYW50aUdyYWJBY3RpdmUgPSBmYWxzZQogICAgbG9jYWwg" ..
+"YW50aUdyYWJDb25uZWN0aW9uID0gbmlsCiAgICBsb2NhbCBzcGF3blRpY2sgPSBuaWwKCiAgICBEZWZlbnNlR3JvdXA6Q3JlYXRlVG9nZ2xlKHsKICAgICAg" ..
+"ICBOYW1lID0gIk5vLVNpdCBHdWNjaSAoQW50aS1HcmFiKSIsCiAgICAgICAgRmxhZyA9ICJTZWF0bGVzc0d1Y2NpQW50aUdyYWIiLAogICAgICAgIERlZmF1" ..
+"bHQgPSBmYWxzZSwKICAgICAgICBDYWxsYmFjayA9IGZ1bmN0aW9uKFZhbHVlKQogICAgICAgICAgICBpZiBTZXRUb2dnbGVTdGF0ZSB0aGVuIFNldFRvZ2ds" ..
+"ZVN0YXRlKCJTZWF0bGVzc0d1Y2NpQW50aUdyYWIiLCBWYWx1ZSkgZW5kCiAgICAgICAgICAgIGFudGlHcmFiQWN0aXZlID0gVmFsdWUKCiAgICAgICAgICAg" ..
+"IGlmIFZhbHVlIHRoZW4KICAgICAgICAgICAgICAgIGlmIG5vdCBhbnRpR3JhYkNvbm5lY3Rpb24gdGhlbgogICAgICAgICAgICAgICAgICAgIGFudGlHcmFi" ..
+"Q29ubmVjdGlvbiA9IFJ1blNlcnZpY2UuUmVuZGVyU3RlcHBlZDpDb25uZWN0KGZ1bmN0aW9uKCkKICAgICAgICAgICAgICAgICAgICAgICAgaWYgbm90IGFu" ..
+"dGlHcmFiQWN0aXZlIHRoZW4gcmV0dXJuIGVuZAogICAgICAgICAgICAgICAgICAgICAgICAKICAgICAgICAgICAgICAgICAgICAgICAgbG9jYWwgY2hhciA9" ..
+"IExvY2FsUGxheWVyLkNoYXJhY3RlcgogICAgICAgICAgICAgICAgICAgICAgICBpZiBub3QgY2hhciB0aGVuIHJldHVybiBlbmQKCiAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgIGxvY2FsIGh1bSA9IGNoYXI6RmluZEZpcnN0Q2hpbGQoIkh1bWFub2lkIikKICAgICAgICAgICAgICAgICAgICAgICAgbG9jYWwgcm9vdCA9" ..
+"IGNoYXI6RmluZEZpcnN0Q2hpbGQoIkh1bWFub2lkUm9vdFBhcnQiKQogICAgICAgICAgICAgICAgICAgICAgICBsb2NhbCBteVRveXMgPSB3b3Jrc3BhY2U6" ..
+"RmluZEZpcnN0Q2hpbGQoTG9jYWxQbGF5ZXIuTmFtZSAuLiAiU3Bhd25lZEluVG95cyIpCiAgICAgICAgICAgICAgICAgICAgICAgIGxvY2FsIG9jYXJpbmEg" ..
+"PSBteVRveXMgYW5kIG15VG95czpGaW5kRmlyc3RDaGlsZCgiSW5zdHJ1bWVudFdvb2R3aW5kT2NhcmluYSIpCiAgICAgICAgICAgICAgICAgICAgICAgIAog" ..
+"ICAgICAgICAgICAgICAgICAgICAgICBpZiBvY2FyaW5hIHRoZW4KICAgICAgICAgICAgICAgICAgICAgICAgICAgIC0tIENoZWNrIGlmIHdlIGFyZSBjdXJy" ..
+"ZW50bHkgYmVpbmcgZ3JhYmJlZAogICAgICAgICAgICAgICAgICAgICAgICAgICAgZm9yIF8sIHBydCBpbiBpcGFpcnMoY2hhcjpHZXRDaGlsZHJlbigpKSBk" ..
+"bwogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGxvY2FsIG93bmVyID0gcHJ0OkZpbmRGaXJzdENoaWxkKCJQYXJ0T3duZXIiKQogICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgIGlmIG93bmVyIGFuZCBvd25lci5WYWx1ZSB+PSAiIiB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgIGxvY2FsIGhvbGRQYXJ0ID0gb2NhcmluYTpGaW5kRmlyc3RDaGlsZCgiSG9sZFBhcnQiKQogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICBsb2NhbCBob2xkRnVuYyA9IGhvbGRQYXJ0IGFuZCBob2xkUGFydDpGaW5kRmlyc3RDaGlsZCgiSG9sZEl0ZW1SZW1vdGVGdW5jdGlvbiIpCiAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICAgIAogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBpZiBob2xkRnVuYyB0aGVuCiAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICB0YXNrLnNwYXduKGZ1bmN0aW9uKCkKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICBwY2FsbChmdW5jdGlvbigpIGhvbGRGdW5jOkludm9rZVNlcnZlcihvY2FyaW5hLCBjaGFyKSBlbmQpCiAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICBlbmQpCgogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgbG9jYWwgbWVudVRveXMgPSBSZXBsaWNhdGVk" ..
+"U3RvcmFnZTpGaW5kRmlyc3RDaGlsZCgiTWVudVRveXMiKQogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgbG9jYWwgZGVzdHJveVRv" ..
+"eSA9IG1lbnVUb3lzIGFuZCBtZW51VG95czpGaW5kRmlyc3RDaGlsZCgiRGVzdHJveVRveSIpCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICBpZiBkZXN0cm95VG95IHRoZW4KICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBwY2FsbChmdW5jdGlvbigpIGRlc3Ry" ..
+"b3lUb3k6RmlyZVNlcnZlcihvY2FyaW5hKSBlbmQpCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgIAogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgaWYgaHVtIHRoZW4KICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBodW06U2V0U3RhdGVFbmFibGVkKEVudW0uSHVtYW5vaWRTdGF0ZVR5cGUuSnVtcGluZywgdHJ1ZSkK" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBodW0uQXV0b1JvdGF0ZSA9IHRydWUKICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICBpZiBodW0uU2l0IHRoZW4KICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgaHVtLlNp" ..
+"dCA9IGZhbHNlCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICBlbmQKCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBwY2FsbChmdW5jdGlvbigpCiAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgQ29udGV4dEFjdGlvblNlcnZpY2U6VW5iaW5kQWN0aW9uKCJFc2NhcGUiKQogICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgIENvbnRleHRBY3Rpb25TZXJ2aWNlOlVuYmluZEFjdGlvbigiSnVtcFJlbW92ZXIiKQogICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgZW5kKQogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgCiAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICBvd25lci5WYWx1ZSA9ICIiCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICAgICAgICAgIGVsc2UKICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgIC0tIFNwYXduIGxvZ2ljIGlmIE9jYXJpbmEgZG9lc24ndCBleGlzdAogICAgICAgICAgICAgICAgICAgICAgICAgICAgbG9j" ..
+"YWwgY2FuU3Bhd24gPSBMb2NhbFBsYXllcjpGaW5kRmlyc3RDaGlsZCgiQ2FuU3Bhd25Ub3kiKQogICAgICAgICAgICAgICAgICAgICAgICAgICAgaWYgY2Fu" ..
+"U3Bhd24gYW5kIGNhblNwYXduLlZhbHVlIGFuZCBub3Qgc3Bhd25UaWNrIHRoZW4KICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBzcGF3blRpY2sg" ..
+"PSB0aWNrKCkKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICB0YXNrLnNwYXduKGZ1bmN0aW9uKCkKICAgICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgbG9jYWwgbWVudVRveXMgPSBSZXBsaWNhdGVkU3RvcmFnZTpGaW5kRmlyc3RDaGlsZCgiTWVudVRveXMiKQogICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICBsb2NhbCBzcGF3bkZ1bmMgPSBtZW51VG95cyBhbmQgbWVudVRveXM6RmluZEZpcnN0Q2hpbGQoIlNwYXduVG95UmVtb3RlRnVu" ..
+"Y3Rpb24iKQogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBpZiBzcGF3bkZ1bmMgdGhlbgogICAgICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgcGNhbGwoZnVuY3Rpb24oKQogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIHNwYXduRnVuYzpJbnZva2VT" ..
+"ZXJ2ZXIoCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICJJbnN0cnVtZW50V29vZHdpbmRPY2FyaW5hIiwKICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgQ0ZyYW1lLm5ldygxZTUsIDFlNSwgMWU1KSwKICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICAgVmVjdG9yMy56ZXJvCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgKQogICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgZW5kKQogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICBlbmQpCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBlbHNlaWYgc3Bhd25UaWNrIGFuZCB0aWNrKCkgLSBzcGF3" ..
+"blRpY2sgPiAxIGFuZCBub3QgKG15VG95cyBhbmQgbXlUb3lzOkZpbmRGaXJzdENoaWxkKCJJbnN0cnVtZW50V29vZHdpbmRPY2FyaW5hIikpIHRoZW4KICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICAgICBzcGF3blRpY2sgPSBuaWwKICAgICAgICAgICAgICAgICAgICAgICAgICAgIGVuZAoKICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgIC0tIEdyYWIgZXNjYXBlIGZhbGxiYWNrCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBsb2NhbCBncmFiYmVkID0gZmFsc2UK" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICAgIGZvciBfLCBwcnQgaW4gaXBhaXJzKGNoYXI6R2V0Q2hpbGRyZW4oKSkgZG8KICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICBsb2NhbCBvd25lciA9IHBydDpGaW5kRmlyc3RDaGlsZCgiUGFydE93bmVyIikKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICBpZiBvd25lciBhbmQgb3duZXIuVmFsdWUgfj0gIiIgdGhlbgogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBncmFiYmVkID0gdHJ1ZQog" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBicmVhawogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgZW5kCgogICAgICAgICAgICAgICAgICAgICAgICAgICAgaWYgZ3JhYmJlZCB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgbG9jYWwgY2hhckV2ZW50cyA9IFJlcGxpY2F0ZWRTdG9yYWdlOkZpbmRGaXJzdENoaWxkKCJDaGFyYWN0ZXJFdmVudHMiKQogICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgIGlmIGNoYXJFdmVudHMgdGhlbgogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBsb2NhbCBzdHJ1Z2dsZSA9" ..
+"IGNoYXJFdmVudHM6RmluZEZpcnN0Q2hpbGQoIlN0cnVnZ2xlIikKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgbG9jYWwgcmFnZG9sbFJl" ..
+"bW90ZSA9IGNoYXJFdmVudHM6RmluZEZpcnN0Q2hpbGQoIlJhZ2RvbGxSZW1vdGUiKQogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAKICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgaWYgc3RydWdnbGUgdGhlbiBwY2FsbChmdW5jdGlvbigpIHN0cnVnZ2xlOkZpcmVTZXJ2ZXIoTG9j" ..
+"YWxQbGF5ZXIpIGVuZCkgZW5kCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGlmIHJhZ2RvbGxSZW1vdGUgYW5kIHJvb3QgdGhlbiBwY2Fs" ..
+"bChmdW5jdGlvbigpIHJhZ2RvbGxSZW1vdGU6RmlyZVNlcnZlcihyb290LCAwKSBlbmQpIGVuZAogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGVu" ..
+"ZAogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIAogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGlmIGh1bSBhbmQgdHlwZShzdG9wT2Nh" ..
+"cmluYUFuaW0pID09ICJmdW5jdGlvbiIgdGhlbgogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBwY2FsbChzdG9wT2NhcmluYUFuaW0sIGh1" ..
+"bSkKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAgICAg" ..
+"ICAgICBlbmQKCiAgICAgICAgICAgICAgICAgICAgICAgIGlmIGh1bSBhbmQgdHlwZShzdG9wT2NhcmluYUFuaW0pID09ICJmdW5jdGlvbiIgdGhlbgogICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgcGNhbGwoc3RvcE9jYXJpbmFBbmltLCBodW0pCiAgICAgICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAg" ..
+"ICAgICAgICAgIGVuZCkKICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICBlbHNlCiAgICAgICAgICAgICAgICBpZiBhbnRpR3JhYkNvbm5lY3Rpb24g" ..
+"dGhlbgogICAgICAgICAgICAgICAgICAgIGFudGlHcmFiQ29ubmVjdGlvbjpEaXNjb25uZWN0KCkKICAgICAgICAgICAgICAgICAgICBhbnRpR3JhYkNvbm5l" ..
+"Y3Rpb24gPSBuaWwKICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICBlbmQKICAgICAgICBlbmQKICAgIH0pCmVuZApsb2NhbCBhdXRvU3RydWdnbGVD" ..
+"b25uID0gbmlsCmxvY2FsIEFudGlHcmFiRW5hYmxlZCA9IGZhbHNlCmxvY2FsIEhlbGRDb25uZWN0aW9uID0gbmlsCgpkbwogICAgbG9jYWwgUnVuU2Vydmlj" ..
+"ZSA9IGdhbWU6R2V0U2VydmljZSgiUnVuU2VydmljZSIpCiAgICBsb2NhbCBBbnRpR3JhYiA9IGZhbHNlCiAgICBsb2NhbCBBbnRpR3JhYlByb2MgPSBmYWxz" ..
+"ZQogICAgbG9jYWwgQUdXYWxrID0gZmFsc2UKICAgIGxvY2FsIENvbnMgPSB7fQogICAgCiAgICBsb2NhbCBmdW5jdGlvbiBEaXNjQWxsKCkKICAgICAgICBm" ..
+"b3IgaywgdiBpbiBwYWlycyhDb25zKSBkbwogICAgICAgICAgICBpZiB2IHRoZW4gdjpEaXNjb25uZWN0KCkgZW5kCiAgICAgICAgZW5kCiAgICAgICAgdGFi" ..
+"bGUuY2xlYXIoQ29ucykKICAgIGVuZAoKICAgIGxvY2FsIGZ1bmN0aW9uIEFwcGx5QW50aUdyYWIoY2hhcikKICAgICAgICBpZiBub3QgY2hhciBvciBub3Qg" ..
+"QW50aUdyYWIgdGhlbiByZXR1cm4gZW5kCiAgICAgICAgCiAgICAgICAgbG9jYWwgaHJwID0gY2hhcjpXYWl0Rm9yQ2hpbGQoIkh1bWFub2lkUm9vdFBhcnQi" ..
+"LCA1KQogICAgICAgIGxvY2FsIGh1bSA9IGNoYXI6V2FpdEZvckNoaWxkKCJIdW1hbm9pZCIsIDUpCiAgICAgICAgbG9jYWwgaGVhZCA9IGNoYXI6V2FpdEZv" ..
+"ckNoaWxkKCJIZWFkIiwgNSkKICAgICAgICBsb2NhbCB0b3JzbyA9IGNoYXI6V2FpdEZvckNoaWxkKCJUb3JzbyIsIDUpIG9yIGNoYXI6V2FpdEZvckNoaWxk" ..
+"KCJVcHBlclRvcnNvIiwgNSkKICAgICAgICBpZiBub3QgKGhycCBhbmQgaHVtIGFuZCBoZWFkIGFuZCB0b3JzbykgdGhlbiByZXR1cm4gZW5kCgogICAgICAg" ..
+"IGxvY2FsIGJlaW5nSGVsZCA9IGNoYXI6RmluZEZpcnN0Q2hpbGQoIkJlaW5nSGVsZCIpCiAgICAgICAgbG9jYWwgd2FzUmFnZG9sbGVkID0gZmFsc2UKCiAg" ..
+"ICAgICAgQ29uc1siQUdDRnJhbWVMaW1iaW5nIl0gPSBSdW5TZXJ2aWNlLkhlYXJ0YmVhdDpDb25uZWN0KGZ1bmN0aW9uKCkKICAgICAgICAgICAgbG9jYWwg" ..
+"cmFnZG9sbGVkID0gaHVtOkZpbmRGaXJzdENoaWxkKCJSYWdkb2xsZWQiKQogICAgICAgICAgICAKICAgICAgICAgICAgaWYgcmFnZG9sbGVkIGFuZCByYWdk" ..
+"b2xsZWQuVmFsdWUgdGhlbgogICAgICAgICAgICAgICAgd2FzUmFnZG9sbGVkID0gdHJ1ZQogICAgICAgICAgICAgICAgbG9jYWwgbGVmdEFybSA9IGNoYXI6" ..
+"RmluZEZpcnN0Q2hpbGQoIkxlZnQgQXJtIikKICAgICAgICAgICAgICAgIGxvY2FsIHJpZ2h0QXJtID0gY2hhcjpGaW5kRmlyc3RDaGlsZCgiUmlnaHQgQXJt" ..
+"IikKICAgICAgICAgICAgICAgIGxvY2FsIGxlZnRMZWcgPSBjaGFyOkZpbmRGaXJzdENoaWxkKCJMZWZ0IExlZyIpCiAgICAgICAgICAgICAgICBsb2NhbCBy" ..
+"aWdodExlZyA9IGNoYXI6RmluZEZpcnN0Q2hpbGQoIlJpZ2h0IExlZyIpCgogICAgICAgICAgICAgICAgaWYgbGVmdEFybSB0aGVuIGxlZnRBcm0uQ0ZyYW1l" ..
+"ID0gdG9yc28uQ0ZyYW1lICogQ0ZyYW1lLm5ldygtMS41LCAwLCAwKTsgbGVmdEFybS5DYW5Db2xsaWRlID0gZmFsc2UgZW5kCiAgICAgICAgICAgICAgICBp" ..
+"ZiByaWdodEFybSB0aGVuIHJpZ2h0QXJtLkNGcmFtZSA9IHRvcnNvLkNGcmFtZSAqIENGcmFtZS5uZXcoMS41LCAwLCAwKTsgcmlnaHRBcm0uQ2FuQ29sbGlk" ..
+"ZSA9IGZhbHNlIGVuZAogICAgICAgICAgICAgICAgaWYgbGVmdExlZyB0aGVuIGxlZnRMZWcuQ0ZyYW1lID0gdG9yc28uQ0ZyYW1lICogQ0ZyYW1lLm5ldygt" ..
+"MC41LCAtMiwgMCk7IGxlZnRMZWcuQ2FuQ29sbGlkZSA9IGZhbHNlIGVuZAogICAgICAgICAgICAgICAgaWYgcmlnaHRMZWcgdGhlbiByaWdodExlZy5DRnJh" ..
+"bWUgPSB0b3Jzby5DRnJhbWUgKiBDRnJhbWUubmV3KDAuNSwgLTIsIDApOyByaWdodExlZy5DYW5Db2xsaWRlID0gZmFsc2UgZW5kCiAgICAgICAgICAgIGVs" ..
+"c2VpZiB3YXNSYWdkb2xsZWQgdGhlbgogICAgICAgICAgICAgICAgd2FzUmFnZG9sbGVkID0gZmFsc2UKICAgICAgICAgICAgICAgIGxvY2FsIGxpbWJzID0g" ..
+"eyJMZWZ0IEFybSIsICJSaWdodCBBcm0iLCAiTGVmdCBMZWciLCAiUmlnaHQgTGVnIn0KICAgICAgICAgICAgICAgIGZvciBfLCBsaW1iTmFtZSBpbiBpcGFp" ..
+"cnMobGltYnMpIGRvCiAgICAgICAgICAgICAgICAgICAgbG9jYWwgbGltYiA9IGNoYXI6RmluZEZpcnN0Q2hpbGQobGltYk5hbWUpCiAgICAgICAgICAgICAg" ..
+"ICAgICAgaWYgbGltYiB0aGVuIGxpbWIuQ2FuQ29sbGlkZSA9IHRydWUgZW5kCiAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgZW5kCiAgICAgICAg" ..
+"ZW5kKQoKICAgICAgICBDb25zWyJBR0hlYWQiXSA9IGhlYWQuQ2hpbGRBZGRlZDpDb25uZWN0KGZ1bmN0aW9uKFBhcnRPd25lcikKICAgICAgICAgICAgaWYg" ..
+"UGFydE93bmVyLk5hbWUgPT0gIlBhcnRPd25lciIgdGhlbgogICAgICAgICAgICAgICAgaWYgbm90IEFudGlHcmFiUHJvYyB0aGVuCiAgICAgICAgICAgICAg" ..
+"ICAgICAgQW50aUdyYWJQcm9jID0gdHJ1ZQogICAgICAgICAgICAgICAgICAgIGh1bS5TaXQgPSBmYWxzZQogICAgICAgICAgICAgICAgICAgIAogICAgICAg" ..
+"ICAgICAgICAgICAgIHBjYWxsKGZ1bmN0aW9uKCkgU3RydWdnbGVFdmVudDpGaXJlU2VydmVyKFBsYXllcikgZW5kKQogICAgICAgICAgICAgICAgICAgIAog" ..
+"ICAgICAgICAgICAgICAgICAgIHRhc2suc3Bhd24oZnVuY3Rpb24oKSAKICAgICAgICAgICAgICAgICAgICAgICAgd2hpbGUgKGhlYWQgYW5kIGhlYWQ6Rmlu" ..
+"ZEZpcnN0Q2hpbGQoIlBhcnRPd25lciIpKSBvciAoYmVpbmdIZWxkIGFuZCBiZWluZ0hlbGQuVmFsdWUpIGRvCiAgICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICBwY2FsbChmdW5jdGlvbigpIFN0cnVnZ2xlRXZlbnQ6RmlyZVNlcnZlcihQbGF5ZXIpIGVuZCkKICAgICAgICAgICAgICAgICAgICAgICAgICAgIHBjYWxs" ..
+"KGZ1bmN0aW9uKCkgUmVwbGljYXRlZFN0b3JhZ2UuQ2hhcmFjdGVyRXZlbnRzLlJhZ2RvbGxSZW1vdGU6RmlyZVNlcnZlcihocnAsIDApIGVuZCkKICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgIHRhc2sud2FpdCgpCiAgICAgICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAgICAgIGVuZCkKICAg" ..
+"ICAgICAgICAgICAgICAgICAKICAgICAgICAgICAgICAgICAgICB0YXNrLnNwYXduKGZ1bmN0aW9uKCkKICAgICAgICAgICAgICAgICAgICAgICAgaHJwLkFu" ..
+"Y2hvcmVkID0gdHJ1ZQogICAgICAgICAgICAgICAgICAgICAgICBpZiBub3QgQUdXYWxrIHRoZW4KICAgICAgICAgICAgICAgICAgICAgICAgICAgIEFHV2Fs" ..
+"ayA9IHRydWUKICAgICAgICAgICAgICAgICAgICAgICAgICAgIHBjYWxsKGZ1bmN0aW9uKCkKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICB3aGls" ..
+"ZSAoaGVhZCBhbmQgaGVhZDpGaW5kRmlyc3RDaGlsZCgiUGFydE93bmVyIikpIG9yIChiZWluZ0hlbGQgYW5kIGJlaW5nSGVsZC5WYWx1ZSkgZG8KICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgaHJwLkNGcmFtZSA9IGhycC5DRnJhbWUgKyBodW0uTW92ZURpcmVjdGlvbiAqIDAuNDMKICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICAgdGFzay53YWl0KCkKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgIGVuZCkKICAgICAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICAgICAgICAgIGhycC5BbmNob3JlZCA9IGZhbHNl" ..
+"CiAgICAgICAgICAgICAgICAgICAgICAgIEFudGlHcmFiUHJvYyA9IGZhbHNlCiAgICAgICAgICAgICAgICAgICAgICAgIEFHV2FsayA9IGZhbHNlCiAgICAg" ..
+"ICAgICAgICAgICAgICAgZW5kKQogICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgIGVuZAogICAgICAgIGVuZCkKICAgICAgICAKICAgICAgICBsb2Nh" ..
+"bCB3ZWxkSFJQID0gaHJwOldhaXRGb3JDaGlsZCgiV2VsZEhSUCIsIDUpCiAgICAgICAgaWYgd2VsZEhSUCB0aGVuCiAgICAgICAgICAgIENvbnNbIkFHV2Vs" ..
+"ZCJdID0gd2VsZEhSUC5DaGFuZ2VkOkNvbm5lY3QoZnVuY3Rpb24oKQogICAgICAgICAgICAgICAgaWYgaHJwLldlbGRIUlAuRW5hYmxlZCB0aGVuCiAgICAg" ..
+"ICAgICAgICAgICAgICAgdGFzay5zcGF3bihmdW5jdGlvbigpCiAgICAgICAgICAgICAgICAgICAgICAgIHdoaWxlIGhycC5XZWxkSFJQLkVuYWJsZWQgYW5k" ..
+"IHRhc2sud2FpdCgpIGRvCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBodW0uU2l0ID0gZmFsc2UKICAgICAgICAgICAgICAgICAgICAgICAgICAgIGh1" ..
+"bS5BdXRvUm90YXRlID0gdHJ1ZQogICAgICAgICAgICAgICAgICAgICAgICAgICAgaHVtLkhpcEhlaWdodCA9IDAKICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgIHBjYWxsKGZ1bmN0aW9uKCkgaGVhZC5DRnJhbWUgPSBocnAuQ0ZyYW1lICsgVmVjdG9yMy5uZXcoMCwgMS4zNSwgMCkgZW5kKQogICAgICAgICAgICAg" ..
+"ICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgICAgICAgICAgaHVtLkhpcEhlaWdodCA9IDAKICAgICAgICAgICAgICAgICAgICBlbmQpCiAgICAgICAg" ..
+"ICAgICAgICBlbmQKICAgICAgICAgICAgZW5kKQogICAgICAgIGVuZAogICAgZW5kCgogICAgRGVmZW5zZUdyb3VwOkNyZWF0ZVRvZ2dsZSh7CiAgICAgICAg" ..
+"TmFtZSA9ICJBbnRpLUdyYWIgU3Ryb25nZXN0IiwKICAgICAgICBGbGFnID0gIkFudGlHcmFiIiwKICAgICAgICBEZWZhdWx0ID0gZmFsc2UsCiAgICAgICAg" ..
+"Q2FsbGJhY2sgPSBmdW5jdGlvbihWYWx1ZSkKICAgICAgICAgICAgQW50aUdyYWIgPSBWYWx1ZQogICAgICAgICAgICBEaXNjQWxsKCkKICAgICAgICAgICAg" ..
+"CiAgICAgICAgICAgIGlmIEFudGlHcmFiIHRoZW4KICAgICAgICAgICAgICAgIEFwcGx5QW50aUdyYWIoUGxheWVyLkNoYXJhY3RlcikKICAgICAgICAgICAg" ..
+"ICAgIENvbnNbIkFHQ2hhciJdID0gUGxheWVyLkNoYXJhY3RlckFkZGVkOkNvbm5lY3QoQXBwbHlBbnRpR3JhYikKICAgICAgICAgICAgZWxzZQogICAgICAg" ..
+"ICAgICAgICAgbG9jYWwgY2hhciA9IFBsYXllci5DaGFyYWN0ZXIKICAgICAgICAgICAgICAgIGlmIGNoYXIgdGhlbgogICAgICAgICAgICAgICAgICAgIGxv" ..
+"Y2FsIGhycCA9IGNoYXI6RmluZEZpcnN0Q2hpbGQoIkh1bWFub2lkUm9vdFBhcnQiKQogICAgICAgICAgICAgICAgICAgIGlmIGhycCB0aGVuIGhycC5BbmNo" ..
+"b3JlZCA9IGZhbHNlIGVuZAogICAgICAgICAgICAgICAgICAgIAogICAgICAgICAgICAgICAgICAgIGxvY2FsIGxpbWJzID0geyJMZWZ0IEFybSIsICJSaWdo" ..
+"dCBBcm0iLCAiTGVmdCBMZWciLCAiUmlnaHQgTGVnIn0KICAgICAgICAgICAgICAgICAgICBmb3IgXywgbGltYk5hbWUgaW4gaXBhaXJzKGxpbWJzKSBkbwog" ..
+"ICAgICAgICAgICAgICAgICAgICAgICBsb2NhbCBsaW1iID0gY2hhcjpGaW5kRmlyc3RDaGlsZChsaW1iTmFtZSkKICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"aWYgbGltYiB0aGVuIGxpbWIuQ2FuQ29sbGlkZSA9IHRydWUgZW5kCiAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICBlbmQKICAgICAg" ..
+"ICAgICAgZW5kCiAgICAgICAgZW5kCiAgICB9KQplbmQKClJ1blNlcnZpY2UgPSBnYW1lOkdldFNlcnZpY2UoJ1J1blNlcnZpY2UnKQpQbGF5ZXJzID0gZ2Ft" ..
+"ZTpHZXRTZXJ2aWNlKCdQbGF5ZXJzJykKUmVwbGljYXRlZFN0b3JhZ2UgPSBnYW1lOkdldFNlcnZpY2UoJ1JlcGxpY2F0ZWRTdG9yYWdlJykKbG9jYWwgX2R1" ..
+"bW15UmVtb3RlID0geyBGaXJlU2VydmVyID0gZnVuY3Rpb24oKSBlbmQsIEludm9rZVNlcnZlciA9IGZ1bmN0aW9uKCkgZW5kIH0KbG9jYWwgX21lbnVUb3lz" ..
+"ID0gUmVwbGljYXRlZFN0b3JhZ2U6RmluZEZpcnN0Q2hpbGQoIk1lbnVUb3lzIikKRGVzdHJveVRveSA9IChfbWVudVRveXMgYW5kIF9tZW51VG95czpGaW5k" ..
+"Rmlyc3RDaGlsZCgiRGVzdHJveVRveSIpKSBvciBfZHVtbXlSZW1vdGUKU3Bhd25Ub3lSZW1vdGVGdW5jdGlvbiA9IChfbWVudVRveXMgYW5kIF9tZW51VG95" ..
+"czpGaW5kRmlyc3RDaGlsZCgiU3Bhd25Ub3lSZW1vdGVGdW5jdGlvbiIpKSBvciBfZHVtbXlSZW1vdGUKR3JhYkV2ZW50cyA9IFJlcGxpY2F0ZWRTdG9yYWdl" ..
+"OkZpbmRGaXJzdENoaWxkKCJHcmFiRXZlbnRzIikKU2V0TmV0d29ya093bmVyID0gKEdyYWJFdmVudHMgYW5kIEdyYWJFdmVudHM6RmluZEZpcnN0Q2hpbGQo" ..
+"IlNldE5ldHdvcmtPd25lciIpKSBvciBfZHVtbXlSZW1vdGUKQ2hhcmFjdGVyRXZlbnRzID0gUmVwbGljYXRlZFN0b3JhZ2U6RmluZEZpcnN0Q2hpbGQoIkNo" ..
+"YXJhY3RlckV2ZW50cyIpClJhZ2RvbGxSZW1vdGUgPSAoQ2hhcmFjdGVyRXZlbnRzIGFuZCBDaGFyYWN0ZXJFdmVudHM6RmluZEZpcnN0Q2hpbGQoIlJhZ2Rv" ..
+"bGxSZW1vdGUiKSkgb3IgX2R1bW15UmVtb3RlCkdVRSA9IGZhbHNlCkdVVFlQRSA9ICdDcmVhdHVyZUJsb2JtYW4nCmluZXhpc3RhbmNlID0ge30KCmxvY2Fs" ..
+"IGl0bQpsb2NhbCBzcApsb2NhbCBzdgpsb2NhbCBodW1jb25uZWN0aW9uCmxvY2FsIExvY2FsUGxheWVyID0gZ2FtZS5QbGF5ZXJzLkxvY2FsUGxheWVyCgps" ..
+"b2NhbCBndWNjaVR5cGVzID0gewogICAgWydCbG9ibWFuJ10gPSAnQ3JlYXR1cmVCbG9ibWFuJywKICAgIFsnVHJhY3RvciddID0gJ1RyYWN0b3JHcmVlbics" ..
+"CiAgICBbJ1NhbnRhIFNsZWlnaCddID0gJ1NhbnRhU2xlaWdoJwp9Cgpsb2NhbCBzZWxlY3RlZEd1Y2NpVHlwZSA9ICdDcmVhdHVyZUJsb2JtYW4nCgpmdW5j" ..
+"dGlvbiBnZXRDaGFyUGFydHMoKQogICAgbG9jYWwgY2hhciA9IExvY2FsUGxheWVyLkNoYXJhY3RlcgogICAgaWYgbm90IGNoYXIgdGhlbgogICAgICAgIHJl" ..
+"dHVybiBuaWwsIG5pbAogICAgZW5kCiAgICByZXR1cm4gY2hhcjpGaW5kRmlyc3RDaGlsZCgnSHVtYW5vaWQnKSwgY2hhcjpGaW5kRmlyc3RDaGlsZCgnSHVt" ..
+"YW5vaWRSb290UGFydCcpCmVuZAoKaHVtLCBocnAgPSBnZXRDaGFyUGFydHMoKQoKbG9jYWwgY2hhcmFjdGVyQWRkZWRDb25uZWN0aW9uCmd1Y2NpUnVubmlu" ..
+"ZyA9IGZhbHNlCgpmdW5jdGlvbiBkaWRkbGUoKQogICAgaWYgaXRtIHRoZW4KICAgICAgICBmb3IgXywgcHJ0IGluIHBhaXJzKGl0bTpHZXRDaGlsZHJlbigp" ..
+"KWRvCiAgICAgICAgICAgIGlmIHBydDpJc0EoJ0Jhc2VQYXJ0JykgdGhlbgogICAgICAgICAgICAgICAgcHJ0LkNhbkNvbGxpZGUgPSBmYWxzZQogICAgICAg" ..
+"ICAgICBlbmQKICAgICAgICBlbmQKICAgIGVuZAogICAgaHJwLkNGcmFtZSA9IHNwCiAgICBocnAuQXNzZW1ibHlMaW5lYXJWZWxvY2l0eSA9IHN2CiAgICBo" ..
+"dW06R2V0UHJvcGVydHlDaGFuZ2VkU2lnbmFsKCdTZWF0UGFydCcpOk9uY2UoZGlkZGxlKQplbmQKCmZ1bmN0aW9uIGNoZWNrZ3JhYihwYXJ0KQogICAgcGNh" ..
+"bGwoZnVuY3Rpb24oKQogICAgICAgIFNldE5ldHdvcmtPd25lcjpGaXJlU2VydmVyKHBhcnQsIHBhcnQuQ0ZyYW1lKQogICAgZW5kKQplbmQKCmZ1bmN0aW9u" ..
+"IGd1Y2NpYmxvYigpCiAgICBpZiBndWNjaVJ1bm5pbmcgdGhlbgogICAgICAgIHJldHVybgogICAgZW5kCiAgICBndWNjaVJ1bm5pbmcgPSB0cnVlCgogICAg" ..
+"bG9jYWwgZ3VjY2lvbiA9IGZhbHNlCiAgICBsb2NhbCB0aWNreXRpY2t5ID0gdGljaygpCgogICAgd2hpbGUgR1VFIGRvCiAgICAgICAgaHVtLCBocnAgPSBn" ..
+"ZXRDaGFyUGFydHMoKQoKICAgICAgICBpZiBodW0gYW5kIGhycCB0aGVuCiAgICAgICAgICAgIGxvY2FsIGR0ID0gdGljaygpIC0gdGlja3l0aWNreQogICAg" ..
+"ICAgICAgICB0aWNreXRpY2t5ID0gdGljaygpCgogICAgICAgICAgICBpZiBpdG0gYW5kIGl0bTpGaW5kRmlyc3RDaGlsZCgnVmVoaWNsZVNlYXQnKSB0aGVu" ..
+"CiAgICAgICAgICAgICAgICBsb2NhbCBvY2N1cGFudCA9IGl0bS5WZWhpY2xlU2VhdC5PY2N1cGFudAogICAgICAgICAgICAgICAgaWYgb2NjdXBhbnQgYW5k" ..
+"IG9jY3VwYW50IH49IGh1bSB0aGVuCiAgICAgICAgICAgICAgICAgICAgdGFzay5zcGF3bihmdW5jdGlvbigpCiAgICAgICAgICAgICAgICAgICAgICAgIERl" ..
+"c3Ryb3lUb3k6RmlyZVNlcnZlcihpdG0pCiAgICAgICAgICAgICAgICAgICAgZW5kKQogICAgICAgICAgICAgICAgICAgIGl0bSA9IG5pbAogICAgICAgICAg" ..
+"ICAgICAgICAgIGd1Y2Npb24gPSBmYWxzZQogICAgICAgICAgICAgICAgICAgIGluZXhpc3RhbmNlID0ge30KICAgICAgICAgICAgICAgICAgICB0YXNrLndh" ..
+"aXQoMC4xKQogICAgICAgICAgICAgICAgICAgIGlmIExvY2FsUGxheWVyLkNhblNwYXduVG95LlZhbHVlIHRoZW4KICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"dGFzay5zcGF3bihmdW5jdGlvbigpCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBTcGF3blRveVJlbW90ZUZ1bmN0aW9uOkludm9rZVNlcnZlcihzZWxl" ..
+"Y3RlZEd1Y2NpVHlwZSwgaHJwLkNGcmFtZSAqIENGcmFtZS5uZXcoMCwgMTAwMDAwMDAwLCAxMCksIFZlY3RvcjMubmV3KDAsIDAsIDApKQogICAgICAgICAg" ..
+"ICAgICAgICAgICAgICBlbmQpCiAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICAgICAgdGFzay53YWl0KCkKICAgICAgICAgICAgICAg" ..
+"ICAgICBjb250aW51ZQogICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgIGVuZAoKICAgICAgICAgICAgaWYgaXRtIGFuZCBpdG0uUGFyZW50IGFuZCBu" ..
+"b3QgKChpdG06RmluZEZpcnN0Q2hpbGQoJ0h1bWFub2lkUm9vdFBhcnQnKSBvciBpdG06RmluZEZpcnN0Q2hpbGQoJ1NvdW5kUGFydCcpKSBhbmQgaXRtOkZp" ..
+"bmRGaXJzdENoaWxkKCdWZWhpY2xlU2VhdCcpIGFuZCAobm90IGl0bS5WZWhpY2xlU2VhdC5PY2N1cGFudCBvciBpdG0uVmVoaWNsZVNlYXQuT2NjdXBhbnQg" ..
+"fj0gaHVtKSBvciBpbmV4aXN0YW5jZVtpdG1dIDwgMSkgdGhlbgogICAgICAgICAgICAgICAgdGFzay5zcGF3bihmdW5jdGlvbigpCiAgICAgICAgICAgICAg" ..
+"ICAgICAgRGVzdHJveVRveTpGaXJlU2VydmVyKGl0bSkKICAgICAgICAgICAgICAgIGVuZCkKICAgICAgICAgICAgZWxzZQogICAgICAgICAgICAgICAgbG9j" ..
+"YWwgdG95Rm9sZGVyID0gd29ya3NwYWNlOkZpbmRGaXJzdENoaWxkKExvY2FsUGxheWVyLk5hbWUgLi4gJ1NwYXduZWRJblRveXMnKQogICAgICAgICAgICAg" ..
+"ICAgaXRtID0gdG95Rm9sZGVyIGFuZCB0b3lGb2xkZXI6RmluZEZpcnN0Q2hpbGQoc2VsZWN0ZWRHdWNjaVR5cGUpCiAgICAgICAgICAgIGVuZAoKICAgICAg" ..
+"ICAgICAgaWYgbm90IHNwIG9yIG5vdCBodW0uU2VhdFBhcnQgdGhlbgogICAgICAgICAgICAgICAgc3AgPSBocnAuQ0ZyYW1lCiAgICAgICAgICAgICAgICBz" ..
+"diA9IGhycC5Bc3NlbWJseUxpbmVhclZlbG9jaXR5CiAgICAgICAgICAgIGVuZAoKICAgICAgICAgICAgaWYgaHVtY29ubmVjdGlvbiB+PSBodW0gdGhlbgog" ..
+"ICAgICAgICAgICAgICAgaHVtY29ubmVjdGlvbiA9IGh1bQogICAgICAgICAgICAgICAgaHVtOkdldFByb3BlcnR5Q2hhbmdlZFNpZ25hbCgnU2VhdFBhcnQn" ..
+"KTpPbmNlKGRpZGRsZSkKICAgICAgICAgICAgZW5kCgogICAgICAgICAgICBsb2NhbCB3YWl0ID0gdHJ1ZQoKICAgICAgICAgICAgaWYgaXRtIHRoZW4KICAg" ..
+"ICAgICAgICAgICAgIGluZXhpc3RhbmNlW2l0bV0gPSAoaW5leGlzdGFuY2VbaXRtXSBvciAwKSArIGR0CgogICAgICAgICAgICAgICAgaWYgKGl0bTpGaW5k" ..
+"Rmlyc3RDaGlsZCgnSHVtYW5vaWRSb290UGFydCcpIG9yIGl0bTpGaW5kRmlyc3RDaGlsZCgnU291bmRQYXJ0JykpIGFuZCBpdG06RmluZEZpcnN0Q2hpbGQo" ..
+"J1ZlaGljbGVTZWF0JykgYW5kIChub3QgaXRtLlZlaGljbGVTZWF0Lk9jY3VwYW50IG9yIGl0bS5WZWhpY2xlU2VhdC5PY2N1cGFudCA9PSBodW0pIHRoZW4K" ..
+"ICAgICAgICAgICAgICAgICAgICBpZiBub3QgZ3VjY2lvbiB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAgIChpdG06RmluZEZpcnN0Q2hpbGQoJ0h1bWFu" ..
+"b2lkUm9vdFBhcnQnKSBvciBpdG06RmluZEZpcnN0Q2hpbGQoJ1NvdW5kUGFydCcpKS5Bc3NlbWJseUxpbmVhclZlbG9jaXR5ID0gVmVjdG9yMy5uZXcoMCwg" ..
+"MCwgMCkKICAgICAgICAgICAgICAgICAgICBlbmQKCiAgICAgICAgICAgICAgICAgICAgbG9jYWwgZGlkZHkgPSBpdG0uVmVoaWNsZVNlYXQKICAgICAgICAg" ..
+"ICAgICAgICAgICBkaWRkeS5QYXJlbnQgPSBuaWwKICAgICAgICAgICAgICAgICAgICBkaWRkeS5QYXJlbnQgPSBpdG0KCiAgICAgICAgICAgICAgICAgICAg" ..
+"aWYgbm90IGNoZWNrZ3JhYihpdG0pIGFuZCAoaHJwLkNGcmFtZS5Qb3NpdGlvbiAtIChpdG06RmluZEZpcnN0Q2hpbGQoJ0h1bWFub2lkUm9vdFBhcnQnKSBv" ..
+"ciBpdG06RmluZEZpcnN0Q2hpbGQoJ1NvdW5kUGFydCcpKS5DRnJhbWUuUG9zaXRpb24pLk1hZ25pdHVkZSA8IDI4IHRoZW4KICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgZm9yIF8sIHBydCBpbiBwYWlycyhpdG06R2V0Q2hpbGRyZW4oKSlkbwogICAgICAgICAgICAgICAgICAgICAgICAgICAgaWYgcHJ0OklzQSgnQmFz" ..
+"ZVBhcnQnKSBhbmQgcHJ0LkNhblF1ZXJ5IHRoZW4KICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBTZXROZXR3b3JrT3duZXI6RmlyZVNlcnZlcihw" ..
+"cnQsIENGcmFtZS5sb29rQXQoaHJwLkNGcmFtZS5Qb3NpdGlvbiwgcHJ0LkNGcmFtZS5Qb3NpdGlvbikpCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBl" ..
+"bmQKICAgICAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICAgICAgZW5kCgogICAgICAgICAgICAgICAgICAgIGlmIG5vdCBodW0uU2Vh" ..
+"dFBhcnQgdGhlbgogICAgICAgICAgICAgICAgICAgICAgICBodW0uU2l0ID0gZmFsc2UKICAgICAgICAgICAgICAgICAgICBlbHNlCiAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgIHdhaXQgPSBmYWxzZQogICAgICAgICAgICAgICAgICAgICAgICB0YXNrLndhaXQoKQogICAgICAgICAgICAgICAgICAgIGVuZAoKICAgICAg" ..
+"ICAgICAgICAgICAgICBpZiBocnAgYW5kIGh1bSBhbmQgKGl0bTpGaW5kRmlyc3RDaGlsZCgnSHVtYW5vaWRSb290UGFydCcpIG9yIGl0bTpGaW5kRmlyc3RD" ..
+"aGlsZCgnU291bmRQYXJ0JykpIGFuZCBpdG06RmluZEZpcnN0Q2hpbGQoJ1ZlaGljbGVTZWF0JykgYW5kIChub3QgaXRtLlZlaGljbGVTZWF0Lk9jY3VwYW50" ..
+"IG9yIGl0bS5WZWhpY2xlU2VhdC5PY2N1cGFudCA9PSBodW0pIHRoZW4KICAgICAgICAgICAgICAgICAgICAgICAgbG9jYWwgcmFnZG9sbGVkID0gaHVtOkZp" ..
+"bmRGaXJzdENoaWxkKCdSYWdkb2xsZWQnKQogICAgICAgICAgICAgICAgICAgICAgICBpZiByYWdkb2xsZWQgYW5kIHJhZ2RvbGxlZC5WYWx1ZSB0aGVuCiAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICBndWNjaW9uID0gZmFsc2UKICAgICAgICAgICAgICAgICAgICAgICAgZW5kCgogICAgICAgICAgICAgICAgICAg" ..
+"ICAgICBpZiBpdG0uVmVoaWNsZVNlYXQuT2NjdXBhbnQgPT0gaHVtIHRoZW4KICAgICAgICAgICAgICAgICAgICAgICAgICAgIGd1Y2Npb24gPSB0cnVlCiAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgIGVsc2VpZiBub3QgZ3VjY2lvbiB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAgICAgICB0YXNrLndhaXQoKQogICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgd2FpdCA9IGZhbHNlCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBpZiAoaXRtOkZpbmRGaXJzdENoaWxkKCdI" ..
+"dW1hbm9pZFJvb3RQYXJ0Jykgb3IgaXRtOkZpbmRGaXJzdENoaWxkKCdTb3VuZFBhcnQnKSkgYW5kIGl0bTpGaW5kRmlyc3RDaGlsZCgnVmVoaWNsZVNlYXQn" ..
+"KSBhbmQgKG5vdCBpdG0uVmVoaWNsZVNlYXQuT2NjdXBhbnQgb3IgaXRtLlZlaGljbGVTZWF0Lk9jY3VwYW50ID09IGh1bSkgdGhlbgogICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgIGxvY2FsIHJhZ2RvbGxlZDIgPSBodW06RmluZEZpcnN0Q2hpbGQoJ1JhZ2RvbGxlZCcpCiAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgaWYgbm90IHJhZ2RvbGxlZDIgb3Igbm90IHJhZ2RvbGxlZDIuVmFsdWUgdGhlbgogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICBpdG0uVmVoaWNsZVNlYXQ6U2l0KGh1bSkKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgUmFnZG9sbFJlbW90ZTpGaXJlU2VydmVy" ..
+"KGhycCwgMC4wMTYpCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgZW5kCgogICAgICAgICAgICAgICAgICAgICAgICBpZiBndWNjaW9uIHRoZW4KICAgICAgICAgICAgICAgICAgICAgICAgICAgIChp" ..
+"dG06RmluZEZpcnN0Q2hpbGQoJ0h1bWFub2lkUm9vdFBhcnQnKSBvciBpdG06RmluZEZpcnN0Q2hpbGQoJ1NvdW5kUGFydCcpKS5Bc3NlbWJseUxpbmVhclZl" ..
+"bG9jaXR5ID0gVmVjdG9yMy5uZXcoMCwgMWUxNSwgMCkKICAgICAgICAgICAgICAgICAgICAgICAgZWxzZQogICAgICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"aWYgaW5leGlzdGFuY2VbaXRtXSA+PSBnYW1lLlN0YXRzLk5ldHdvcmsuU2VydmVyU3RhdHNJdGVtWydEYXRhIFBpbmcnXTpHZXRWYWx1ZSgpIC8gMjUwIHRo" ..
+"ZW4KICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICB0YXNrLnNwYXduKGZ1bmN0aW9uKCkKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgRGVzdHJveVRveTpGaXJlU2VydmVyKGl0bSkKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBlbmQpCiAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgaHVtLlNpdCA9IHRydWUKICAgICAgICAgICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAg" ..
+"ICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgIGVsc2UKICAgICAgICAgICAgICAgICAgICBpZiBndWNjaW9uIHRoZW4KICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgaHVtLlNpdCA9IHRydWUKICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgICAgICBndWNjaW9uID0gZmFsc2UKICAgICAg" ..
+"ICAgICAgICAgICAgICBpZiBpbmV4aXN0YW5jZVtpdG1dID49IDEgdGhlbgogICAgICAgICAgICAgICAgICAgICAgICB0YXNrLnNwYXduKGZ1bmN0aW9uKCkK" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICAgIERlc3Ryb3lUb3k6RmlyZVNlcnZlcihpdG0pCiAgICAgICAgICAgICAgICAgICAgICAgIGVuZCkKICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgaWYgTG9jYWxQbGF5ZXIuQ2FuU3Bhd25Ub3kuVmFsdWUgdGhlbgogICAgICAgICAgICAgICAgICAgICAgICAgICAgdGFzay5z" ..
+"cGF3bihmdW5jdGlvbigpCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgU3Bhd25Ub3lSZW1vdGVGdW5jdGlvbjpJbnZva2VTZXJ2ZXIoc2VsZWN0" ..
+"ZWRHdWNjaVR5cGUsIGhycC5DRnJhbWUgKiBDRnJhbWUubmV3KDAsIDEwMDAwMDAwMCwgMTApLCBWZWN0b3IzLm5ldygwLCAwLCAwKSkKICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgIGVuZCkKICAgICAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICBl" ..
+"bmQKICAgICAgICAgICAgZWxzZQogICAgICAgICAgICAgICAgaWYgZ3VjY2lvbiB0aGVuCiAgICAgICAgICAgICAgICAgICAgZ3VjY2lvbiA9IGZhbHNlCiAg" ..
+"ICAgICAgICAgICAgICAgICAgaHVtLlNpdCA9IHRydWUKICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAgaWYgTG9jYWxQbGF5ZXIuQ2FuU3Bh" ..
+"d25Ub3kuVmFsdWUgdGhlbgogICAgICAgICAgICAgICAgICAgIHRhc2suc3Bhd24oZnVuY3Rpb24oKQogICAgICAgICAgICAgICAgICAgICAgICBTcGF3blRv" ..
+"eVJlbW90ZUZ1bmN0aW9uOkludm9rZVNlcnZlcihzZWxlY3RlZEd1Y2NpVHlwZSwgaHJwLkNGcmFtZSAqIENGcmFtZS5uZXcoMCwgMTAwMDAwMDAwLCAxMCks" ..
+"IFZlY3RvcjMubmV3KDAsIDAsIDApKQogICAgICAgICAgICAgICAgICAgIGVuZCkKICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICBlbmQKCiAgICAg" ..
+"ICAgICAgIGlmIHdhaXQgdGhlbgogICAgICAgICAgICAgICAgdGFzay53YWl0KCkKICAgICAgICAgICAgICAgIGh1bS5TaXQgPSBmYWxzZQogICAgICAgICAg" ..
+"ICBlbmQKICAgICAgICBlbHNlCiAgICAgICAgICAgIHRhc2sud2FpdCgpCiAgICAgICAgZW5kCiAgICBlbmQKICAgIGd1Y2NpUnVubmluZyA9IGZhbHNlCmVu" ..
+"ZAoKZnVuY3Rpb24gb25DaGFyYWN0ZXJBZGRlZChjaGFyKQogICAgaWYgbm90IEdVRSB0aGVuCiAgICAgICAgcmV0dXJuCiAgICBlbmQKICAgIGlmIGl0bSBh" ..
+"bmQgaXRtLlBhcmVudCB0aGVuCiAgICAgICAgdGFzay5zcGF3bihmdW5jdGlvbigpCiAgICAgICAgICAgIERlc3Ryb3lUb3k6RmlyZVNlcnZlcihpdG0pCiAg" ..
+"ICAgICAgZW5kKQogICAgZW5kCiAgICBpdG0gPSBuaWwKICAgIGluZXhpc3RhbmNlID0ge30KICAgIGh1bWNvbm5lY3Rpb24gPSBuaWwKICAgIHNwID0gbmls" ..
+"CiAgICBzdiA9IG5pbAogICAgZ3VjY2lSdW5uaW5nID0gZmFsc2UKCiAgICBjaGFyOldhaXRGb3JDaGlsZCgnSHVtYW5vaWQnLCAxMCkKICAgIGNoYXI6V2Fp" ..
+"dEZvckNoaWxkKCdIdW1hbm9pZFJvb3RQYXJ0JywgMTApCgogICAgaHVtLCBocnAgPSBnZXRDaGFyUGFydHMoKQogICAgdGFzay53YWl0KDAuNSkKICAgIHRh" ..
+"c2suc3Bhd24oZ3VjY2libG9iKQplbmQKCmlmIGNoYXJhY3RlckFkZGVkQ29ubmVjdGlvbiB0aGVuCiAgICBjaGFyYWN0ZXJBZGRlZENvbm5lY3Rpb246RGlz" ..
+"Y29ubmVjdCgpCmVuZAoKY2hhcmFjdGVyQWRkZWRDb25uZWN0aW9uID0gTG9jYWxQbGF5ZXIuQ2hhcmFjdGVyQWRkZWQ6Q29ubmVjdChvbkNoYXJhY3RlckFk" ..
+"ZGVkKQoKRGVmZW5zZUdyb3VwOkNyZWF0ZURyb3Bkb3duKHsKICAgIE5hbWUgPSAiR3VjY2kgVHlwZSIsCiAgICBJdGVtcyA9IHsiQmxvYm1hbiIsICJUcmFj" ..
+"dG9yIiwgIlNhbnRhIFNsZWlnaCJ9LAogICAgRGVmYXVsdCA9ICJCbG9ibWFuIiwKICAgIENhbGxiYWNrID0gZnVuY3Rpb24oVmFsdWUpCiAgICAgICAgc2Vs" ..
+"ZWN0ZWRHdWNjaVR5cGUgPSBndWNjaVR5cGVzW1ZhbHVlXSBvciAnQ3JlYXR1cmVCbG9ibWFuJwogICAgZW5kCn0pCgpEZWZlbnNlR3JvdXA6Q3JlYXRlVG9n" ..
+"Z2xlKHsKICAgIE5hbWUgPSAiW0d1Y2NpXSBBbnRpLUdyYWIiLAogICAgVG9vbHRpcCA9ICdOb2JvZHkgY2FuIHRvdWNoIHlvdScsCiAgICBEZWZhdWx0ID0g" ..
+"ZmFsc2UsCiAgICBDYWxsYmFjayA9IGZ1bmN0aW9uKFZhbHVlKQogICAgICAgIEdVRSA9IFZhbHVlCiAgICAgICAgaWYgVmFsdWUgdGhlbgogICAgICAgICAg" ..
+"ICB0YXNrLnNwYXduKGd1Y2NpYmxvYikKICAgICAgICBlbHNlCiAgICAgICAgICAgIGlmIGl0bSBhbmQgaXRtLlBhcmVudCB0aGVuCiAgICAgICAgICAgICAg" ..
+"ICB0YXNrLnNwYXduKGZ1bmN0aW9uKCkKICAgICAgICAgICAgICAgICAgICBEZXN0cm95VG95OkZpcmVTZXJ2ZXIoaXRtKQogICAgICAgICAgICAgICAgZW5k" ..
+"KQogICAgICAgICAgICBlbmQKICAgICAgICAgICAgaXRtID0gbmlsCiAgICAgICAgZW5kCiAgICBlbmQKfSkKCmxvY2FsIGF1dG9HdWNjaUFjdGl2ZVRyYWlu" ..
+"ID0gIGZhbHNlCkRlZmVuc2VHcm91cDpDcmVhdGVUb2dnbGUoewoJTmFtZSA9ICJBbnRpLUd1Y2NpIChUcmFpbikiLAogICAgICAgIEZsYWcgPSAiQW50aSBH" ..
+"dWNjaSAoVHJhaW4pIiwKCURlZmF1bHQgPSBmYWxzZSwKCUNhbGxiYWNrID0gZnVuY3Rpb24oVmFsdWUpCiAgICAgICAgU2V0VG9nZ2xlU3RhdGUoIkFudGkg" ..
+"R3VjY2kgKFRyYWluKSIsIFZhbHVlKQoJCWF1dG9HdWNjaUFjdGl2ZVRyYWluID0gVmFsdWUKCQlpZiBWYWx1ZSB0aGVuCgkJCXN0YXJ0QW50aUd1Y2NpVHJh" ..
+"aW4oKQoJCQlub3RpZnkoIlN5c3RlbSIsICJHdWNjaSBBY3RpdmUiLCAzKQoJCQl0YXNrLnNwYXduKGZ1bmN0aW9uKCkKCQkJCXdoaWxlIGF1dG9HdWNjaUFj" ..
+"dGl2ZVRyYWluIGRvCgkJCQkJbG9jYWwgdHJhaW5Gb2xkZXIgPSAod29ya3NwYWNlOkZpbmRGaXJzdENoaWxkKCJNYXAiKSBhbmQgd29ya3NwYWNlLk1hcDpG" ..
+"aW5kRmlyc3RDaGlsZCgiQWx3YXlzSGVyZVR3ZWVuZWRPYmplY3RzIikpCgkJCQkJbG9jYWwgdHJhaW5FeGlzdHMgPSB0cmFpbkZvbGRlciBhbmQgdHJhaW5G" ..
+"b2xkZXI6RmluZEZpcnN0Q2hpbGQoIlRyYWluIikKCQkJCQlpZiBub3QgdHJhaW5FeGlzdHMgdGhlbgoJCQkJCQlzdG9wQW50aUd1Y2NpVHJhaW4oKQoJCQkJ" ..
+"CQlub3RpZnkoIlN5c3RlbSIsICJUcmFpbiBpcyBnb25lIiwgMykKCQkJCQkJbG9jYWwgcmV0cmllcyA9IDAKCQkJCQkJcmVwZWF0CgkJCQkJCQl0YXNrLndh" ..
+"aXQoMC4yKQoJCQkJCQkJcmV0cmllcyA9IHJldHJpZXMgKyAxCgkJCQkJCQl0cmFpbkZvbGRlciA9ICh3b3Jrc3BhY2U6RmluZEZpcnN0Q2hpbGQoIk1hcCIp" ..
+"IGFuZCB3b3Jrc3BhY2UuTWFwOkZpbmRGaXJzdENoaWxkKCJBbHdheXNIZXJlVHdlZW5lZE9iamVjdHMiKSkKCQkJCQkJdW50aWwgKHRyYWluRm9sZGVyIGFu" ..
+"ZCB0cmFpbkZvbGRlcjpGaW5kRmlyc3RDaGlsZCgiVHJhaW4iKSkgb3IgcmV0cmllcyA+IDI1IG9yIG5vdCBhdXRvR3VjY2lBY3RpdmVUcmFpbgoJCQkJCQlp" ..
+"ZiBhdXRvR3VjY2lBY3RpdmVUcmFpbiBhbmQgdHJhaW5Gb2xkZXIgYW5kIHRyYWluRm9sZGVyOkZpbmRGaXJzdENoaWxkKCJUcmFpbiIpIHRoZW4KCQkJCQkJ" ..
+"CXN0YXJ0QW50aUd1Y2NpVHJhaW4oKQoJCQkJCQkJbm90aWZ5KCJTeXN0ZW0iLCAiVHJhaW4gaXMgYmFjayIsIDMpCgkJCQkJCWVuZAoJCQkJCWVuZAoJCQkJ" ..
+"CXRhc2sud2FpdCgwLjUpCgkJCQllbmQKCQkJZW5kKQoJCWVsc2UKCQkJYXV0b0d1Y2NpQWN0aXZlVHJhaW4gPSBmYWxzZQoJCQlzdG9wQW50aUd1Y2NpVHJh" ..
+"aW4oKQoJCQlub3RpZnkoIlN5c3RlbSIsICJUdXJuZWQgR3VjY2kgb2ZmIiwgMykKCQllbmQKCWVuZAp9KQoKLS0gQW50aSBSYWdkb2xsIChPbiBCbG9iKQpk" ..
+"bwogICAgbG9jYWwgQW50aVJhZ0Jsb2IgPSBmYWxzZQogICAgbG9jYWwgUmFnZG9sbGVkU2l0ID0gZmFsc2UKICAgIGxvY2FsIENvbnMgPSB7fQoKICAgIGxv" ..
+"Y2FsIGZ1bmN0aW9uIEFwcGx5QW50aVJhZ2RvbGwoY2hhcikKICAgICAgICBpZiBub3QgY2hhciBvciBub3QgQW50aVJhZ0Jsb2IgdGhlbiByZXR1cm4gZW5k" ..
+"CiAgICAgICAgCiAgICAgICAgbG9jYWwgaHVtID0gY2hhcjpXYWl0Rm9yQ2hpbGQoIkh1bWFub2lkIiwgNSkKICAgICAgICBsb2NhbCBIUlAgPSBjaGFyOldh" ..
+"aXRGb3JDaGlsZCgiSHVtYW5vaWRSb290UGFydCIsIDUpCiAgICAgICAgaWYgbm90IChodW0gYW5kIEhSUCkgdGhlbiByZXR1cm4gZW5kCiAgICAgICAgCiAg" ..
+"ICAgICAgaWYgQ29uc1siQVJTZWF0Il0gdGhlbiBDb25zWyJBUlNlYXQiXTpEaXNjb25uZWN0KCkgZW5kCiAgICAgICAgQ29uc1siQVJTZWF0Il0gPSBodW06" ..
+"R2V0UHJvcGVydHlDaGFuZ2VkU2lnbmFsKCJTZWF0UGFydCIpOkNvbm5lY3QoZnVuY3Rpb24oKQogICAgICAgICAgICBpZiBodW0uU2VhdFBhcnQgYW5kIGh1" ..
+"bS5TZWF0UGFydC5QYXJlbnQgYW5kIGh1bS5TZWF0UGFydC5QYXJlbnQuTmFtZSA9PSAiQ3JlYXR1cmVCbG9ibWFuIiBhbmQgbm90IFJhZ2RvbGxlZFNpdCB0" ..
+"aGVuCiAgICAgICAgICAgICAgICBSYWdkb2xsZWRTaXQgPSB0cnVlCiAgICAgICAgICAgICAgICBsb2NhbCBTZWF0ID0gaHVtLlNlYXRQYXJ0CiAgICAgICAg" ..
+"ICAgICAgICB3aGlsZSBub3QgaHVtLlNpdCBkbyB0YXNrLndhaXQoKSBlbmQKICAgICAgICAgICAgICAgIAogICAgICAgICAgICAgICAgUmVwbGljYXRlZFN0" ..
+"b3JhZ2UuQ2hhcmFjdGVyRXZlbnRzLlJhZ2RvbGxSZW1vdGU6RmlyZVNlcnZlcihIUlAsIDMpCiAgICAgICAgICAgICAgICAKICAgICAgICAgICAgICAgIGxv" ..
+"Y2FsIHJhZ2RvbGxlZFZhbCA9IGh1bTpGaW5kRmlyc3RDaGlsZCgiUmFnZG9sbGVkIikKICAgICAgICAgICAgICAgIHdoaWxlIHJhZ2RvbGxlZFZhbCBhbmQg" ..
+"bm90IHJhZ2RvbGxlZFZhbC5WYWx1ZSBhbmQgbm90IGh1bS5TaXQgZG8gdGFzay53YWl0KCkgZW5kCiAgICAgICAgICAgICAgICAKICAgICAgICAgICAgICAg" ..
+"IHRhc2sud2FpdCgwLjQpCiAgICAgICAgICAgICAgICBodW0uU2l0ID0gZmFsc2UKICAgICAgICAgICAgICAgIFNlYXQ6U2l0KGh1bSkKICAgICAgICAgICAg" ..
+"ICAgIAogICAgICAgICAgICAgICAgdGFzay5kZWxheSgwLjI1LCBmdW5jdGlvbigpCiAgICAgICAgICAgICAgICAgICAgd2hpbGUgaHVtIGFuZCBodW0uU2Vh" ..
+"dFBhcnQgZG8KICAgICAgICAgICAgICAgICAgICAgICAgUmVwbGljYXRlZFN0b3JhZ2UuQ2hhcmFjdGVyRXZlbnRzLlJhZ2RvbGxSZW1vdGU6RmlyZVNlcnZl" ..
+"cihIUlAsIDEpCiAgICAgICAgICAgICAgICAgICAgICAgIHRhc2sud2FpdCgwLjA1KQogICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAg" ..
+"ICAgIFJhZ2RvbGxlZFNpdCA9IGZhbHNlCiAgICAgICAgICAgICAgICBlbmQpCiAgICAgICAgICAgIGVuZAogICAgICAgIGVuZCkKICAgIGVuZAoKICAgIERl" ..
+"ZmVuc2VHcm91cDpDcmVhdGVUb2dnbGUoewogICAgICAgIE5hbWUgPSAiQW50aS1SYWdkb2xsIChPbiBCbG9iKSIsCiAgICAgICAgRmxhZyA9ICJBbnRpUmFn" ..
+"ZG9sbCIsCiAgICAgICAgRGVmYXVsdCA9IGZhbHNlLAogICAgICAgIENhbGxiYWNrID0gZnVuY3Rpb24oVmFsdWUpCiAgICAgICAgICAgIEFudGlSYWdCbG9i" ..
+"ID0gVmFsdWUKICAgICAgICAgICAgUmFnZG9sbGVkU2l0ID0gZmFsc2UKICAgICAgICAgICAgCiAgICAgICAgICAgIGlmIENvbnNbIkFSQ2hhciJdIHRoZW4g" ..
+"Q29uc1siQVJDaGFyIl06RGlzY29ubmVjdCgpIGVuZAogICAgICAgICAgICBpZiBDb25zWyJBUlNlYXQiXSB0aGVuIENvbnNbIkFSU2VhdCJdOkRpc2Nvbm5l" ..
+"Y3QoKSBlbmQKICAgICAgICAgICAgCiAgICAgICAgICAgIGlmIEFudGlSYWdCbG9iIHRoZW4KICAgICAgICAgICAgICAgIEFwcGx5QW50aVJhZ2RvbGwoUGxh" ..
+"eWVyLkNoYXJhY3RlcikKICAgICAgICAgICAgICAgIENvbnNbIkFSQ2hhciJdID0gUGxheWVyLkNoYXJhY3RlckFkZGVkOkNvbm5lY3QoQXBwbHlBbnRpUmFn" ..
+"ZG9sbCkKICAgICAgICAgICAgZW5kCiAgICAgICAgZW5kCiAgICB9KQplbmQKCgpEZWZlbnNlR3JvdXA6Q3JlYXRlVG9nZ2xlKHsKICAgIE5hbWUgPSAiQW50" ..
+"aS1Tbm93YmFsbCIsCiAgICBGbGFnID0gIkxvb3BSYWdkb2xsIiwKICAgIERlZmF1bHQgPSBmYWxzZSwKICAgIENhbGxiYWNrID0gZnVuY3Rpb24oVmFsdWUp" ..
+"CiAgICAgICAgU2V0VG9nZ2xlU3RhdGUoIkxvb3BSYWdkb2xsIiwgVmFsdWUpCiAgICAgICAgbG9vcFJhZ2RvbGwgPSBWYWx1ZQogICAgICAgIAogICAgICAg" ..
+"IGlmIFZhbHVlIHRoZW4KICAgICAgICAgICAgdGFzay5zcGF3bihmdW5jdGlvbigpCiAgICAgICAgICAgICAgICB3aGlsZSBsb29wUmFnZG9sbCBhbmQgdGFz" ..
+"ay53YWl0KDAuMDUpIGRvCiAgICAgICAgICAgICAgICAgICAgcGNhbGwoZnVuY3Rpb24oKQogICAgICAgICAgICAgICAgICAgICAgICBsb2NhbCBjaGFyID0g" ..
+"UGxheWVyLkNoYXJhY3RlcgogICAgICAgICAgICAgICAgICAgICAgICBsb2NhbCBocnAgPSBjaGFyIGFuZCBjaGFyOkZpbmRGaXJzdENoaWxkKCJIdW1hbm9p" ..
+"ZFJvb3RQYXJ0IikKICAgICAgICAgICAgICAgICAgICAgICAgaWYgaHJwIHRoZW4KICAgICAgICAgICAgICAgICAgICAgICAgICAgIFJlcGxpY2F0ZWRTdG9y" ..
+"YWdlLkNoYXJhY3RlckV2ZW50cy5SYWdkb2xsUmVtb3RlOkZpcmVTZXJ2ZXIoaHJwLCAwLjUpCiAgICAgICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAg" ..
+"ICAgICAgICAgICAgIGVuZCkKICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICBlbmQpCiAgICAgICAgZW5kCiAgICBlbmQKfSkKYW50aWJsb2IgPSBm" ..
+"YWxzZQphbnRpYmxvYkNvbm5lY3Rpb24gPSBuaWwKdHJ1ZVBvc1BhcnQgPSBuaWwKCkRlZmVuc2VHcm91cDpDcmVhdGVUb2dnbGUoewogICAgTmFtZSA9ICJB" ..
+"dXRvIFJlc2V0IiwKICAgICAgICBGbGFnID0gIkF1dG8gUmVzZXQiLAogICAgRGVmYXVsdCA9IGZhbHNlLAogICAgQ2FsbGJhY2sgPSBmdW5jdGlvbih2KQog" ..
+"ICAgICAgIFNldFRvZ2dsZVN0YXRlKCJBdXRvIFJlc2V0IiwgVmFsdWUpCiAgICAgICAgLS0gQ2xlYXIgb2xkIGNvbm5lY3Rpb24KICAgICAgICBpZiBfRy5B" ..
+"dXRvUmVzZXRDb24gdGhlbiBfRy5BdXRvUmVzZXRDb246RGlzY29ubmVjdCgpIGVuZAoKICAgICAgICBpZiB2IHRoZW4KICAgICAgICAgICAgX0cuQXV0b1Jl" ..
+"c2V0Q29uID0gZ2FtZTpHZXRTZXJ2aWNlKCJSZXBsaWNhdGVkU3RvcmFnZSIpLkdhbWVDb3JyZWN0aW9uRXZlbnRzLkdhbWVDb3JyZWN0aW9uc05vdGlmeS5P" ..
+"bkNsaWVudEV2ZW50OkNvbm5lY3QoZnVuY3Rpb24ocikKICAgICAgICAgICAgICAgIGlmIHIgPT0gIkZseWluZyIgdGhlbgogICAgICAgICAgICAgICAgICAg" ..
+"IGxvY2FsIGNoYXIgPSBnYW1lOkdldFNlcnZpY2UoIlBsYXllcnMiKS5Mb2NhbFBsYXllci5DaGFyYWN0ZXIKICAgICAgICAgICAgICAgICAgICBsb2NhbCBo" ..
+"dW0gPSBjaGFyIGFuZCBjaGFyOkZpbmRGaXJzdENoaWxkT2ZDbGFzcygiSHVtYW5vaWQiKQogICAgICAgICAgICAgICAgICAgIAogICAgICAgICAgICAgICAg" ..
+"ICAgIGlmIGh1bSB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAgIExpYnJhcnk6Tm90aWZ5KCJBdXRvIFJlc2V0IFtBbnRpLUJhbl0iLCA0KQogICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAtLSBCcmVhayBKb2ludC9IZWFsdGggaXMgbW9yZSByZWxpYWJsZSBmb3IgIkRlZmVuc2UiIHRoYW4gQ2hhbmdlU3RhdGUKICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgY2hhcjpCcmVha0pvaW50cygpIAogICAgICAgICAgICAgICAgICAgICAgICBodW0uSGVhbHRoID0gMAogICAgICAgICAg" ..
+"ICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgIGVuZCkKICAgICAgICBlbmQKICAgIGVuZAp9KQpEZWZlbnNlR3JvdXA6Q3Jl" ..
+"YXRlVG9nZ2xlKHsKICAgIE5hbWUgPSAiQXV0byBMZWF2ZSIsCiAgICBGbGFnID0gIkF1dG8gTGVhdmUiLAogICAgRGVmYXVsdCA9IGZhbHNlLAogICAgQ2Fs" ..
+"bGJhY2sgPSBmdW5jdGlvbih2KQogICAgICAgIFNldFRvZ2dsZVN0YXRlKCJBdXRvIExlYXZlIiwgdikKICAgICAgICAKICAgICAgICAtLSBDbGVhciBvbGQg" ..
+"Y29ubmVjdGlvbiB0byBwcmV2ZW50IG1lbW9yeSBsZWFrcyBvciBkdXBsaWNhdGUgZmlyaW5nCiAgICAgICAgaWYgX0cuQXV0b0xlYXZlQ29uIHRoZW4gX0cu" ..
+"QXV0b0xlYXZlQ29uOkRpc2Nvbm5lY3QoKSBlbmQKCiAgICAgICAgaWYgdiB0aGVuCiAgICAgICAgICAgIGxvY2FsIHdhcm5UaW1lc3RhbXBzID0ge30gLS0g" ..
+"VGFibGUgdG8gdHJhY2sgd2hlbiB3YXJuaW5ncyBoYXBwZW4KCiAgICAgICAgICAgIF9HLkF1dG9MZWF2ZUNvbiA9IGdhbWU6R2V0U2VydmljZSgiUmVwbGlj" ..
+"YXRlZFN0b3JhZ2UiKS5HYW1lQ29ycmVjdGlvbkV2ZW50cy5HYW1lQ29ycmVjdGlvbnNOb3RpZnkuT25DbGllbnRFdmVudDpDb25uZWN0KGZ1bmN0aW9uKHIp" ..
+"CiAgICAgICAgICAgICAgICBpZiByID09ICJGbHlpbmciIHRoZW4KICAgICAgICAgICAgICAgICAgICBsb2NhbCBjdXJyZW50VGltZSA9IG9zLmNsb2NrKCkK" ..
+"ICAgICAgICAgICAgICAgICAgICB0YWJsZS5pbnNlcnQod2FyblRpbWVzdGFtcHMsIGN1cnJlbnRUaW1lKQoKICAgICAgICAgICAgICAgICAgICAtLSBDbGVh" ..
+"biB1cCB0aW1lc3RhbXBzIHRoYXQgYXJlIG9sZGVyIHRoYW4gMSBzZWNvbmQKICAgICAgICAgICAgICAgICAgICBmb3IgaSA9ICN3YXJuVGltZXN0YW1wcywg" ..
+"MSwgLTEgZG8KICAgICAgICAgICAgICAgICAgICAgICAgaWYgY3VycmVudFRpbWUgLSB3YXJuVGltZXN0YW1wc1tpXSA+IDEgdGhlbgogICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgdGFibGUucmVtb3ZlKHdhcm5UaW1lc3RhbXBzLCBpKQogICAgICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAg" ..
+"ICAgICBlbmQKCiAgICAgICAgICAgICAgICAgICAgLS0gSWYgMyBvciBtb3JlIHdhcm5pbmdzIGhhcHBlbmVkIGluIHRoZSBsYXN0IHNlY29uZCwgYXV0by1s" ..
+"ZWF2ZQogICAgICAgICAgICAgICAgICAgIGlmICN3YXJuVGltZXN0YW1wcyA+PSAzIHRoZW4KICAgICAgICAgICAgICAgICAgICAgICAgZ2FtZTpHZXRTZXJ2" ..
+"aWNlKCJQbGF5ZXJzIikuTG9jYWxQbGF5ZXI6S2ljaygiWE9DVSBTYWZldHk6IERpc2Nvbm5lY3RlZCB0byBwcmV2ZW50IGJhbi4iKQogICAgICAgICAgICAg" ..
+"ICAgICAgIGVuZAogICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgIGVuZCkKICAgICAgICBlbmQKICAgIGVuZAp9KQpEZWZlbnNlR3JvdXA6Q3JlYXRl" ..
+"VG9nZ2xlKHsKICAgIE5hbWUgPSAiQW50aS1GYWxsIiwKICAgICAgICBGbGFnID0gIkFudGkgVm9pZCIsCiAgICBEZWZhdWx0ID0gZmFsc2UsCiAgICBDYWxs" ..
+"YmFjayA9IGZ1bmN0aW9uKHYpCiAgICAgICAgU2V0VG9nZ2xlU3RhdGUoIkFudGkgVm9pZCIsIFZhbHVlKQogICAgICAgIGlmIHYgdGhlbgogICAgICAgICAg" ..
+"ICB3b3Jrc3BhY2UuRmFsbGVuUGFydHNEZXN0cm95SGVpZ2h0ID0gMC8wCiAgICAgICAgZWxzZQogICAgICAgICAgICB3b3Jrc3BhY2UuRmFsbGVuUGFydHNE" ..
+"ZXN0cm95SGVpZ2h0ID0gLTEwMAogICAgICAgIGVuZAogICAgZW5kCn0pCgpsb2NhbCBSdW5TZXJ2aWNlID0gZ2FtZTpHZXRTZXJ2aWNlKCJSdW5TZXJ2aWNl" ..
+"IikKbG9jYWwgcGxyID0gZ2FtZTpHZXRTZXJ2aWNlKCJQbGF5ZXJzIikuTG9jYWxQbGF5ZXIKbG9jYWwgcnMgPSBnYW1lOkdldFNlcnZpY2UoIlJlcGxpY2F0" ..
+"ZWRTdG9yYWdlIikKCmxvY2FsIG5vdGlmeUNvb2xkb3ducyA9IHt9CmxvY2FsIEFudGlCbG9iQ29ubmVjdGlvbiA9IG5pbApsb2NhbCBBbnRpQmxvYlQgPSBm" ..
+"YWxzZQoKZnVuY3Rpb24gQ2hlY2tCbG9iKGJsb2IsIG15SFJQLCBteUF0dGFjaCwgaHVtYW5vaWQsIHNvdXJjZSkKICAgIGxvY2FsIHNjcmlwdCA9IGJsb2I6" ..
+"RmluZEZpcnN0Q2hpbGQoIkJsb2JtYW5TZWF0QW5kT3duZXJTY3JpcHQiKQogICAgaWYgbm90IHNjcmlwdCB0aGVuIHJldHVybiBlbmQKCiAgICBmb3IgXywg" ..
+"c2lkZSBpbiBpcGFpcnMoeyJMZWZ0IiwgIlJpZ2h0In0pIGRvCiAgICAgICAgbG9jYWwgZGV0ZWN0b3IgPSBibG9iOkZpbmRGaXJzdENoaWxkKHNpZGUgLi4g" ..
+"IkRldGVjdG9yIikKICAgICAgICBpZiBub3QgZGV0ZWN0b3IgdGhlbiBjb250aW51ZSBlbmQKCiAgICAgICAgbG9jYWwgd2VsZCA9IGRldGVjdG9yOkZpbmRG" ..
+"aXJzdENoaWxkKHNpZGUgLi4gIldlbGQiKQogICAgICAgIGxvY2FsIGFsaWduID0gZGV0ZWN0b3I6RmluZEZpcnN0Q2hpbGQoc2lkZSAuLiAiQWxpZ25Pcmll" ..
+"bnRhdGlvbiIpCgogICAgICAgIGlmIHdlbGQgYW5kIHdlbGQ6SXNBKCJBbGlnblBvc2l0aW9uIikgYW5kIHdlbGQuQXR0YWNobWVudDAgPT0gbXlBdHRhY2gg" ..
+"dGhlbgogICAgICAgICAgICBsb2NhbCBtc2cgPSBzb3VyY2UgLi4gIiDihpIgIiAuLiBzaWRlIC4uICIgR3JhYiIKICAgICAgICAgICAgbG9jYWwgbm93ID0g" ..
+"dGljaygpCgogICAgICAgICAgICBpZiBub3Qgbm90aWZ5Q29vbGRvd25zW21zZ10gb3IgKG5vdyAtIG5vdGlmeUNvb2xkb3duc1ttc2ddKSA+PSAyIHRoZW4K" ..
+"ICAgIG5vdGlmeUNvb2xkb3duc1ttc2ddID0gbm93CiAgICBub3RpZnkoIlsg4pyKIF0iLCBtc2csIDMpCiAgICAgICAgICAgIGVuZAoKICAgICAgICAgICAg" ..
+"bG9jYWwgc3VjY2VzcywgZXJyb3JNc2cgPSBwY2FsbChmdW5jdGlvbigpCiAgICAgICAgICAgICAgICBycy5DaGFyYWN0ZXJFdmVudHMuUmFnZG9sbFJlbW90" ..
+"ZTpGaXJlU2VydmVyKG15SFJQLCAwKQoKICAgICAgICAgICAgICAgIGxvY2FsIG15Q2hhciA9IHBsci5DaGFyYWN0ZXIKICAgICAgICAgICAgICAgIGlmIG5v" ..
+"dCBteUNoYXIgdGhlbiByZXR1cm4gZW5kCgogICAgICAgICAgICAgICAgbG9jYWwgbXlIRCA9IG15Q2hhcjpGaW5kRmlyc3RDaGlsZCgiSGVhZCIpCiAgICAg" ..
+"ICAgICAgICAgICBsb2NhbCBteUxBID0gbXlDaGFyOkZpbmRGaXJzdENoaWxkKCJMZWZ0IEFybSIpCiAgICAgICAgICAgICAgICBsb2NhbCBteVJBID0gbXlD" ..
+"aGFyOkZpbmRGaXJzdENoaWxkKCJSaWdodCBBcm0iKQogICAgICAgICAgICAgICAgbG9jYWwgbXlMTCA9IG15Q2hhcjpGaW5kRmlyc3RDaGlsZCgiTGVmdCBM" ..
+"ZWciKQogICAgICAgICAgICAgICAgbG9jYWwgbXlMUiA9IG15Q2hhcjpGaW5kRmlyc3RDaGlsZCgiUmlnaHQgTGVnIikKCiAgICAgICAgICAgICAgICBpZiBo" ..
+"dW1hbm9pZCB0aGVuCiAgICAgICAgICAgICAgICAgICAgaHVtYW5vaWQuUGxhdGZvcm1TdGFuZCA9IHRydWUKICAgICAgICAgICAgICAgIGVuZAoKICAgICAg" ..
+"ICAgICAgICAgIGxvY2FsIGJvZHlQYXJ0cyA9IHt9CgogICAgICAgICAgICAgICAgaWYgbXlIUlAgdGhlbiB0YWJsZS5pbnNlcnQoYm9keVBhcnRzLCBteUhS" ..
+"UCkgZW5kCiAgICAgICAgICAgICAgICBpZiBteUhEIHRoZW4gdGFibGUuaW5zZXJ0KGJvZHlQYXJ0cywgbXlIRCkgZW5kCiAgICAgICAgICAgICAgICBpZiBt" ..
+"eUxBIHRoZW4gdGFibGUuaW5zZXJ0KGJvZHlQYXJ0cywgbXlMQSkgZW5kCiAgICAgICAgICAgICAgICBpZiBteVJBIHRoZW4gdGFibGUuaW5zZXJ0KGJvZHlQ" ..
+"YXJ0cywgbXlSQSkgZW5kCiAgICAgICAgICAgICAgICBpZiBteUxMIHRoZW4gdGFibGUuaW5zZXJ0KGJvZHlQYXJ0cywgbXlMTCkgZW5kCiAgICAgICAgICAg" ..
+"ICAgICBpZiBteUxSIHRoZW4gdGFibGUuaW5zZXJ0KGJvZHlQYXJ0cywgbXlMUikgZW5kCgogICAgICAgICAgICAgICAgZm9yIF8sIHBhcnQgaW4gaXBhaXJz" ..
+"KGJvZHlQYXJ0cykgZG8KICAgICAgICAgICAgICAgICAgICBwYXJ0LkFzc2VtYmx5TGluZWFyVmVsb2NpdHkgPSBWZWN0b3IzLm5ldygwLCAwLCAwKQogICAg" ..
+"ICAgICAgICAgICAgICAgIHBhcnQuQXNzZW1ibHlBbmd1bGFyVmVsb2NpdHkgPSBWZWN0b3IzLm5ldygwLCAwLCAwKQogICAgICAgICAgICAgICAgZW5kCgog" ..
+"ICAgICAgICAgICAgICAgYWxpZ24uQXR0YWNobWVudDAgPSBuaWwKICAgICAgICAgICAgICAgIHdlbGQuQXR0YWNobWVudDAgPSBuaWwKICAgICAgICAgICAg" ..
+"ICAgIHdlbGQuRW5hYmxlZCA9IGZhbHNlCiAgICAgICAgICAgICAgICBhbGlnbi5FbmFibGVkID0gZmFsc2UKCiAgICAgICAgICAgICAgICBmb3IgXywgcGFy" ..
+"dCBpbiBpcGFpcnMoYm9keVBhcnRzKSBkbwogICAgICAgICAgICAgICAgICAgIHBhcnQuQXNzZW1ibHlMaW5lYXJWZWxvY2l0eSA9IFZlY3RvcjMubmV3KDAs" ..
+"IDAsIDApCiAgICAgICAgICAgICAgICAgICAgcGFydC5Bc3NlbWJseUFuZ3VsYXJWZWxvY2l0eSA9IFZlY3RvcjMubmV3KDAsIDAsIDApCiAgICAgICAgICAg" ..
+"ICAgICBlbmQKCiAgICAgICAgICAgICAgICB3ZWxkLkVuYWJsZWQgPSB0cnVlCiAgICAgICAgICAgICAgICBhbGlnbi5FbmFibGVkID0gdHJ1ZQoKICAgICAg" ..
+"ICAgICAgICAgIGlmIGh1bWFub2lkIHRoZW4KICAgICAgICAgICAgICAgICAgICBodW1hbm9pZC5QbGF0Zm9ybVN0YW5kID0gZmFsc2UKICAgICAgICAgICAg" ..
+"ICAgIGVuZAoKICAgICAgICAgICAgICAgIGZvciBfLCBwYXJ0IGluIGlwYWlycyhib2R5UGFydHMpIGRvCiAgICAgICAgICAgICAgICAgICAgcGFydC5Bc3Nl" ..
+"bWJseUxpbmVhclZlbG9jaXR5ID0gVmVjdG9yMy5uZXcoMCwgMCwgMCkKICAgICAgICAgICAgICAgICAgICBwYXJ0LkFzc2VtYmx5QW5ndWxhclZlbG9jaXR5" ..
+"ID0gVmVjdG9yMy5uZXcoMCwgMCwgMCkKICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICBlbmQpCgogICAgICAgICAgICBpZiBub3Qgc3VjY2VzcyB0" ..
+"aGVuCiAgICAgICAgICAgICAgICB3YXJuKCJDaGVja0Jsb2I6ICIgLi4gZXJyb3JNc2cpCiAgICAgICAgICAgIGVuZAogICAgICAgIGVuZAogICAgZW5kCmVu" ..
+"ZAoKZnVuY3Rpb24gQW50aUJsb2JGKCkKICAgIGlmIEFudGlCbG9iQ29ubmVjdGlvbiB0aGVuCiAgICAgICAgQW50aUJsb2JDb25uZWN0aW9uOkRpc2Nvbm5l" ..
+"Y3QoKQogICAgICAgIEFudGlCbG9iQ29ubmVjdGlvbiA9IG5pbAogICAgZW5kCgogICAgQW50aUJsb2JDb25uZWN0aW9uID0gUnVuU2VydmljZS5TdGVwcGVk" ..
+"OkNvbm5lY3QoZnVuY3Rpb24oKQogICAgICAgIGlmIG5vdCBBbnRpQmxvYlQgdGhlbgogICAgICAgICAgICBpZiBBbnRpQmxvYkNvbm5lY3Rpb24gdGhlbgog" ..
+"ICAgICAgICAgICAgICAgQW50aUJsb2JDb25uZWN0aW9uOkRpc2Nvbm5lY3QoKQogICAgICAgICAgICAgICAgQW50aUJsb2JDb25uZWN0aW9uID0gbmlsCiAg" ..
+"ICAgICAgICAgIGVuZAogICAgICAgICAgICByZXR1cm4KICAgICAgICBlbmQKCiAgICAgICAgbG9jYWwgbXlDaGFyID0gcGxyLkNoYXJhY3RlcgogICAgICAg" ..
+"IGlmIG5vdCBteUNoYXIgdGhlbiByZXR1cm4gZW5kCiAgICAgICAgbG9jYWwgaHVtYW5vaWQgPSBteUNoYXI6RmluZEZpcnN0Q2hpbGQoIkh1bWFub2lkIikK" ..
+"ICAgICAgICBsb2NhbCBteUhSUCA9IG15Q2hhcjpGaW5kRmlyc3RDaGlsZCgiSHVtYW5vaWRSb290UGFydCIpCgogICAgICAgIGxvY2FsIG15QXR0YWNoID0g" ..
+"bXlIUlAgYW5kIG15SFJQOkZpbmRGaXJzdENoaWxkKCJSb290QXR0YWNobWVudCIpCgogICAgICAgIGlmIG5vdCAobXlIUlAgYW5kIG15QXR0YWNoKSB0aGVu" ..
+"CiAgICAgICAgICAgIHJldHVybgogICAgICAgIGVuZAoKICAgICAgICBsb2NhbCBpbnYgPSB3b3Jrc3BhY2U6RmluZEZpcnN0Q2hpbGQocGxyLk5hbWUgLi4g" ..
+"IlNwYXduZWRJblRveXMiKQogICAgICAgIGlmIGludiB0aGVuCiAgICAgICAgICAgIGZvciBfLCBibG9iIGluIGlwYWlycyhpbnY6R2V0Q2hpbGRyZW4oKSkg" ..
+"ZG8KICAgICAgICAgICAgICAgIGlmIGJsb2IuTmFtZSA9PSAiQ3JlYXR1cmVCbG9ibWFuIiB0aGVuCiAgICAgICAgICAgICAgICAgICAgbG9jYWwgb2NjdXBh" ..
+"bnROYW1lID0gInttZX0iCiAgICAgICAgICAgICAgICAgICAgbG9jYWwgdmVoaWNsZVNlYXQgPSBibG9iOkZpbmRGaXJzdENoaWxkKCJWZWhpY2xlU2VhdCIp" ..
+"CiAgICAgICAgICAgICAgICAgICAgaWYgdmVoaWNsZVNlYXQgYW5kIHZlaGljbGVTZWF0Lk9jY3VwYW50IHRoZW4KICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"bG9jYWwgY2hhcmFjdGVyID0gdmVoaWNsZVNlYXQuT2NjdXBhbnQuUGFyZW50CiAgICAgICAgICAgICAgICAgICAgICAgIGlmIGNoYXJhY3RlciB0aGVuCiAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICBsb2NhbCBwbGF5ZXIgPSBnYW1lLlBsYXllcnM6R2V0UGxheWVyRnJvbUNoYXJhY3RlcihjaGFyYWN0ZXIpCiAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICBpZiBwbGF5ZXIgdGhlbgogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIG9jY3VwYW50TmFtZSA9IHBs" ..
+"YXllci5OYW1lCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICAgICAg" ..
+"ZW5kCiAgICAgICAgICAgICAgICAgICAgQ2hlY2tCbG9iKGJsb2IsIG15SFJQLCBteUF0dGFjaCwgaHVtYW5vaWQsIG9jY3VwYW50TmFtZSkKICAgICAgICAg" ..
+"ICAgICAgIGVuZAogICAgICAgICAgICBlbmQKICAgICAgICBlbmQKCiAgICAgICAgZm9yIF8sIHBsYXllciBpbiBpcGFpcnMoZ2FtZS5QbGF5ZXJzOkdldFBs" ..
+"YXllcnMoKSkgZG8KICAgICAgICAgICAgaWYgcGxheWVyIH49IHBsciB0aGVuCiAgICAgICAgICAgICAgICBsb2NhbCBpbnZzID0gd29ya3NwYWNlOkZpbmRG" ..
+"aXJzdENoaWxkKHBsYXllci5OYW1lIC4uICJTcGF3bmVkSW5Ub3lzIikKICAgICAgICAgICAgICAgIGlmIGludnMgdGhlbgogICAgICAgICAgICAgICAgICAg" ..
+"IGZvciBfLCBibG9iIGluIGlwYWlycyhpbnZzOkdldENoaWxkcmVuKCkpIGRvCiAgICAgICAgICAgICAgICAgICAgICAgIGlmIGJsb2IuTmFtZSA9PSAiQ3Jl" ..
+"YXR1cmVCbG9ibWFuIiB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBsb2NhbCBvY2N1cGFudE5hbWUgPSBwbGF5ZXIuTmFtZQogICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgbG9jYWwgdmVoaWNsZVNlYXQgPSBibG9iOkZpbmRGaXJzdENoaWxkKCJWZWhpY2xlU2VhdCIpCiAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICBpZiB2ZWhpY2xlU2VhdCBhbmQgdmVoaWNsZVNlYXQuT2NjdXBhbnQgdGhlbgogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGxv" ..
+"Y2FsIGNoYXJhY3RlciA9IHZlaGljbGVTZWF0Lk9jY3VwYW50LlBhcmVudAogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGlmIGNoYXJhY3RlciB0" ..
+"aGVuCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGxvY2FsIG9jY3VwYW50UGxheWVyID0gZ2FtZS5QbGF5ZXJzOkdldFBsYXllckZyb21D" ..
+"aGFyYWN0ZXIoY2hhcmFjdGVyKQogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBpZiBvY2N1cGFudFBsYXllciB0aGVuCiAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICAgICBvY2N1cGFudE5hbWUgPSBvY2N1cGFudFBsYXllci5OYW1lCiAgICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICBDaGVja0Jsb2IoYmxvYiwgbXlIUlAsIG15QXR0YWNoLCBodW1hbm9pZCwgb2NjdXBhbnROYW1lKQogICAgICAgICAgICAg" ..
+"ICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICBlbmQKICAgICAgICBlbmQKCiAg" ..
+"ICAgICAgbG9jYWwgcGxvdHMgPSB3b3Jrc3BhY2U6RmluZEZpcnN0Q2hpbGQoIlBsb3RJdGVtcyIpCiAgICAgICAgaWYgcGxvdHMgdGhlbgogICAgICAgICAg" ..
+"ICBmb3IgaSA9IDEsIDUgZG8KICAgICAgICAgICAgICAgIGxvY2FsIHBsb3QgPSBwbG90czpGaW5kRmlyc3RDaGlsZCgiUGxvdCIgLi4gaSkKICAgICAgICAg" ..
+"ICAgICAgIGlmIHBsb3QgdGhlbgogICAgICAgICAgICAgICAgICAgIGZvciBfLCBibG9iIGluIGlwYWlycyhwbG90OkdldENoaWxkcmVuKCkpIGRvCiAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgIGlmIGJsb2IuTmFtZSA9PSAiQ3JlYXR1cmVCbG9ibWFuIiB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBsb2Nh" ..
+"bCBvY2N1cGFudE5hbWUgPSAiUGxvdCAiIC4uIGkKICAgICAgICAgICAgICAgICAgICAgICAgICAgIGxvY2FsIHZlaGljbGVTZWF0ID0gYmxvYjpGaW5kRmly" ..
+"c3RDaGlsZCgiVmVoaWNsZVNlYXQiKQogICAgICAgICAgICAgICAgICAgICAgICAgICAgaWYgdmVoaWNsZVNlYXQgYW5kIHZlaGljbGVTZWF0Lk9jY3VwYW50" ..
+"IHRoZW4KICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBsb2NhbCBjaGFyYWN0ZXIgPSB2ZWhpY2xlU2VhdC5PY2N1cGFudC5QYXJlbnQKICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICBpZiBjaGFyYWN0ZXIgdGhlbgogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBsb2NhbCBwbGF5" ..
+"ZXIgPSBnYW1lLlBsYXllcnM6R2V0UGxheWVyRnJvbUNoYXJhY3RlcihjaGFyYWN0ZXIpCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGlm" ..
+"IHBsYXllciB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBvY2N1cGFudE5hbWUgPSBwbGF5ZXIuTmFtZQogICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgIGVuZAogICAgICAgICAgICAgICAgICAgICAgICAgICAgQ2hlY2tCbG9iKGJsb2IsIG15SFJQLCBteUF0dGFjaCwgaHVtYW5vaWQsIG9jY3VwYW50TmFt" ..
+"ZSkKICAgICAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgZW5k" ..
+"CiAgICAgICAgZW5kCiAgICBlbmQpCmVuZAoKRGVmZW5zZUdyb3VwOkNyZWF0ZVRvZ2dsZSh7CiAgICBOYW1lID0gIkFudGktQmxvYiIsCiAgICBGbGFnID0g" ..
+"IkFudGlCbG9iS2ljayIsCiAgICBEZWZhdWx0ID0gZmFsc2UsCiAgICBDYWxsYmFjayA9IGZ1bmN0aW9uKFZhbHVlKQogICAgICAgIEFudGlCbG9iVCA9IFZh" ..
+"bHVlCiAgICAgICAgaWYgQW50aUJsb2JUIHRoZW4KICAgICAgICAgICAgQW50aUJsb2JGKCkKICAgICAgICBlbmQKICAgIGVuZCwKfSkKCmxvY2FsIFBsYXll" ..
+"cnMgPSBnYW1lOkdldFNlcnZpY2UoIlBsYXllcnMiKQpsb2NhbCBSdW5TZXJ2aWNlID0gZ2FtZTpHZXRTZXJ2aWNlKCJSdW5TZXJ2aWNlIikKbG9jYWwgUmVw" ..
+"bGljYXRlZFN0b3JhZ2UgPSBnYW1lOkdldFNlcnZpY2UoIlJlcGxpY2F0ZWRTdG9yYWdlIikKbG9jYWwgTG9jYWxQbGF5ZXIgPSBQbGF5ZXJzLkxvY2FsUGxh" ..
+"eWVyCgotLSBGaXggMTogUHVsbCBoZWxwZXIgZnVuY3Rpb25zIE9VVFNJREUgdGhlIGNhbGxiYWNrIHRvIHByZXZlbnQgbWVtb3J5IGxlYWtzCmxvY2FsIGZ1" ..
+"bmN0aW9uIE9BQV9nZXRDaGFyYWN0ZXIocGxheWVyKQogICAgcmV0dXJuIHBsYXllci5DaGFyYWN0ZXIKZW5kCgpsb2NhbCBmdW5jdGlvbiBPQUFfZ2V0SHVt" ..
+"YW5vaWRSb290UGFydChjaGFyYWN0ZXIpCiAgICByZXR1cm4gY2hhcmFjdGVyIGFuZCBjaGFyYWN0ZXI6RmluZEZpcnN0Q2hpbGQoIkh1bWFub2lkUm9vdFBh" ..
+"cnQiKQplbmQKCmxvY2FsIGZ1bmN0aW9uIE9BQV9nZXRIdW1hbm9pZChjaGFyYWN0ZXIpCiAgICByZXR1cm4gY2hhcmFjdGVyIGFuZCBjaGFyYWN0ZXI6Rmlu" ..
+"ZEZpcnN0Q2hpbGQoIkh1bWFub2lkIikKZW5kCgpsb2NhbCBmdW5jdGlvbiBPQUFfZ2V0RGlzdGFuY2UocGFydDEsIHBhcnQyKQogICAgcmV0dXJuIChwYXJ0" ..
+"MS5Qb3NpdGlvbiAtIHBhcnQyLlBvc2l0aW9uKS5NYWduaXR1ZGUKZW5kCgpsb2NhbCBmdW5jdGlvbiBPQUFfc2V0TmV0d29ya093bmVyKHBhcnQsIGNmcmFt" ..
+"ZSkKICAgIHRhc2suc3Bhd24oZnVuY3Rpb24oKQogICAgICAgIC0tIFVzZSBGaW5kRmlyc3RDaGlsZC9XYWl0Rm9yQ2hpbGQgc2FmZWx5CiAgICAgICAgbG9j" ..
+"YWwgZ3JhYkV2ZW50cyA9IFJlcGxpY2F0ZWRTdG9yYWdlOkZpbmRGaXJzdENoaWxkKCJHcmFiRXZlbnRzIikKICAgICAgICBpZiBncmFiRXZlbnRzIHRoZW4K" ..
+"ICAgICAgICAgICAgbG9jYWwgc2V0TmV0d29ya093bmVyUmVtb3RlID0gZ3JhYkV2ZW50czpGaW5kRmlyc3RDaGlsZCgiU2V0TmV0d29ya093bmVyIikKICAg" ..
+"ICAgICAgICAgaWYgc2V0TmV0d29ya093bmVyUmVtb3RlIHRoZW4KICAgICAgICAgICAgICAgIHNldE5ldHdvcmtPd25lclJlbW90ZTpGaXJlU2VydmVyKHBh" ..
+"cnQsIGNmcmFtZSkKICAgICAgICAgICAgZW5kCiAgICAgICAgZW5kCiAgICBlbmQpCmVuZAoKLS0gRml4IDI6IFByZXZlbnQgRGVzY2VuZGFudEFkZGVkIGZy" ..
+"b20gc3RhY2tpbmcgbXVsdGlwbGUgY29ubmVjdGlvbnMKbG9jYWwgYW50aUJsb2IxVCA9IGZhbHNlCmxvY2FsIGJsb2JDb25uZWN0aW9uID0gbmlsCgpsb2Nh" ..
+"bCBmdW5jdGlvbiBhbnRpQmxvYjFGKCkKICAgIGFudGlCbG9iMVQgPSB0cnVlCiAgICBpZiBub3QgYmxvYkNvbm5lY3Rpb24gdGhlbgogICAgICAgIGJsb2JD" ..
+"b25uZWN0aW9uID0gd29ya3NwYWNlLkRlc2NlbmRhbnRBZGRlZDpDb25uZWN0KGZ1bmN0aW9uKHRveSkKICAgICAgICAgICAgaWYgdG95Lk5hbWUgPT0gIkNy" ..
+"ZWF0dXJlQmxvYm1hbiIgYW5kIGFudGlCbG9iMVQgdGhlbgogICAgICAgICAgICAgICAgLS0gV2FpdCBmb3IgY2hpbGQgcHJldmVudHMgZXJyb3JzIGlmIHRo" ..
+"ZSBkZXRlY3RvcnMgaGF2ZW4ndCBsb2FkZWQgdGhlIGV4YWN0IG1pY3Jvc2Vjb25kIHRoZSBtb2RlbCBzcGF3bnMKICAgICAgICAgICAgICAgIGxvY2FsIGxl" ..
+"ZnREZXRlY3RvciA9IHRveTpXYWl0Rm9yQ2hpbGQoIkxlZnREZXRlY3RvciIsIDMpCiAgICAgICAgICAgICAgICBsb2NhbCByaWdodERldGVjdG9yID0gdG95" ..
+"OldhaXRGb3JDaGlsZCgiUmlnaHREZXRlY3RvciIsIDMpCiAgICAgICAgICAgICAgICAKICAgICAgICAgICAgICAgIGlmIGxlZnREZXRlY3RvciB0aGVuIGxl" ..
+"ZnREZXRlY3RvcjpEZXN0cm95KCkgZW5kCiAgICAgICAgICAgICAgICBpZiByaWdodERldGVjdG9yIHRoZW4gcmlnaHREZXRlY3RvcjpEZXN0cm95KCkgZW5k" ..
+"CiAgICAgICAgICAgIGVuZAogICAgICAgIGVuZCkKICAgIGVuZAplbmQKCi0tIEZpeCAzOiBVc2UgYSBjb25uZWN0aW9uIHZhcmlhYmxlIHRvIGNsZWFubHkg" ..
+"c3RhcnQvc3RvcCB0aGUgQXVyYSBsb29wCmxvY2FsIGF1cmFDb25uZWN0aW9uID0gbmlsCgpEZWZlbnNlR3JvdXA6Q3JlYXRlVG9nZ2xlKHsKICAgIE5hbWUg" ..
+"PSAiQW50aS1CbG9ibWFuIEF1cmEiLAogICAgRmxhZyA9ICJBbnRpLUJsb2JtYW4gQXVyYSIsCiAgICBEZWZhdWx0ID0gZmFsc2UsCiAgICBDYWxsYmFjayA9" ..
+"IGZ1bmN0aW9uKGVuYWJsZWQpCiAgICAgICAgLS0gRml4IDQ6IENoYW5nZWQgJ1ZhbHVlJyB0byAnZW5hYmxlZCcKICAgICAgICBpZiBTZXRUb2dnbGVTdGF0" ..
+"ZSB0aGVuCiAgICAgICAgICAgIFNldFRvZ2dsZVN0YXRlKCJBbnRpLUJsb2JtYW4gQXVyYSIsIGVuYWJsZWQpCiAgICAgICAgZW5kCgogICAgICAgIGlmIGVu" ..
+"YWJsZWQgdGhlbgogICAgICAgICAgICAtLSBDbGVhbiB1cCBvbGQgbG9vcCBqdXN0IGluIGNhc2UKICAgICAgICAgICAgaWYgYXVyYUNvbm5lY3Rpb24gdGhl" ..
+"biBhdXJhQ29ubmVjdGlvbjpEaXNjb25uZWN0KCkgZW5kCiAgICAgICAgICAgIAogICAgICAgICAgICAtLSBVc2UgSGVhcnRiZWF0IGZvciBzbW9vdGgsIGNv" ..
+"bnN0YW50IGNoZWNraW5nIHdpdGhvdXQgZnJlZXppbmcgdGhlIFVJIHRocmVhZAogICAgICAgICAgICBhdXJhQ29ubmVjdGlvbiA9IFJ1blNlcnZpY2UuSGVh" ..
+"cnRiZWF0OkNvbm5lY3QoZnVuY3Rpb24oKQogICAgICAgICAgICAgICAgbG9jYWwgbXlDaGFyYWN0ZXIgPSBPQUFfZ2V0Q2hhcmFjdGVyKExvY2FsUGxheWVy" ..
+"KQogICAgICAgICAgICAgICAgbG9jYWwgbXlSb290UGFydCA9IE9BQV9nZXRIdW1hbm9pZFJvb3RQYXJ0KG15Q2hhcmFjdGVyKQoKICAgICAgICAgICAgICAg" ..
+"IGlmIG5vdCBteVJvb3RQYXJ0IHRoZW4gcmV0dXJuIGVuZCAtLSBTa2lwIGlmIHdlIGFyZSBkZWFkL3Jlc3Bhd25pbmcKCiAgICAgICAgICAgICAgICBmb3Ig" ..
+"XywgcGxheWVyIGluIHBhaXJzKFBsYXllcnM6R2V0UGxheWVycygpKSBkbwogICAgICAgICAgICAgICAgICAgIGlmIHBsYXllciB+PSBMb2NhbFBsYXllciB0" ..
+"aGVuCiAgICAgICAgICAgICAgICAgICAgICAgIGxvY2FsIHBsYXllckNoYXJhY3RlciA9IE9BQV9nZXRDaGFyYWN0ZXIocGxheWVyKQogICAgICAgICAgICAg" ..
+"ICAgICAgICAgICBsb2NhbCBwbGF5ZXJSb290UGFydCA9IE9BQV9nZXRIdW1hbm9pZFJvb3RQYXJ0KHBsYXllckNoYXJhY3RlcikKICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgbG9jYWwgcGxheWVySHVtYW5vaWQgPSBPQUFfZ2V0SHVtYW5vaWQocGxheWVyQ2hhcmFjdGVyKQoKICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"aWYgcGxheWVyUm9vdFBhcnQgYW5kIHBsYXllckh1bWFub2lkIGFuZCBwbGF5ZXJIdW1hbm9pZC5TZWF0UGFydCB0aGVuCiAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICBsb2NhbCBzZWF0UGFyZW50ID0gcGxheWVySHVtYW5vaWQuU2VhdFBhcnQuUGFyZW50CiAgICAgICAgICAgICAgICAgICAgICAgICAgICAKICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgIC0tIENoZWNrIGlmIHJpZGluZyBCbG9ibWFuIGFuZCB3aXRoaW4gcmFuZ2UKICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgIGlmIHNlYXRQYXJlbnQgYW5kIHNlYXRQYXJlbnQuTmFtZSA9PSAiQ3JlYXR1cmVCbG9ibWFuIiB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgaWYgT0FBX2dldERpc3RhbmNlKHBsYXllclJvb3RQYXJ0LCBteVJvb3RQYXJ0KSA8PSAxOSB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgIE9BQV9zZXROZXR3b3JrT3duZXIocGxheWVyUm9vdFBhcnQsIHBsYXllclJvb3RQYXJ0LkNGcmFtZSkKICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAg" ..
+"ICAgICAgICBlbmQKICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICBlbmQpCiAgICAgICAgZWxzZQogICAgICAgICAgICAtLSBEaXNjb25uZWN0IHRo" ..
+"ZSBsb29wIGNsZWFubHkgd2hlbiB0b2dnbGVkIG9mZgogICAgICAgICAgICBpZiBhdXJhQ29ubmVjdGlvbiB0aGVuCiAgICAgICAgICAgICAgICBhdXJhQ29u" ..
+"bmVjdGlvbjpEaXNjb25uZWN0KCkKICAgICAgICAgICAgICAgIGF1cmFDb25uZWN0aW9uID0gbmlsCiAgICAgICAgICAgIGVuZAogICAgICAgIGVuZAogICAg" ..
+"ZW5kLAp9KQpsb2NhbCBhbnRpRXhwbG9kZVQgPSBmYWxzZQpsb2NhbCBmdW5jdGlvbiBhbnRpRXhwbG9kZUYoKQoJYW50aUV4cGxvZGVUID0gdHJ1ZQoJbG9j" ..
+"YWwgY2hhciA9IFBsYXllci5DaGFyYWN0ZXIKCWlmIG5vdCBjaGFyIHRoZW4KCQlyZXR1cm4KCWVuZAoJbG9jYWwgaHJwID0gY2hhcjpXYWl0Rm9yQ2hpbGQo" ..
+"Ikh1bWFub2lkUm9vdFBhcnQiLCA1KQoJd29ya3NwYWNlLkNoaWxkQWRkZWQ6Q29ubmVjdChmdW5jdGlvbihtb2RlbCkKCQlpZiBtb2RlbC5OYW1lID09ICJQ" ..
+"YXJ0IiBhbmQgYW50aUV4cGxvZGVUIHRoZW4KCQkJbG9jYWwgbWFnID0gKG1vZGVsLlBvc2l0aW9uIC0gaHJwLlBvc2l0aW9uKS5NYWduaXR1ZGUKCQkJaWYg" ..
+"bWFnIDw9IDIwIHRoZW4KCQkJCWhycC5BbmNob3JlZCA9IHRydWUKCQkJCXdhaXQoMC4wMSkKCQkJCXdoaWxlIGNoYXJbIlJpZ2h0IEFybSJdLlJhZ2RvbGxM" ..
+"aW1iUGFydC5DYW5Db2xsaWRlIGRvCgkJCQkJd2FpdCgwLjAwMSkKCQkJCWVuZAoJCQkJaHJwLkFuY2hvcmVkID0gZmFsc2UKCQkJZW5kCgkJZW5kCgllbmQp" ..
+"CmVuZApEZWZlbnNlR3JvdXA6Q3JlYXRlVG9nZ2xlKHsKCU5hbWUgPSAiQW50aS1FeHBsb3Npb24iLAogICAgICAgIEZsYWcgPSAiQW50aSBFeHBsb3Npb24i" ..
+"LCAKCURlZmF1bHQgPSBmYWxzZSwKCUNhbGxiYWNrID0gZnVuY3Rpb24ob24pCiAgICAgICAgU2V0VG9nZ2xlU3RhdGUoIkFudGkgRXhwbG9zaW9uIiwgb24p" ..
+"CgkJaWYgb24gdGhlbgoJCQlhbnRpRXhwbG9kZUYoKQoJCWVsc2UKCQkJYW50aUV4cGxvZGVUID0gZmFsc2UKCQllbmQKCWVuZAp9KQpsb2NhbCBob29rQnVy" ..
+"bkNvbm4KbG9jYWwgZnVuY3Rpb24gaG9va0J1cm4oY2hhcikKCWxvY2FsIGh1bSA9IGNoYXI6V2FpdEZvckNoaWxkKCJIdW1hbm9pZCIsIDUpCglsb2NhbCBo" ..
+"cnAgPSBjaGFyOldhaXRGb3JDaGlsZCgiSHVtYW5vaWRSb290UGFydCIsIDUpCgljaGFyLlByaW1hcnlQYXJ0ID0gaHJwCglpZiBob29rQnVybkNvbm4gdGhl" ..
+"bgoJCWhvb2tCdXJuQ29ubjpEaXNjb25uZWN0KCkKCWVuZAoJaG9va0J1cm5Db25uID0gaHVtLkZpcmVEZWJvdW5jZS5DaGFuZ2VkOkNvbm5lY3QoZnVuY3Rp" ..
+"b24oaXNCdXJuaW5nKQoJCWlmIGlzQnVybmluZyB0aGVuCgkJCWxvY2FsIG1lID0gY2hhcgoJCQlsb2NhbCBvbGRDRiA9IGhycC5DRnJhbWUKCQkJbG9jYWwg" ..
+"cGxvdHMgPSB3b3Jrc3BhY2U6RmluZEZpcnN0Q2hpbGQoIlBsb3RzIikKCQkJaWYgcGxvdHMgYW5kIHBsb3RzOkZpbmRGaXJzdENoaWxkKCJQbG90MiIpIHRo" ..
+"ZW4KCQkJCWxvY2FsIHBsb3QyID0gcGxvdHMuUGxvdDIKCQkJCWxvY2FsIGJhcnJpZXIgPSBwbG90MjpGaW5kRmlyc3RDaGlsZCgiQmFycmllciIpCgkJCQls" ..
+"b2NhbCBwYiA9IGJhcnJpZXIgYW5kIGJhcnJpZXI6RmluZEZpcnN0Q2hpbGQoIlBsb3RCYXJyaWVyIikKCQkJCWlmIHBiIGFuZCBwYjpJc0EoIkJhc2VQYXJ0" ..
+"IikgdGhlbgoJCQkJCWxvY2FsIHNhZmVDRiA9IHBiLkNGcmFtZSAqIENGcmFtZS5uZXcoMCwgNiwgMCkKCQkJCQltZTpTZXRQcmltYXJ5UGFydENGcmFtZShz" ..
+"YWZlQ0YpCgkJCQkJdGFzay53YWl0KDAuMykKCQkJCQlsb2NhbCBmaXJlUGFydCA9IG1lOkZpbmRGaXJzdENoaWxkKCJGaXJlUGxheWVyUGFydCIsIHRydWUp" ..
+"CgkJCQkJaWYgZmlyZVBhcnQgdGhlbgoJCQkJCQlmb3IgXywgb2JqIGluIGlwYWlycyhmaXJlUGFydDpHZXRDaGlsZHJlbigpKSBkbwoJCQkJCQkJaWYgb2Jq" ..
+"OklzQSgiU291bmQiKSB0aGVuCgkJCQkJCQkJb2JqOlN0b3AoKQoJCQkJCQkJZW5kCgkJCQkJCQlpZiBvYmo6SXNBKCJMaWdodCIpIG9yIG9iajpJc0EoIlBh" ..
+"cnRpY2xlRW1pdHRlciIpIHRoZW4KCQkJCQkJCQlvYmouRW5hYmxlZCA9IGZhbHNlCgkJCQkJCQllbmQKCQkJCQkJZW5kCgkJCQkJCWlmIGZpcmVQYXJ0OkZp" ..
+"bmRGaXJzdENoaWxkKCJDYW5CdXJuIikgdGhlbgoJCQkJCQkJZmlyZVBhcnQuQ2FuQnVybi5WYWx1ZSA9IGZhbHNlCgkJCQkJCWVuZAoJCQkJCQlpZiBodW06" ..
+"RmluZEZpcnN0Q2hpbGQoIkZpcmVEZWJvdW5jZSIpIHRoZW4KCQkJCQkJCWh1bS5GaXJlRGVib3VuY2UuVmFsdWUgPSBmYWxzZQoJCQkJCQllbmQKCQkJCQll" ..
+"bmQKCQkJCQl0YXNrLndhaXQoMC42KQoJCQkJCWlmIG1lIGFuZCBtZS5QcmltYXJ5UGFydCB0aGVuCgkJCQkJCW1lOlNldFByaW1hcnlQYXJ0Q0ZyYW1lKG9s" ..
+"ZENGKQoJCQkJCWVuZAoJCQkJZW5kCgkJCWVuZAoJCWVuZAoJZW5kKQplbmQKRGVmZW5zZUdyb3VwOkNyZWF0ZVRvZ2dsZSh7CglOYW1lID0gIkFudGktRmly" ..
+"ZSIsCiAgICAgICAgRmxhZyA9ICJBbnRpIEJ1cm4iLAoJRGVmYXVsdCA9IGZhbHNlLAoJQ2FsbGJhY2sgPSBmdW5jdGlvbihvbikKICAgICAgICBTZXRUb2dn" ..
+"bGVTdGF0ZSgiQW50aSBCdXJuIiwgb24pCgkJaWYgb24gdGhlbgoJCQlob29rQnVybihQbGF5ZXIuQ2hhcmFjdGVyKQoJCWVsc2VpZiBob29rQnVybkNvbm4g" ..
+"dGhlbgoJCQlob29rQnVybkNvbm46RGlzY29ubmVjdCgpCgkJZW5kCgllbmQKfSkKCmxvY2FsIGFudGlTdGlja3lUID0gZmFsc2UKRGVmZW5zZUdyb3VwOkNy" ..
+"ZWF0ZVRvZ2dsZSh7CglOYW1lID0gIkFudGktU3RpY2t5IiwKICAgICAgICBGbGFnID0gIkFudGkgU3RpY2t5IiwKCURlZmF1bHQgPSBmYWxzZSwKCUNhbGxi" ..
+"YWNrID0gZnVuY3Rpb24oVmFsdWUpCiAgICAgICAgU2V0VG9nZ2xlU3RhdGUoIkFudGkgU3RpY2t5IiwgVmFsdWUpCgkJYW50aVN0aWNreVQgPSBWYWx1ZQoJ" ..
+"CWlmIFBsYXllci5QbGF5ZXJTY3JpcHRzOkZpbmRGaXJzdENoaWxkKCJTdGlja3lQYXJ0c1RvdWNoRGV0ZWN0aW9uIikgdGhlbgoJCQlQbGF5ZXIuUGxheWVy" ..
+"U2NyaXB0cy5TdGlja3lQYXJ0c1RvdWNoRGV0ZWN0aW9uLkRpc2FibGVkID0gVmFsdWUKCQllbmQKCWVuZCwKfSkKCkRlZmVuc2VHcm91cDpDcmVhdGVUb2dn" ..
+"bGUoewoJTmFtZSA9ICJBbnRpLUxhZyIsCiAgICAgICAgRmxhZyA9ICJBbnRpIExhZyIsCglEZWZhdWx0ID0gZmFsc2UsCglDYWxsYmFjayA9IGZ1bmN0aW9u" ..
+"KFZhbHVlKQogICAgICAgIFNldFRvZ2dsZVN0YXRlKCJBbnRpIExhZyIsIFZhbHVlKQoJCWlmIFZhbHVlIHRoZW4KCQkJbG9jYWwgZ3JhYkZvbGRlciA9IFJl" ..
+"cGxpY2F0ZWRTdG9yYWdlOkZpbmRGaXJzdENoaWxkKCJHcmFiRXZlbnRzIikKICAgICAgICAgICAgLS0gLi4uIChvcmlnaW5hbCBkZWxldGlvbiBsb2dpYykg" ..
+"Li4uCgkJZWxzZQoJCQktLSAuLi4gKG9yaWdpbmFsIHJlc3RvcmF0aW9uIGxvZ2ljKSAuLi4KCQllbmQKCWVuZCwKfSkKCkRlZmVuc2VHcm91cDpDcmVhdGVU" ..
+"b2dnbGUoewoJTmFtZSA9ICJBbnRpLVBhaW50IiwKICAgICAgICBGbGFnID0gIkFudGkgUGFpbnQiLAoJRGVmYXVsdCA9IGZhbHNlLAoJQ2FsbGJhY2sgPSBm" ..
+"dW5jdGlvbihzdGF0ZSkKICAgICAgICBTZXRUb2dnbGVTdGF0ZSgiQW50aSBQYWludCIsIHN0YXRlKQoJCWlmIHN0YXRlIHRoZW4KCQkJZGVsZXRlQWxsUGFp" ..
+"bnRQYXJ0cygpCgkJCXdhdGNoTmV3UGFpbnRQYXJ0cygpCgkJCXNldFRvdWNoUXVlcnkoZmFsc2UpCgkJZWxzZQoJCQlyZXN0b3JlUGFpbnRQYXJ0cygpCgkJ" ..
+"CWRpc2Nvbm5lY3RXYXRjaGVycygpCgkJCXNldFRvdWNoUXVlcnkodHJ1ZSkKCQllbmQKCWVuZAp9KQoKZG8KCiAgICBsb2NhbCBkZWZlbnNlRW5hYmxlZCA9" ..
+"IGZhbHNlCiAgICBsb2NhbCBkZWZlbnNlQ29ubmVjdGlvbiA9IG5pbAogICAgbG9jYWwgZGVmZW5zZU1vZGUgPSAiRmxpbmciCiAgICBsb2NhbCBjcmF6eWxp" ..
+"bmUgPSBmYWxzZQogICAgbG9jYWwgY3JhenlsaW5lVGFzayA9IG5pbAoKICAgIGxvY2FsIEdyYWJFdmVudHMgPSBnYW1lOkdldFNlcnZpY2UoIlJlcGxpY2F0" ..
+"ZWRTdG9yYWdlIik6V2FpdEZvckNoaWxkKCJHcmFiRXZlbnRzIiwgNSkKICAgIGxvY2FsIFNldE5ldHdvcmtPd25lciA9IChHcmFiRXZlbnRzIGFuZCBHcmFi" ..
+"RXZlbnRzOldhaXRGb3JDaGlsZCgiU2V0TmV0d29ya093bmVyIiwgNSkpIG9yIHsgRmlyZVNlcnZlciA9IGZ1bmN0aW9uKCkgZW5kIH0KICAgIGxvY2FsIERl" ..
+"c3Ryb3lHcmFiTGluZSA9IEdyYWJFdmVudHMgYW5kIEdyYWJFdmVudHM6RmluZEZpcnN0Q2hpbGQoIkRlc3Ryb3lHcmFiTGluZSIpCiAgICBsb2NhbCBDcmVh" ..
+"dGVHcmFiRXZlbnQgPSBHcmFiRXZlbnRzIGFuZCBHcmFiRXZlbnRzOkZpbmRGaXJzdENoaWxkKCJDcmVhdGVHcmFiTGluZSIpCiAgICBsb2NhbCBEZWJyaXMg" ..
+"PSBnYW1lOkdldFNlcnZpY2UoIkRlYnJpcyIpCgogICAgbG9jYWwgZnVuY3Rpb24gZ2V0QXR0YWNrZXIoKQogICAgICAgIGxvY2FsIGNoYXIgPSBMb2NhbFBs" ..
+"YXllci5DaGFyYWN0ZXIKICAgICAgICBpZiBub3QgY2hhciBvciBub3QgY2hhcjpGaW5kRmlyc3RDaGlsZCgiSGVhZCIpIHRoZW4KICAgICAgICAgICAgcmV0" ..
+"dXJuIG5pbAogICAgICAgIGVuZAogICAgICAgIGxvY2FsIG93bmVyID0gY2hhci5IZWFkOkZpbmRGaXJzdENoaWxkKCJQYXJ0T3duZXIiKQogICAgICAgIGlm" ..
+"IG5vdCBvd25lciBvciBub3Qgb3duZXI6SXNBKCJTdHJpbmdWYWx1ZSIpIHRoZW4KICAgICAgICAgICAgcmV0dXJuIG5pbAogICAgICAgIGVuZAogICAgICAg" ..
+"IHJldHVybiBnYW1lOkdldFNlcnZpY2UoIlBsYXllcnMiKTpGaW5kRmlyc3RDaGlsZChvd25lci5WYWx1ZSkKICAgIGVuZAoKICAgIGxvY2FsIGZ1bmN0aW9u" ..
+"IHBlcmZvcm1GbGluZyhhdHRhY2tlcikKICAgICAgICBpZiBub3QgYXR0YWNrZXIgb3Igbm90IGF0dGFja2VyLkNoYXJhY3RlciB0aGVuIHJldHVybiBlbmQK" ..
+"ICAgICAgICBsb2NhbCByb290ID0gYXR0YWNrZXIuQ2hhcmFjdGVyOkZpbmRGaXJzdENoaWxkKCJIdW1hbm9pZFJvb3RQYXJ0IikKICAgICAgICBpZiBub3Qg" ..
+"cm9vdCB0aGVuIHJldHVybiBlbmQKICAgICAgICBwY2FsbChmdW5jdGlvbigpCiAgICAgICAgICAgIFNldE5ldHdvcmtPd25lcjpGaXJlU2VydmVyKHJvb3Qs" ..
+"IHJvb3QuQ0ZyYW1lKQogICAgICAgICAgICBpZiBEZXN0cm95R3JhYkxpbmUgdGhlbgogICAgICAgICAgICAgICAgRGVzdHJveUdyYWJMaW5lOkZpcmVTZXJ2" ..
+"ZXIocm9vdCkKICAgICAgICAgICAgZW5kCiAgICAgICAgICAgIGxvY2FsIGF3YXkgPSAocm9vdC5Qb3NpdGlvbiAtIExvY2FsUGxheWVyLkNoYXJhY3Rlci5I" ..
+"dW1hbm9pZFJvb3RQYXJ0LlBvc2l0aW9uKS5Vbml0CiAgICAgICAgICAgIGF3YXkgPSBWZWN0b3IzLm5ldyhhd2F5LlgsIDAsIGF3YXkuWikgKiA5MDAwMAog" ..
+"ICAgICAgICAgICBsb2NhbCBidiA9IEluc3RhbmNlLm5ldygiQm9keVZlbG9jaXR5IikKICAgICAgICAgICAgYnYuTmFtZSA9ICJSaW5uZWdhbkZsaW5nIgog" ..
+"ICAgICAgICAgICBidi5NYXhGb3JjZSA9IFZlY3RvcjMubmV3KG1hdGguaHVnZSwgbWF0aC5odWdlLCBtYXRoLmh1Z2UpCiAgICAgICAgICAgIGJ2LlZlbG9j" ..
+"aXR5ID0gYXdheQogICAgICAgICAgICBidi5QID0gMTI1MDAKICAgICAgICAgICAgYnYuUGFyZW50ID0gcm9vdAogICAgICAgICAgICBEZWJyaXM6QWRkSXRl" ..
+"bShidiwgMC4wMSkKICAgICAgICBlbmQpCiAgICBlbmQKCiAgICBsb2NhbCBmdW5jdGlvbiBwZXJmb3JtS2lsbChhdHRhY2tlcikKICAgICAgICBpZiBub3Qg" ..
+"YXR0YWNrZXIgb3Igbm90IGF0dGFja2VyLkNoYXJhY3RlciB0aGVuIHJldHVybiBlbmQKICAgICAgICBsb2NhbCByb290ID0gYXR0YWNrZXIuQ2hhcmFjdGVy" ..
+"OkZpbmRGaXJzdENoaWxkKCJIdW1hbm9pZFJvb3RQYXJ0IikKICAgICAgICBpZiBub3Qgcm9vdCB0aGVuIHJldHVybiBlbmQKICAgICAgICBwY2FsbChmdW5j" ..
+"dGlvbigpCiAgICAgICAgICAgIFNldE5ldHdvcmtPd25lcjpGaXJlU2VydmVyKHJvb3QsIHJvb3QuQ0ZyYW1lKQogICAgICAgICAgICBpZiBEZXN0cm95R3Jh" ..
+"YkxpbmUgdGhlbgogICAgICAgICAgICAgICAgRGVzdHJveUdyYWJMaW5lOkZpcmVTZXJ2ZXIocm9vdCkKICAgICAgICAgICAgZW5kCiAgICAgICAgICAgIGxv" ..
+"Y2FsIGF3YXkgPSAocm9vdC5Qb3NpdGlvbiAtIExvY2FsUGxheWVyLkNoYXJhY3Rlci5IdW1hbm9pZFJvb3RQYXJ0LlBvc2l0aW9uKS5Vbml0CiAgICAgICAg" ..
+"ICAgIGF3YXkgPSBWZWN0b3IzLm5ldyhhd2F5LlgsIDAsIGF3YXkuWikgKiA5OTk5OTk5OTk5OTk5OQogICAgICAgICAgICBsb2NhbCBidiA9IEluc3RhbmNl" ..
+"Lm5ldygiQm9keVZlbG9jaXR5IikKICAgICAgICAgICAgYnYuTmFtZSA9ICJSaW5uZWdhbkZsaW5nIgogICAgICAgICAgICBidi5NYXhGb3JjZSA9IFZlY3Rv" ..
+"cjMubmV3KG1hdGguaHVnZSwgbWF0aC5odWdlLCBtYXRoLmh1Z2UpCiAgICAgICAgICAgIGJ2LlZlbG9jaXR5ID0gYXdheQogICAgICAgICAgICBidi5QID0g" ..
+"MTI1MDAKICAgICAgICAgICAgYnYuUGFyZW50ID0gcm9vdAogICAgICAgICAgICBEZWJyaXM6QWRkSXRlbShidiwgMC4wMSkKICAgICAgICBlbmQpCiAgICBl" ..
+"bmQKCiAgICBsb2NhbCBmdW5jdGlvbiBwZXJmb3JtSGVhdmVuKGF0dGFja2VyKQogICAgICAgIGlmIG5vdCBhdHRhY2tlciBvciBub3QgYXR0YWNrZXIuQ2hh" ..
+"cmFjdGVyIHRoZW4gcmV0dXJuIGVuZAogICAgICAgIGxvY2FsIHJvb3QgPSBhdHRhY2tlci5DaGFyYWN0ZXI6RmluZEZpcnN0Q2hpbGQoIkh1bWFub2lkUm9v" ..
+"dFBhcnQiKQogICAgICAgIGlmIG5vdCByb290IHRoZW4gcmV0dXJuIGVuZAogICAgICAgIHBjYWxsKGZ1bmN0aW9uKCkKICAgICAgICAgICAgU2V0TmV0d29y" ..
+"a093bmVyOkZpcmVTZXJ2ZXIocm9vdCwgcm9vdC5DRnJhbWUpCiAgICAgICAgICAgIGlmIERlc3Ryb3lHcmFiTGluZSB0aGVuCiAgICAgICAgICAgICAgICBE" ..
+"ZXN0cm95R3JhYkxpbmU6RmlyZVNlcnZlcihyb290KQogICAgICAgICAgICBlbmQKICAgICAgICAgICAgcm9vdC5DRnJhbWUgPSBDRnJhbWUubmV3KDAsIDIw" ..
+"MCwgMCkKICAgICAgICAgICAgbG9jYWwgYnYgPSBJbnN0YW5jZS5uZXcoIkJvZHlWZWxvY2l0eSIpCiAgICAgICAgICAgIGJ2Lk5hbWUgPSAiUmlubmVnYW5I" ..
+"ZWF2ZW4iCiAgICAgICAgICAgIGJ2Lk1heEZvcmNlID0gVmVjdG9yMy5uZXcoMCwgbWF0aC5odWdlLCAwKQogICAgICAgICAgICBidi5WZWxvY2l0eSA9IFZl" ..
+"Y3RvcjMubmV3KDAsIDIwMCwgMCkKICAgICAgICAgICAgYnYuUCA9IDEyNTAwCiAgICAgICAgICAgIGJ2LlBhcmVudCA9IHJvb3QKICAgICAgICAgICAgRGVi" ..
+"cmlzOkFkZEl0ZW0oYnYsIDAuMDEpCiAgICAgICAgZW5kKQogICAgZW5kCgogICAgbG9jYWwgZnVuY3Rpb24gcGVyZm9ybUtpY2soYXR0YWNrZXIpCiAgICAg" ..
+"ICAgaWYgbm90IGF0dGFja2VyIG9yIG5vdCBhdHRhY2tlci5DaGFyYWN0ZXIgdGhlbiByZXR1cm4gZW5kCiAgICAgICAgbG9jYWwgcm9vdCA9IGF0dGFja2Vy" ..
+"LkNoYXJhY3RlcjpGaW5kRmlyc3RDaGlsZCgiSHVtYW5vaWRSb290UGFydCIpCiAgICAgICAgaWYgbm90IHJvb3QgdGhlbiByZXR1cm4gZW5kCiAgICAgICAg" ..
+"cGNhbGwoZnVuY3Rpb24oKQogICAgICAgICAgICBTZXROZXR3b3JrT3duZXI6RmlyZVNlcnZlcihyb290LCByb290LkNGcmFtZSkKICAgICAgICAgICAgaWYg" ..
+"RGVzdHJveUdyYWJMaW5lIHRoZW4KICAgICAgICAgICAgICAgIERlc3Ryb3lHcmFiTGluZTpGaXJlU2VydmVyKHJvb3QpCiAgICAgICAgICAgIGVuZAogICAg" ..
+"ICAgICAgICByb290LkNGcmFtZSA9IENGcmFtZS5uZXcoMCwgOTk5OTk5OTk5OTk5LCAwKQogICAgICAgICAgICBsb2NhbCBidiA9IEluc3RhbmNlLm5ldygi" ..
+"Qm9keVZlbG9jaXR5IikKICAgICAgICAgICAgYnYuTmFtZSA9ICJSaW5uZWdhbkhlYXZlbiIKICAgICAgICAgICAgYnYuTWF4Rm9yY2UgPSBWZWN0b3IzLm5l" ..
+"dygwLCBtYXRoLmh1Z2UsIDApCiAgICAgICAgICAgIGJ2LlZlbG9jaXR5ID0gVmVjdG9yMy5uZXcoMCwgOTk5OTk5OTk5OTk5OTksIDApCiAgICAgICAgICAg" ..
+"IGJ2LlAgPSAxMjUwMAogICAgICAgICAgICBidi5QYXJlbnQgPSByb290CiAgICAgICAgICAgIERlYnJpczpBZGRJdGVtKGJ2LCAwLjAxKQogICAgICAgIGVu" ..
+"ZCkKICAgIGVuZAoKICAgIGxvY2FsIGZ1bmN0aW9uIHBlcmZvcm1SYWdkb2xsKGF0dGFja2VyKQogICAgICAgIGlmIG5vdCBhdHRhY2tlciBvciBub3QgYXR0" ..
+"YWNrZXIuQ2hhcmFjdGVyIHRoZW4gcmV0dXJuIGVuZAogICAgICAgIGxvY2FsIHJvb3QgPSBhdHRhY2tlci5DaGFyYWN0ZXI6RmluZEZpcnN0Q2hpbGQoIkh1" ..
+"bWFub2lkUm9vdFBhcnQiKQogICAgICAgIGlmIG5vdCByb290IHRoZW4gcmV0dXJuIGVuZAogICAgICAgIHBjYWxsKGZ1bmN0aW9uKCkKICAgICAgICAgICAg" ..
+"U2V0TmV0d29ya093bmVyOkZpcmVTZXJ2ZXIocm9vdCwgcm9vdC5DRnJhbWUpCiAgICAgICAgICAgIGlmIERlc3Ryb3lHcmFiTGluZSB0aGVuCiAgICAgICAg" ..
+"ICAgICAgICBEZXN0cm95R3JhYkxpbmU6RmlyZVNlcnZlcihyb290KQogICAgICAgICAgICBlbmQKICAgICAgICAgICAgbG9jYWwgYnYgPSBJbnN0YW5jZS5u" ..
+"ZXcoIkJvZHlWZWxvY2l0eSIpCiAgICAgICAgICAgIGJ2Lk5hbWUgPSAiUmlubmVnYW5TcHkiCiAgICAgICAgICAgIGJ2Lk1heEZvcmNlID0gVmVjdG9yMy5u" ..
+"ZXcobWF0aC5odWdlLCBtYXRoLmh1Z2UsIG1hdGguaHVnZSkKICAgICAgICAgICAgYnYuVmVsb2NpdHkgPSBWZWN0b3IzLm5ldygwLCAtMjAsIDApCiAgICAg" ..
+"ICAgICAgIGJ2LlAgPSAxMjUwMAogICAgICAgICAgICBidi5QYXJlbnQgPSByb290CiAgICAgICAgICAgIERlYnJpczpBZGRJdGVtKGJ2LCAwLjAxKQogICAg" ..
+"ICAgIGVuZCkKICAgIGVuZAoKICAgIGxvY2FsIGZ1bmN0aW9uIHBlcmZvcm1IZWxsKGF0dGFja2VyKQogICAgICAgIGlmIG5vdCBhdHRhY2tlciBvciBub3Qg" ..
+"YXR0YWNrZXIuQ2hhcmFjdGVyIHRoZW4gcmV0dXJuIGVuZAogICAgICAgIGxvY2FsIHJvb3QgPSBhdHRhY2tlci5DaGFyYWN0ZXI6RmluZEZpcnN0Q2hpbGQo" ..
+"Ikh1bWFub2lkUm9vdFBhcnQiKQogICAgICAgIGlmIG5vdCByb290IHRoZW4gcmV0dXJuIGVuZAogICAgICAgIHBjYWxsKGZ1bmN0aW9uKCkKICAgICAgICAg" ..
+"ICAgU2V0TmV0d29ya093bmVyOkZpcmVTZXJ2ZXIocm9vdCwgcm9vdC5DRnJhbWUpCiAgICAgICAgICAgIGlmIERlc3Ryb3lHcmFiTGluZSB0aGVuCiAgICAg" ..
+"ICAgICAgICAgICBEZXN0cm95R3JhYkxpbmU6RmlyZVNlcnZlcihyb290KQogICAgICAgICAgICBlbmQKICAgICAgICAgICAgZm9yIF8sIHBhcnQgaW4gaXBh" ..
+"aXJzKGF0dGFja2VyLkNoYXJhY3RlcjpHZXREZXNjZW5kYW50cygpKSBkbwogICAgICAgICAgICAgICAgaWYgcGFydDpJc0EoIkJhc2VQYXJ0IikgYW5kIG5v" ..
+"dCBwYXJ0LkFuY2hvcmVkIHRoZW4KICAgICAgICAgICAgICAgICAgICBwYXJ0LkNhbkNvbGxpZGUgPSBmYWxzZQogICAgICAgICAgICAgICAgZW5kCiAgICAg" ..
+"ICAgICAgIGVuZAogICAgICAgICAgICBsb2NhbCBidiA9IEluc3RhbmNlLm5ldygiQm9keVZlbG9jaXR5IikKICAgICAgICAgICAgYnYuTmFtZSA9ICJSaW5u" ..
+"ZWdhblNweSIKICAgICAgICAgICAgYnYuTWF4Rm9yY2UgPSBWZWN0b3IzLm5ldyhtYXRoLmh1Z2UsIG1hdGguaHVnZSwgbWF0aC5odWdlKQogICAgICAgICAg" ..
+"ICBidi5WZWxvY2l0eSA9IFZlY3RvcjMubmV3KDAsIC0xMDAwMDAwMDAsIDApCiAgICAgICAgICAgIGJ2LlAgPSAxMjUwMAogICAgICAgICAgICBidi5QYXJl" ..
+"bnQgPSByb290CiAgICAgICAgICAgIGxvY2FsIG5vY2xpcENvbm5lY3Rpb24KICAgICAgICAgICAgbm9jbGlwQ29ubmVjdGlvbiA9IGdhbWU6R2V0U2Vydmlj" ..
+"ZSgiUnVuU2VydmljZSIpLkhlYXJ0YmVhdDpDb25uZWN0KGZ1bmN0aW9uKCkKICAgICAgICAgICAgICAgIGlmIG5vdCBhdHRhY2tlci5DaGFyYWN0ZXIgb3Ig" ..
+"bm90IGF0dGFja2VyLkNoYXJhY3Rlci5QYXJlbnQgdGhlbgogICAgICAgICAgICAgICAgICAgIG5vY2xpcENvbm5lY3Rpb246RGlzY29ubmVjdCgpCiAgICAg" ..
+"ICAgICAgICAgICAgICAgcmV0dXJuCiAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgIGZvciBfLCBwYXJ0IGluIGlwYWlycyhhdHRhY2tlci5D" ..
+"aGFyYWN0ZXI6R2V0RGVzY2VuZGFudHMoKSkgZG8KICAgICAgICAgICAgICAgICAgICBpZiBwYXJ0OklzQSgiQmFzZVBhcnQiKSBhbmQgbm90IHBhcnQuQW5j" ..
+"aG9yZWQgdGhlbgogICAgICAgICAgICAgICAgICAgICAgICBwYXJ0LkNhbkNvbGxpZGUgPSBmYWxzZQogICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAg" ..
+"ICAgICAgICAgZW5kCiAgICAgICAgICAgIGVuZCkKICAgICAgICAgICAgdGFzay5kZWxheSgwLjAxLCBmdW5jdGlvbigpCiAgICAgICAgICAgICAgICBpZiBu" ..
+"b2NsaXBDb25uZWN0aW9uIHRoZW4KICAgICAgICAgICAgICAgICAgICBub2NsaXBDb25uZWN0aW9uOkRpc2Nvbm5lY3QoKQogICAgICAgICAgICAgICAgZW5k" ..
+"CiAgICAgICAgICAgIGVuZCkKICAgICAgICAgICAgRGVicmlzOkFkZEl0ZW0oYnYsIDAuMDEpCiAgICAgICAgZW5kKQogICAgZW5kCgogICAgbG9jYWwgZnVu" ..
+"Y3Rpb24gcGVyZm9ybUNoaW5hKGF0dGFja2VyKQogICAgICAgIGlmIG5vdCBhdHRhY2tlciBvciBub3QgYXR0YWNrZXIuQ2hhcmFjdGVyIHRoZW4gcmV0dXJu" ..
+"IGVuZAogICAgICAgIGxvY2FsIHJvb3QgPSBhdHRhY2tlci5DaGFyYWN0ZXI6RmluZEZpcnN0Q2hpbGQoIkh1bWFub2lkUm9vdFBhcnQiKQogICAgICAgIGlm" ..
+"IG5vdCByb290IHRoZW4gcmV0dXJuIGVuZAogICAgICAgIHBjYWxsKGZ1bmN0aW9uKCkKICAgICAgICAgICAgU2V0TmV0d29ya093bmVyOkZpcmVTZXJ2ZXIo" ..
+"cm9vdCwgcm9vdC5DRnJhbWUpCiAgICAgICAgICAgIGlmIERlc3Ryb3lHcmFiTGluZSB0aGVuCiAgICAgICAgICAgICAgICBEZXN0cm95R3JhYkxpbmU6Rmly" ..
+"ZVNlcnZlcihyb290KQogICAgICAgICAgICBlbmQKICAgICAgICAgICAgcm9vdC5DRnJhbWUgPSBDRnJhbWUubmV3KDU5MSwgMTUzLCAtMTAxKQogICAgICAg" ..
+"IGVuZCkKICAgIGVuZAoKICAgIGxvY2FsIGZ1bmN0aW9uIHBlcmZvcm1TcGFtR3JhYkxpbmVzKGF0dGFja2VyKQogICAgICAgIHdoaWxlIGNyYXp5bGluZSBk" ..
+"bwogICAgICAgICAgICBwY2FsbChmdW5jdGlvbigpCiAgICAgICAgICAgICAgICBsb2NhbCBjaGFyID0gTG9jYWxQbGF5ZXIuQ2hhcmFjdGVyCiAgICAgICAg" ..
+"ICAgICAgICBpZiBjaGFyIHRoZW4KICAgICAgICAgICAgICAgICAgICBsb2NhbCBoZWFkID0gY2hhcjpGaW5kRmlyc3RDaGlsZCgiSGVhZCIpCiAgICAgICAg" ..
+"ICAgICAgICAgICAgaWYgaGVhZCB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAgIGxvY2FsIG93bmVyID0gaGVhZDpGaW5kRmlyc3RDaGlsZCgiUGFydE93" ..
+"bmVyIikKICAgICAgICAgICAgICAgICAgICAgICAgaWYgb3duZXIgYW5kIG93bmVyOklzQSgiU3RyaW5nVmFsdWUiKSB0aGVuCiAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICBsb2NhbCBhdHRhY2tlciA9IGdhbWU6R2V0U2VydmljZSgiUGxheWVycyIpOkZpbmRGaXJzdENoaWxkKG93bmVyLlZhbHVlKQogICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgaWYgYXR0YWNrZXIgYW5kIGF0dGFja2VyLkNoYXJhY3RlciB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgbG9jYWwgYXR0YWNrZXJIZWFkID0gYXR0YWNrZXIuQ2hhcmFjdGVyOkZpbmRGaXJzdENoaWxkKCJIZWFkIikKICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICBsb2NhbCBhdHRhY2tlckhSUCA9IGF0dGFja2VyLkNoYXJhY3RlcjpGaW5kRmlyc3RDaGlsZCgiSHVtYW5vaWRSb290UGFydCIpCiAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgaWYgYXR0YWNrZXJIZWFkIGFuZCBhdHRhY2tlckhSUCB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgIGZvciBpID0gMSwgMTAgZG8KICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIHBjYWxsKGZ1bmN0aW9uKCkKICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBDcmVhdGVHcmFiRXZlbnQ6RmlyZVNlcnZlcihhdHRhY2tlckhlYWQsIGF0dGFja2VySGVhZC5D" ..
+"RnJhbWUpCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBlbmQpCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGVu" ..
+"ZAogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBmb3IgaSA9IDEsIDEwIGRvCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICBwY2FsbChmdW5jdGlvbigpCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgQ3JlYXRlR3JhYkV2ZW50OkZpcmVTZXJ2" ..
+"ZXIoYXR0YWNrZXJIUlAsIGF0dGFja2VySFJQLkNGcmFtZSkKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGVuZCkKICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICBlbmQKICAgICAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICBlbmQKICAgICAgICAg" ..
+"ICAgZW5kKQogICAgICAgICAgICB0YXNrLndhaXQoMC4wMSkKICAgICAgICBlbmQKICAgIGVuZAoKICAgIGxvY2FsIGZ1bmN0aW9uIHN0YXJ0RGVmZW5zZSgp" ..
+"CiAgICAgICAgaWYgZGVmZW5zZUNvbm5lY3Rpb24gdGhlbgogICAgICAgICAgICByZXR1cm4KICAgICAgICBlbmQKICAgICAgICBkZWZlbnNlQ29ubmVjdGlv" ..
+"biA9IGdhbWU6R2V0U2VydmljZSgiUnVuU2VydmljZSIpLkhlYXJ0YmVhdDpDb25uZWN0KGZ1bmN0aW9uKCkKICAgICAgICAgICAgaWYgbm90IGRlZmVuc2VF" ..
+"bmFibGVkIHRoZW4KICAgICAgICAgICAgICAgIHJldHVybgogICAgICAgICAgICBlbmQKICAgICAgICAgICAgbG9jYWwgYXR0YWNrZXIgPSBnZXRBdHRhY2tl" ..
+"cigpCiAgICAgICAgICAgIGlmIG5vdCBhdHRhY2tlciB0aGVuCiAgICAgICAgICAgICAgICByZXR1cm4KICAgICAgICAgICAgZW5kCiAgICAgICAgICAgIGlm" ..
+"IGRlZmVuc2VNb2RlID09ICJGbGluZyIgdGhlbgogICAgICAgICAgICAgICAgcGVyZm9ybUZsaW5nKGF0dGFja2VyKQogICAgICAgICAgICBlbHNlaWYgZGVm" ..
+"ZW5zZU1vZGUgPT0gIktpbGwiIHRoZW4KICAgICAgICAgICAgICAgIHBlcmZvcm1LaWxsKGF0dGFja2VyKQogICAgICAgICAgICBlbHNlaWYgZGVmZW5zZU1v" ..
+"ZGUgPT0gIlNlbmQgdG8gSGVhdmVuIiB0aGVuCiAgICAgICAgICAgICAgICBwZXJmb3JtSGVhdmVuKGF0dGFja2VyKQogICAgICAgICAgICBlbHNlaWYgZGVm" ..
+"ZW5zZU1vZGUgPT0gIktpY2siIHRoZW4KICAgICAgICAgICAgICAgIHBlcmZvcm1LaWNrKGF0dGFja2VyKQogICAgICAgICAgICBlbHNlaWYgZGVmZW5zZU1v" ..
+"ZGUgPT0gIlJhZ2RvbGwiIHRoZW4KICAgICAgICAgICAgICAgIHBlcmZvcm1SYWdkb2xsKGF0dGFja2VyKQogICAgICAgICAgICBlbHNlaWYgZGVmZW5zZU1v" ..
+"ZGUgPT0gIlRvIEhlbGwiIHRoZW4KICAgICAgICAgICAgICAgIHBlcmZvcm1IZWxsKGF0dGFja2VyKQogICAgICAgICAgICBlbHNlaWYgZGVmZW5zZU1vZGUg" ..
+"PT0gIkZhciBBd2F5IiB0aGVuCiAgICAgICAgICAgICAgICBwZXJmb3JtQ2hpbmEoYXR0YWNrZXIpCiAgICAgICAgICAgIGVsc2VpZiBkZWZlbnNlTW9kZSA9" ..
+"PSAiR3JhYiB3aXRoIExpbmUiIHRoZW4KICAgICAgICAgICAgICAgIGlmIG5vdCBjcmF6eWxpbmVUYXNrIHRoZW4KICAgICAgICAgICAgICAgICAgICBjcmF6" ..
+"eWxpbmUgPSB0cnVlCiAgICAgICAgICAgICAgICAgICAgY3JhenlsaW5lVGFzayA9IHRhc2suc3Bhd24ocGVyZm9ybVNwYW1HcmFiTGluZXMpCiAgICAgICAg" ..
+"ICAgICAgICBlbmQKICAgICAgICAgICAgZW5kCiAgICAgICAgZW5kKQogICAgZW5kCgogICAgbG9jYWwgZnVuY3Rpb24gc3RvcERlZmVuc2UoKQogICAgICAg" ..
+"IGlmIGRlZmVuc2VDb25uZWN0aW9uIHRoZW4KICAgICAgICAgICAgZGVmZW5zZUNvbm5lY3Rpb246RGlzY29ubmVjdCgpCiAgICAgICAgICAgIGRlZmVuc2VD" ..
+"b25uZWN0aW9uID0gbmlsCiAgICAgICAgZW5kCiAgICAgICAgY3JhenlsaW5lID0gZmFsc2UKICAgICAgICBpZiBjcmF6eWxpbmVUYXNrIHRoZW4KICAgICAg" ..
+"ICAgICAgdGFzay5jYW5jZWwoY3JhenlsaW5lVGFzaykKICAgICAgICAgICAgY3JhenlsaW5lVGFzayA9IG5pbAogICAgICAgIGVuZAogICAgICAgIGZvciBf" ..
+"LCBwbHIgaW4gaXBhaXJzKGdhbWU6R2V0U2VydmljZSgiUGxheWVycyIpOkdldFBsYXllcnMoKSkgZG8KICAgICAgICAgICAgbG9jYWwgY2hhciA9IHBsci5D" ..
+"aGFyYWN0ZXIKICAgICAgICAgICAgaWYgY2hhciB0aGVuCiAgICAgICAgICAgICAgICBmb3IgXywgb2JqIGluIGlwYWlycyhjaGFyOkdldERlc2NlbmRhbnRz" ..
+"KCkpIGRvCiAgICAgICAgICAgICAgICAgICAgaWYgb2JqOklzQSgiQm9keVZlbG9jaXR5IikgYW5kIChvYmouTmFtZSA9PSAiUmlubmVnYW5GbGluZyIgb3Ig" ..
+"b2JqLk5hbWUgPT0gIlJpbm5lZ2FuSGVhdmVuIiBvciBvYmouTmFtZSA9PSAiUmlubmVnYW5TcHkiKSB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAgIG9i" ..
+"ajpEZXN0cm95KCkKICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICBlbmQKICAgICAgICBlbmQKICAgIGVu" ..
+"ZAoKICAgIExvY2FsUGxheWVyLkNoYXJhY3RlckFkZGVkOkNvbm5lY3QoZnVuY3Rpb24oKQogICAgICAgIGlmIGRlZmVuc2VFbmFibGVkIHRoZW4KICAgICAg" ..
+"ICAgICAgdGFzay53YWl0KDEpCiAgICAgICAgICAgIHN0YXJ0RGVmZW5zZSgpCiAgICAgICAgZW5kCiAgICBlbmQpCgogICAgRGVmZW5zZUdyb3VwOkNyZWF0" ..
+"ZVRvZ2dsZSh7CiAgICAgICAgTmFtZSA9ICJDb3VudGVyIEF0dGFjayIsCiAgICAgICAgRGVmYXVsdCA9IGZhbHNlLAogICAgICAgIENhbGxiYWNrID0gZnVu" ..
+"Y3Rpb24oVmFsdWUpCiAgICAgICAgICAgIGRlZmVuc2VFbmFibGVkID0gVmFsdWUKICAgICAgICAgICAgaWYgVmFsdWUgdGhlbgogICAgICAgICAgICAgICAg" ..
+"c3RhcnREZWZlbnNlKCkKICAgICAgICAgICAgZWxzZQogICAgICAgICAgICAgICAgc3RvcERlZmVuc2UoKQogICAgICAgICAgICBlbmQKICAgICAgICBlbmQK" ..
+"ICAgIH0pCgogICAgRGVmZW5zZUdyb3VwOkNyZWF0ZURyb3Bkb3duKHsKICAgICAgICBOYW1lID0gIkF0dGFjayBNZXRob2QiLAogICAgICAgIEl0ZW1zID0g" ..
+"eyJGbGluZyIsICJLaWxsIiwgIlNlbmQgdG8gSGVhdmVuIiwgIktpY2siLCAiUmFnZG9sbCIsICJUbyBIZWxsIiwgIkZhciBBd2F5IiwgIkdyYWIgd2l0aCBM" ..
+"aW5lIn0sCiAgICAgICAgRGVmYXVsdCA9ICJGbGluZyIsCiAgICAgICAgQ2FsbGJhY2sgPSBmdW5jdGlvbihWYWx1ZSkKICAgICAgICAgICAgZGVmZW5zZU1v" ..
+"ZGUgPSBWYWx1ZQogICAgICAgIGVuZAogICAgfSkKZW5kCgpsb2NhbCBwbGF0Zm9ybVRQVG9nZ2xlID0gZmFsc2UKbG9jYWwgcGxhdGZvcm1UUEFjdGl2ZSA9" ..
+"IGZhbHNlCmxvY2FsIHBsYXRmb3JtUGFydCA9IG5pbApsb2NhbCBvbGRQbGF0Zm9ybVBvcyA9IG5pbAoKbG9jYWwgZnVuY3Rpb24gU2V0dXBQbGF0Zm9ybSgp" ..
+"CiAgICBpZiBub3QgcGxhdGZvcm1QYXJ0IHRoZW4KICAgICAgICBwbGF0Zm9ybVBhcnQgPSBJbnN0YW5jZS5uZXcoIlBhcnQiLCB3b3Jrc3BhY2UpCiAgICAg" ..
+"ICAgcGxhdGZvcm1QYXJ0Lk5hbWUgPSAiU2t5QmFzZSIKICAgICAgICBwbGF0Zm9ybVBhcnQuQW5jaG9yZWQgPSB0cnVlCiAgICAgICAgcGxhdGZvcm1QYXJ0" ..
+"LlNpemUgPSBWZWN0b3IzLm5ldygxNTAwLCAyLCAxNTAwKQogICAgICAgIHBsYXRmb3JtUGFydC5DRnJhbWUgPSBDRnJhbWUubmV3KDAsIDEwMDAwMDAsIDAp" ..
+"CiAgICAgICAgd29ya3NwYWNlLkZhbGxlblBhcnRzRGVzdHJveUhlaWdodCA9IC05OTk5OTk5CiAgICBlbmQKZW5kCgpEZWZlbnNlRXh0cmE6Q3JlYXRlVG9n" ..
+"Z2xlKHsKICAgIE5hbWUgPSAiV2FycCB0byBQbG90IE9OIiwKICAgIEZsYWcgPSAiUGxhdGZvcm1UUFRvZ2dsZSIsCiAgICBEZWZhdWx0ID0gZmFsc2UsCiAg" ..
+"ICBDYWxsYmFjayA9IGZ1bmN0aW9uKFZhbHVlKQogICAgICAgIFNldFRvZ2dsZVN0YXRlKCJQbGF0Zm9ybVRQVG9nZ2xlIiwgVmFsdWUpCiAgICAgICAgcGxh" ..
+"dGZvcm1UUFRvZ2dsZSA9IFZhbHVlCiAgICAgICAgaWYgVmFsdWUgdGhlbgogICAgICAgICAgICBTZXR1cFBsYXRmb3JtKCkKICAgICAgICBlbHNlCiAgICAg" ..
+"ICAgICAgIHBsYXRmb3JtVFBBY3RpdmUgPSBmYWxzZQogICAgICAgIGVuZAogICAgZW5kCn0pCgpEZWZlbnNlRXh0cmE6Q3JlYXRlS2V5YmluZCh7CiAgICBO" ..
+"YW1lID0gIldhcnAgdG8gUGxvdCBOb3ciLAogICAgRmxhZyA9ICJQbGF0Zm9ybVRQS2V5IiwKICAgIERlZmF1bHQgPSAiWCIsCiAgICBDYWxsYmFjayA9IGZ1" ..
+"bmN0aW9uKCkKICAgICAgICBpZiBub3QgcGxhdGZvcm1UUFRvZ2dsZSB0aGVuIHJldHVybiBlbmQKICAgICAgICAKICAgICAgICBsb2NhbCBjaGFyID0gUGxh" ..
+"eWVyLkNoYXJhY3RlcgogICAgICAgIGxvY2FsIHJvb3QgPSBjaGFyIGFuZCBjaGFyOkZpbmRGaXJzdENoaWxkKCJIdW1hbm9pZFJvb3RQYXJ0IikKICAgICAg" ..
+"ICBpZiBub3Qgcm9vdCB0aGVuIHJldHVybiBlbmQKCiAgICAgICAgcGxhdGZvcm1UUEFjdGl2ZSA9IG5vdCBwbGF0Zm9ybVRQQWN0aXZlCgogICAgICAgIGlm" ..
+"IHBsYXRmb3JtVFBBY3RpdmUgdGhlbgogICAgICAgICAgICBvbGRQbGF0Zm9ybVBvcyA9IHJvb3QuQ0ZyYW1lCiAgICAgICAgICAgIHJvb3QuQ0ZyYW1lID0g" ..
+"cGxhdGZvcm1QYXJ0LkNGcmFtZSArIFZlY3RvcjMubmV3KDAsIDUsIDApCiAgICAgICAgICAgIHJvb3QuQXNzZW1ibHlMaW5lYXJWZWxvY2l0eSA9IFZlY3Rv" ..
+"cjMuemVybwogICAgICAgICAgICByb290LkFzc2VtYmx5QW5ndWxhclZlbG9jaXR5ID0gVmVjdG9yMy56ZXJvCiAgICAgICAgZWxzZQogICAgICAgICAgICBp" ..
+"ZiBvbGRQbGF0Zm9ybVBvcyB0aGVuCiAgICAgICAgICAgICAgICByb290LkNGcmFtZSA9IG9sZFBsYXRmb3JtUG9zCiAgICAgICAgICAgIGVuZAogICAgICAg" ..
+"IGVuZAogICAgZW5kCn0pCgpEZWZlbnNlRXh0cmE6Q3JlYXRlQnV0dG9uKHsKICAgIE5hbWUgPSAiUmVtb3ZlIExlZ3MiLAogICAgICAgIEZsYWcgPSAiRGVs" ..
+"ZXRlIExlZ3MiLAogICAgQ2FsbGJhY2sgPSBmdW5jdGlvbigpCiAgICAgICAgbG9jYWwgY2hhciA9IFBsYXllci5DaGFyYWN0ZXIKICAgICAgICBpZiBub3Qg" ..
+"Y2hhciB0aGVuIHJldHVybiBlbmQKICAgICAgICBpZiBjaGFyOkZpbmRGaXJzdENoaWxkKCJMZWZ0IExlZyIpIGFuZCBjaGFyOkZpbmRGaXJzdENoaWxkKCJS" ..
+"aWdodCBMZWciKSB0aGVuCiAgICAgICAgICAgIGxvY2FsIGxsID0gY2hhcjpGaW5kRmlyc3RDaGlsZCgiTGVmdCBMZWciKQogICAgICAgICAgICBsb2NhbCBy" ..
+"bCA9IGNoYXI6RmluZEZpcnN0Q2hpbGQoIlJpZ2h0IExlZyIpCiAgICAgICAgICAgIGxvY2FsIHZvaWQgPSB3b3Jrc3BhY2UuRmFsbGVuUGFydHNEZXN0cm95" ..
+"SGVpZ2h0CiAgICAgICAgICAgIGxvY2FsIHBvcyA9IGNoYXIuVG9yc28uQ0ZyYW1lCiAgICAgICAgICAgIHdvcmtzcGFjZS5GYWxsZW5QYXJ0c0Rlc3Ryb3lI" ..
+"ZWlnaHQgPSAtMTAwCiAgICAgICAgICAgIFJlcGxpY2F0ZWRTdG9yYWdlLkNoYXJhY3RlckV2ZW50cy5SYWdkb2xsUmVtb3RlOkZpcmVTZXJ2ZXIoY2hhci5I" ..
+"dW1hbm9pZFJvb3RQYXJ0LCAyKQogICAgICAgICAgICB0YXNrLndhaXQoMC41KQogICAgICAgICAgICBybC5DRnJhbWUgPSBDRnJhbWUubmV3KDAsIC0xMDAw" ..
+"MCwgMCkKICAgICAgICAgICAgbGwuQ0ZyYW1lID0gQ0ZyYW1lLm5ldygwLCAtMTAwMDAsIDApCiAgICAgICAgICAgIHRhc2sud2FpdCgwLjMpCiAgICAgICAg" ..
+"ICAgIGNoYXIuVG9yc28uQ0ZyYW1lID0gQ0ZyYW1lLm5ldygwLCAtOTk3MCwgMCkKICAgICAgICAgICAgdGFzay53YWl0KDAuNSkKICAgICAgICAgICAgY2hh" ..
+"ci5Ub3Jzby5DRnJhbWUgPSBwb3MKICAgICAgICAgICAgdGFzay53YWl0KDAuNSkKICAgICAgICAgICAgd29ya3NwYWNlLkZhbGxlblBhcnRzRGVzdHJveUhl" ..
+"aWdodCA9IHZvaWQKICAgICAgICAgICAgdGFzay5zcGF3bihmdW5jdGlvbigpCiAgICAgICAgICAgICAgICBpZiBub3QgY2hhcjpGaW5kRmlyc3RDaGlsZCgi" ..
+"TGVmdCBMZWciKSBhbmQgbm90IGNoYXI6RmluZEZpcnN0Q2hpbGQoIlJpZ2h0IExlZyIpIHRoZW4KICAgICAgICAgICAgICAgICAgICB3aGlsZSB0YXNrLndh" ..
+"aXQoKSBkbwogICAgICAgICAgICAgICAgICAgICAgICBpZiBQbGF5ZXIuUGxheWVyR3VpLkNvbnRyb2xzR3VpLlBDRnJhbWUuU3RhbmQuVmlzaWJsZSA9PSBm" ..
+"YWxzZSB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBjaGFyLkh1bWFub2lkLkhpcEhlaWdodCA9IDIKICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ZWxzZQogICAgICAgICAgICAgICAgICAgICAgICAgICAgY2hhci5IdW1hbm9pZC5IaXBIZWlnaHQgPSAwCiAgICAgICAgICAgICAgICAgICAgICAgIGVuZAog" ..
+"ICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgIGVuZCkKICAgICAgICBlbmQKICAgIGVuZAp9KQoKZG8KCiAg" ..
+"ICBsb2NhbCBUb3lMaXN0ID0gewogICAgICAgIFsiQ29jb251dCJdID0gIkZvb2RDb2NvbnV0IiwKICAgICAgICBbIkJhbmFuYSJdID0gIkZvb2RCYW5hbmEi" ..
+"LAogICAgICAgIFsiUG90YXRvIl0gPSAiRm9vZEZyZW5jaEZyaWVzIiwKICAgICAgICBbIk1lYXQgU2tld2VyIl0gPSAiRm9vZE1lYXRTdGljayIsCiAgICAg" ..
+"ICAgWyJQb29wIl0gPSAiUG9vcFBpbGUiLAogICAgICAgIFsiRG9udXQiXSA9ICJGb29kRG9udXQiLAogICAgICAgIFsiQ2FrZSJdID0gIkZvb2RDYWtlUGlu" ..
+"ayIsCiAgICAgICAgWyJCdXJnZXIiXSA9ICJGb29kSGFtYnVyZ2VyIiwKICAgICAgICBbIlBpenphIl0gPSAiRm9vZFBpenphQ2hlZXNlIiwKICAgICAgICBb" ..
+"IkhvdCBEb2ciXSA9ICJGb29kSG90ZG9nIiwKICAgICAgICBbIk11c2hyb29tIl0gPSAiRm9vZE11c2hyb29tUG9pc29uIiwKICAgICAgICBbIkJhbmpvIl0g" ..
+"PSAiSW5zdHJ1bWVudEd1aXRhckJhbmpvIiwKICAgICAgICBbIlZpb2xpbiJdID0gIkluc3RydW1lbnRHdWl0YXJWaW9saW4iLAogICAgICAgIFsiVWt1bGVs" ..
+"ZSJdID0gIkluc3RydW1lbnRHdWl0YXJVa3VsZWxlIiwKICAgICAgICBbIlNheG9waG9uZSJdID0gIkluc3RydW1lbnRXb29kd2luZFNheG9waG9uZSIsCiAg" ..
+"ICAgICAgWyJWdXZ1emVsYSJdID0gIkluc3RydW1lbnRCcmFzc1Z1dnV6ZWxhIiwKICAgICAgICBbIkJvbmdvIl0gPSAiSW5zdHJ1bWVudERydW1Cb25nb3Mi" ..
+"LAogICAgICAgIFsiTWljcm9waG9uZSJdID0gIkluc3RydW1lbnRWb2ljZU1pY3JvcGhvbmUiLAogICAgICAgIFsiUGVwcGVyb25pIl0gPSAiRm9vZFBpenph" ..
+"UGVwcGVyb25pIiwKICAgICAgICBbIlBpYW5vIl0gPSAiSW5zdHJ1bWVudFBpYW5vTWVsb2RpY2EiLAogICAgICAgIFsiQnJlYWQiXSA9ICJGb29kQnJlYWQi" ..
+"LAogICAgICAgIFsiRWdnIl0gPSAiRm9vZERpcHB5RWdnIiwKICAgICAgICBbIk1heW9ubmFpc2UiXSA9ICJGb29kTWF5b25uYWlzZSIsCiAgICAgICAgWyJX" ..
+"aGl0ZSBNdWciXSA9ICJDdXBNdWdXaGl0ZSIsCiAgICAgICAgWyJPY2FyaW5hIl0gPSAiSW5zdHJ1bWVudFdvb2R3aW5kT2NhcmluYSIsCiAgICAgICAgWyJH" ..
+"bG93aW5nIFBvb3AiXSA9ICJQb29wUGlsZVNwYXJrbGUiLAogICAgICAgIFsiQnJvd24gTXVnIl0gPSAiQ3VwTXVnQnJvd24iLAogICAgICAgIFsiVHJ1bXBl" ..
+"dCJdID0gIkluc3RydW1lbnRCcmFzc1RydW1wZXQiLAogICAgICAgIFsiU25hcmUiXSA9ICJJbnN0cnVtZW50RHJ1bVNuYXJlIiwKICAgICAgICBbIkx5cmUi" ..
+"XSA9ICJJbnN0cnVtZW50R3VpdGFyTHlyZSIsCiAgICB9CgogICAgbG9jYWwgRHJvcGRvd25WYWx1ZXMgPSB7fQogICAgZm9yIHNob3J0TmFtZSwgXyBpbiBw" ..
+"YWlycyhUb3lMaXN0KSBkbwogICAgICAgIHRhYmxlLmluc2VydChEcm9wZG93blZhbHVlcywgc2hvcnROYW1lKQogICAgZW5kCiAgICB0YWJsZS5zb3J0KERy" ..
+"b3Bkb3duVmFsdWVzKQoKICAgIGxvY2FsIFNlbGVjdGVkVG95ID0gVG95TGlzdFsiQnVyZ2VyIl0KICAgIGxvY2FsIGluc3RhbnRMYWdBY3RpdmUgPSBmYWxz" ..
+"ZQogICAgbG9jYWwgaW5zdGFudExhZ1Rhc2sgPSBuaWwKCiAgICBmdW5jdGlvbiBmaXhFbmRHcmFiKCkKICAgICAgICBwY2FsbChmdW5jdGlvbigpCiAgICAg" ..
+"ICAgICAgIGxvY2FsIGdyYWJFdmVudHMgPSBSZXBsaWNhdGVkU3RvcmFnZTpXYWl0Rm9yQ2hpbGQoIkdyYWJFdmVudHMiLCA1KQogICAgICAgICAgICBsb2Nh" ..
+"bCBleGlzdGluZyA9IGdyYWJFdmVudHM6RmluZEZpcnN0Q2hpbGQoIkVuZEdyYWJFYXJseSIpCiAgICAgICAgICAgIGlmIGV4aXN0aW5nIHRoZW4gZXhpc3Rp" ..
+"bmc6RGVzdHJveSgpIGVuZAogICAgICAgICAgICBsb2NhbCBzID0gSW5zdGFuY2UubmV3KCJSZW1vdGVFdmVudCIpCiAgICAgICAgICAgIHMuTmFtZSA9ICJF" ..
+"bmRHcmFiRWFybHkiCiAgICAgICAgICAgIHMuUGFyZW50ID0gZ3JhYkV2ZW50cwogICAgICAgICAgICBzLk9uQ2xpZW50RXZlbnQ6Q29ubmVjdChmdW5jdGlv" ..
+"bigpIGVuZCkKICAgICAgICBlbmQpCiAgICBlbmQKCiAgICBmaXhFbmRHcmFiKCkKCiAgICBEZWZlbnNlRXh0cmE6Q3JlYXRlRHJvcGRvd24oewogICAgICAg" ..
+"IE5hbWUgPSAiSW5wdXQgTGFnIFRveSIsCiAgICAgICAgSXRlbXMgPSBEcm9wZG93blZhbHVlcywKICAgICAgICBEZWZhdWx0ID0gIkJ1cmdlciIsCiAgICAg" ..
+"ICAgQ2FsbGJhY2sgPSBmdW5jdGlvbihWYWx1ZSkKICAgICAgICAgICAgU2VsZWN0ZWRUb3kgPSBUb3lMaXN0W1ZhbHVlXQogICAgICAgIGVuZAogICAgfSkK" ..
+"CiAgICBEZWZlbnNlRXh0cmE6Q3JlYXRlVG9nZ2xlKHsKICAgICAgICBOYW1lID0gIkFudGkgSW5wdXQgTGFnIiwKICAgICAgICBEZWZhdWx0ID0gZmFsc2Us" ..
+"CiAgICAgICAgQ2FsbGJhY2sgPSBmdW5jdGlvbihWYWx1ZSkKICAgICAgICAgICAgaW5zdGFudExhZ0FjdGl2ZSA9IFZhbHVlCgogICAgICAgICAgICBpZiBp" ..
+"bnN0YW50TGFnVGFzayB0aGVuCiAgICAgICAgICAgICAgICB0YXNrLmNhbmNlbChpbnN0YW50TGFnVGFzaykKICAgICAgICAgICAgICAgIGluc3RhbnRMYWdU" ..
+"YXNrID0gbmlsCiAgICAgICAgICAgIGVuZAoKICAgICAgICAgICAgaWYgVmFsdWUgdGhlbgogICAgICAgICAgICAgICAgaW5zdGFudExhZ1Rhc2sgPSB0YXNr" ..
+"LnNwYXduKGZ1bmN0aW9uKCkKICAgICAgICAgICAgICAgICAgICBsb2NhbCBwbHIgPSBMb2NhbFBsYXllcgogICAgICAgICAgICAgICAgICAgIGxvY2FsIFJT" ..
+"ID0gUmVwbGljYXRlZFN0b3JhZ2UKICAgICAgICAgICAgICAgICAgICBsb2NhbCBTcGF3blJlbW90ZSA9IFJTOldhaXRGb3JDaGlsZCgiTWVudVRveXMiLCA1" ..
+"KTpXYWl0Rm9yQ2hpbGQoIlNwYXduVG95UmVtb3RlRnVuY3Rpb24iLCA1KQogICAgICAgICAgICAgICAgICAgIGxvY2FsIERlc3Ryb3lUb3kgPSBSUzpXYWl0" ..
+"Rm9yQ2hpbGQoIk1lbnVUb3lzIiwgNSk6V2FpdEZvckNoaWxkKCJEZXN0cm95VG95IiwgNSkKICAgICAgICAgICAgICAgICAgICBsb2NhbCBTZXROZXRPd25l" ..
+"ciA9IFJTOldhaXRGb3JDaGlsZCgiR3JhYkV2ZW50cyIsIDUpOldhaXRGb3JDaGlsZCgiU2V0TmV0d29ya093bmVyIiwgNSkKICAgICAgICAgICAgICAgICAg" ..
+"ICBsb2NhbCBHcmFiRXZlbnRzID0gUlM6V2FpdEZvckNoaWxkKCJHcmFiRXZlbnRzIiwgNSkKCiAgICAgICAgICAgICAgICAgICAgbG9jYWwgSG9sZER1cmF0" ..
+"aW9uID0gMC4wMgogICAgICAgICAgICAgICAgICAgIGxvY2FsIEN5Y2xlU3BlZWQgPSAwLjAyCgogICAgICAgICAgICAgICAgICAgIHdoaWxlIGluc3RhbnRM" ..
+"YWdBY3RpdmUgZG8KICAgICAgICAgICAgICAgICAgICAgICAgbG9jYWwgY2hhciA9IHBsci5DaGFyYWN0ZXIKICAgICAgICAgICAgICAgICAgICAgICAgbG9j" ..
+"YWwgaHJwID0gY2hhciBhbmQgY2hhcjpGaW5kRmlyc3RDaGlsZCgiSHVtYW5vaWRSb290UGFydCIpCgogICAgICAgICAgICAgICAgICAgICAgICBpZiBocnAg" ..
+"dGhlbgogICAgICAgICAgICAgICAgICAgICAgICAgICAgbG9jYWwgdG95c0ZvbGRlciA9IHdvcmtzcGFjZTpGaW5kRmlyc3RDaGlsZChwbHIuTmFtZS4uIlNw" ..
+"YXduZWRJblRveXMiKQogICAgICAgICAgICAgICAgICAgICAgICAgICAgbG9jYWwgbmFtZSA9IFNlbGVjdGVkVG95CiAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICBsb2NhbCBpdGVtID0gdG95c0ZvbGRlciBhbmQgdG95c0ZvbGRlcjpGaW5kRmlyc3RDaGlsZChuYW1lKQoKICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgIGlmIG5vdCBpdGVtIG9yIG5vdCBpdGVtLlBhcmVudCB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgdGFzay5zcGF3bihmdW5jdGlv" ..
+"bigpCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIHBjYWxsKGZ1bmN0aW9uKCkKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgIFNwYXduUmVtb3RlOkludm9rZVNlcnZlcihuYW1lLCBocnAuQ0ZyYW1lICogQ0ZyYW1lLm5ldygwLCAtMTIsIDApLCBWZWN0b3IzLnplcm8pCiAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGVuZCkKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBlbmQpCiAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgdGFzay53YWl0KDAuMSkKICAgICAgICAgICAgICAgICAgICAgICAgICAgIGVsc2UKICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICBsb2NhbCBob2xkUGFydCA9IGl0ZW06RmluZEZpcnN0Q2hpbGQoIkhvbGRQYXJ0IikKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBp" ..
+"ZiBob2xkUGFydCB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGZvciBfLCB2IGluIHBhaXJzKGl0ZW06R2V0RGVzY2VuZGFudHMo" ..
+"KSkgZG8KICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGlmIHY6SXNBKCJCYXNlUGFydCIpIHRoZW4KICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICB2LkNhbkNvbGxpZGUgPSBmYWxzZQogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"IHYuTWFzc2xlc3MgPSB0cnVlCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgZW5kCgogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICB0YXNrLnNwYXduKGZ1bmN0aW9uKCkKICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgIHBjYWxsKGZ1bmN0aW9uKCkKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBob2xkUGFy" ..
+"dC5Ib2xkSXRlbVJlbW90ZUZ1bmN0aW9uOkludm9rZVNlcnZlcihpdGVtLCBjaGFyKQogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ZW5kKQogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBlbmQpCgogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICB0YXNrLndh" ..
+"aXQoSG9sZER1cmF0aW9uKQoKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgdGFzay5zcGF3bihmdW5jdGlvbigpCiAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICBwY2FsbChmdW5jdGlvbigpCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgaG9s" ..
+"ZFBhcnQuRHJvcEl0ZW1SZW1vdGVGdW5jdGlvbjpJbnZva2VTZXJ2ZXIoCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"IGl0ZW0sCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIENGcmFtZS5uZXcoMCwgNTAwMCwgMCksCiAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIFZlY3RvcjMuemVybwogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICkKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGVuZCkKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgZW5k" ..
+"KQogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgIGVuZAogICAgICAgICAgICAgICAgICAgICAgICB0YXNrLndhaXQoQ3ljbGVTcGVlZCkKICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAg" ..
+"ICAgIGVuZCkKICAgICAgICAgICAgZW5kCiAgICAgICAgZW5kCiAgICB9KQplbmQKCkRlZmVuc2VFeHRyYTpDcmVhdGVUb2dnbGUoewogICAgICAgIE5hbWUg" ..
+"PSAiRGVzdHJveSBQQ0xEIiwKICAgICAgICBEZWZhdWx0ID0gZmFsc2UsCiAgICAgICAgQ2FsbGJhY2sgPSBmdW5jdGlvbihWYWx1ZSkKICAgICAgICAgICAg" ..
+"bG9jYWwgaGtFeHBlY3REZWF0aCA9IGZhbHNlCiAgICAgICAgICAgIGxvY2FsIGhrU2FsbW9uTGlzdCA9IHt9CiAgICAgICAgICAgIGhrU2FsbW9uTGlzdFtM" ..
+"b2NhbFBsYXllci5Vc2VySWRdID0gdHJ1ZQogICAgICAgICAgICAKICAgICAgICAgICAgbG9jYWwgZnVuY3Rpb24gaGtBcHBseVNhbG1vbihjaGFyKQogICAg" ..
+"ICAgICAgICAgICAgaWYgbm90IGNoYXIgdGhlbiByZXR1cm4gZW5kCiAgICAgICAgICAgICAgICBsb2NhbCBuZXdIdW0gPSBjaGFyOldhaXRGb3JDaGlsZCgi" ..
+"SHVtYW5vaWQiLCA1KQogICAgICAgICAgICAgICAgaWYgbm90IG5ld0h1bSB0aGVuIHJldHVybiBlbmQKICAgICAgICAgICAgICAgIGlmIGhrU2FsbW9uTGlz" ..
+"dFtMb2NhbFBsYXllci5Vc2VySWRdIGFuZCBub3QgaGtFeHBlY3REZWF0aCB0aGVuCiAgICAgICAgICAgICAgICAgICAgaGtFeHBlY3REZWF0aCA9IHRydWUK" ..
+"ICAgICAgICAgICAgICAgICAgICBuZXdIdW06Q2hhbmdlU3RhdGUoRW51bS5IdW1hbm9pZFN0YXRlVHlwZS5EZWFkKQogICAgICAgICAgICAgICAgZWxzZQog" ..
+"ICAgICAgICAgICAgICAgICAgIGhrRXhwZWN0RGVhdGggPSBmYWxzZQogICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgIGVuZAogICAgICAgICAgICAK" ..
+"ICAgICAgICAgICAgTG9jYWxQbGF5ZXIuQ2hhcmFjdGVyQWRkZWQ6Q29ubmVjdChmdW5jdGlvbihjaGFyKQogICAgICAgICAgICAgICAgaGtBcHBseVNhbG1v" ..
+"bihjaGFyKQogICAgICAgICAgICBlbmQpCiAgICAgICAgICAgIAogICAgICAgICAgICBoa1NhbG1vbkxpc3RbTG9jYWxQbGF5ZXIuVXNlcklkXSA9IFZhbHVl" ..
+"IGFuZCB0cnVlIG9yIG5pbAogICAgICAgICAgICBpZiBWYWx1ZSB0aGVuCiAgICAgICAgICAgICAgICBoa0V4cGVjdERlYXRoID0gZmFsc2UKICAgICAgICAg" ..
+"ICAgICAgIGxvY2FsIGNoYXIgPSBMb2NhbFBsYXllci5DaGFyYWN0ZXIKICAgICAgICAgICAgICAgIGxvY2FsIGh1bSA9IGNoYXIgYW5kIGNoYXI6RmluZEZp" ..
+"cnN0Q2hpbGRPZkNsYXNzKCJIdW1hbm9pZCIpCiAgICAgICAgICAgICAgICBpZiBodW0gdGhlbiBodW0uSGVhbHRoID0gMCBlbmQKICAgICAgICAgICAgZW5k" ..
+"CiAgICAgICAgZW5kCiAgICB9KQoKCmRvCiAgICBQbGF5ZXJzID0gZ2FtZTpHZXRTZXJ2aWNlKCJQbGF5ZXJzIikKICAgIFJTID0gZ2FtZTpHZXRTZXJ2aWNl" ..
+"KCJSZXBsaWNhdGVkU3RvcmFnZSIpCiAgICBSdW5TZXJ2aWNlID0gZ2FtZTpHZXRTZXJ2aWNlKCJSdW5TZXJ2aWNlIikKICAgIHBsciA9IFBsYXllcnMuTG9j" ..
+"YWxQbGF5ZXIKCiAgICAtLSBTdGF0ZQogICAgQW50aUtpY2tJdGVtQWN0aXZlID0gZmFsc2UKICAgIE15UENMRCA9IG5pbAogICAgcGNsZENvbm4gPSBuaWwK" ..
+"ICAgIFRveUxpc3QgPSB7CiAgICAgICAgWyJMYW50ZXJuIl0gPSAiSmFwYW5lc2VMYW50ZXJuIiwKICAgICAgICBbIlNwcmF5IENhbiJdICAgICAgICA9ICJT" ..
+"cHJheUNhbldEIiwKICAgICAgICBbIlNjYXJ5IENhbmRsZSJdICAgID0gIlNwb29reUNhbmRsZTEiLAogICAgfQoKICAgIERyb3Bkb3duVmFsdWVzID0ge30K" ..
+"ICAgIGZvciBzaG9ydE5hbWUsIF8gaW4gcGFpcnMoVG95TGlzdCkgZG8KICAgICAgICB0YWJsZS5pbnNlcnQoRHJvcGRvd25WYWx1ZXMsIHNob3J0TmFtZSkK" ..
+"ICAgIGVuZAogICAgdGFibGUuc29ydChEcm9wZG93blZhbHVlcykKCiAgICBsb2NhbCBTZWxlY3RlZFRveSA9IFRveUxpc3RbIlNjYXJ5IENhbmRsZSJdIG9y" ..
+"IFRveUxpc3RbRHJvcGRvd25WYWx1ZXNbMV1dCgogICAgRGVmZW5zZUV4dHJhOkNyZWF0ZURyb3Bkb3duKHsKICAgICAgICBOYW1lID0gIkFudGktS2ljayBJ" ..
+"dGVtIiwKICAgICAgICBGbGFnID0gIklucHV0IExhZyBJdGVtIiwKICAgICAgICBJdGVtcyA9IERyb3Bkb3duVmFsdWVzLAogICAgICAgIERlZmF1bHQgPSAi" ..
+"U2NhcnkgQ2FuZGxlIiwgCiAgICAgICAgQ2FsbGJhY2sgPSBmdW5jdGlvbihWYWx1ZSkKICAgICAgICAgICAgU2VsZWN0ZWRUb3kgPSBUb3lMaXN0W1ZhbHVl" ..
+"XQogICAgICAgIGVuZAogICAgfSkKCiAgICBsb2NhbCBmdW5jdGlvbiBHZXRNYWduaXR1ZGUoUGFydDEsIFBhcnQyKQogICAgICAgIHJldHVybiAoUGFydDEu" ..
+"UG9zaXRpb24gLSBQYXJ0Mi5Qb3NpdGlvbikuTWFnbml0dWRlCiAgICBlbmQKCiAgICBsb2NhbCBmdW5jdGlvbiBGV0QocGFyZW50LCBwYXJ0LCB0aW1lT2Zm" ..
+"c2V0KQogICAgICAgIHJldHVybiBwYXJlbnQ6RmluZEZpcnN0Q2hpbGQocGFydCkgb3IgcGFyZW50OldhaXRGb3JDaGlsZChwYXJ0LCB0aW1lT2Zmc2V0IG9y" ..
+"IDEpCiAgICBlbmQKCiAgICBsb2NhbCBmdW5jdGlvbiBDRlAocGFyZW50LCBwYXJ0KQogICAgICAgIHJldHVybiBwYXJlbnQ6RmluZEZpcnN0Q2hpbGQocGFy" ..
+"dCkgfj0gbmlsICAKICAgIGVuZAoKICAgIGxvY2FsIGZ1bmN0aW9uIENoZWNrTmV0d29ya093bmVyT25QYXJ0KFBhcnQpIAogICAgICAgIGxvY2FsIHBvID0g" ..
+"UGFydDpGaW5kRmlyc3RDaGlsZCgiUGFydE93bmVyIikKICAgICAgICByZXR1cm4gcG8gYW5kIHBvLlZhbHVlID09IHBsci5OYW1lCiAgICBlbmQKCiAgICBs" ..
+"b2NhbCBmdW5jdGlvbiBzbm8ocGFydCkKICAgICAgICBwY2FsbChmdW5jdGlvbigpCiAgICAgICAgICAgIGxvY2FsIGdyYWJFdmVudHMgPSBSUzpGaW5kRmly" ..
+"c3RDaGlsZCgiR3JhYkV2ZW50cyIpCiAgICAgICAgICAgIGxvY2FsIHNldE5ldE93bmVyID0gZ3JhYkV2ZW50cyBhbmQgZ3JhYkV2ZW50czpGaW5kRmlyc3RD" ..
+"aGlsZCgiU2V0TmV0d29ya093bmVyIikKICAgICAgICAgICAgaWYgc2V0TmV0T3duZXIgdGhlbgogICAgICAgICAgICAgICAgc2V0TmV0T3duZXI6RmlyZVNl" ..
+"cnZlcihwYXJ0LCBwYXJ0LkNGcmFtZSkKICAgICAgICAgICAgZW5kCiAgICAgICAgZW5kKQogICAgZW5kCgogICAgbG9jYWwgZnVuY3Rpb24gQ2hlY2tGb3JI" ..
+"b21lKCkKICAgICAgICBsb2NhbCBwbG90SXRlbXMgPSB3b3Jrc3BhY2U6RmluZEZpcnN0Q2hpbGQoIlBsb3RJdGVtcyIpCiAgICAgICAgbG9jYWwgcGxvdHMg" ..
+"PSB3b3Jrc3BhY2U6RmluZEZpcnN0Q2hpbGQoIlBsb3RzIikKICAgICAgICAKICAgICAgICBpZiBwbG90cyBhbmQgcGxvdEl0ZW1zIHRoZW4KICAgICAgICAg" ..
+"ICAgZm9yIGkgPSAxLCA1IGRvIAogICAgICAgICAgICAgICAgbG9jYWwgUGxvdCA9IHBsb3RzOkZpbmRGaXJzdENoaWxkKCJQbG90Ii4uaSkKICAgICAgICAg" ..
+"ICAgICAgIGlmIFBsb3QgdGhlbgogICAgICAgICAgICAgICAgICAgIGxvY2FsIHNpZ24gPSBQbG90OkZpbmRGaXJzdENoaWxkKCJQbG90U2lnbiIpCiAgICAg" ..
+"ICAgICAgICAgICAgICAgbG9jYWwgb3duZXJzID0gc2lnbiBhbmQgc2lnbjpGaW5kRmlyc3RDaGlsZCgiVGhpc1Bsb3RzT3duZXJzIikKICAgICAgICAgICAg" ..
+"ICAgICAgICBpZiBvd25lcnMgdGhlbgogICAgICAgICAgICAgICAgICAgICAgICBmb3IgXyx2IGluIHBhaXJzKG93bmVyczpHZXRDaGlsZHJlbigpKSBkbyAK" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICAgIGlmIHYuVmFsdWUgPT0gcGxyLk5hbWUgdGhlbiAKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBy" ..
+"ZXR1cm4gcGxvdEl0ZW1zOkZpbmRGaXJzdENoaWxkKCJQbG90Ii4uaSkKICAgICAgICAgICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAg" ..
+"ICAgICAgICBlbmQKICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICBlbmQKICAgICAgICBlbmQKICAgICAg" ..
+"ICByZXR1cm4gbmlsCiAgICBlbmQKCiAgICBsb2NhbCBmdW5jdGlvbiBTcGF3blRveShUb3lOYW1lKQogICAgICAgIGxvY2FsIEluUGxvdCA9IHBscjpGaW5k" ..
+"Rmlyc3RDaGlsZCgiSW5QbG90IikKICAgICAgICBsb2NhbCBJbk93bmVkUGxvdCA9IHBscjpGaW5kRmlyc3RDaGlsZCgiSW5Pd25lZFBsb3QiKQogICAgICAg" ..
+"IGxvY2FsIENhblNwYXduVG95ID0gcGxyOkZpbmRGaXJzdENoaWxkKCJDYW5TcGF3blRveSIpCiAgICAgICAgbG9jYWwgaW52ID0gd29ya3NwYWNlOkZpbmRG" ..
+"aXJzdENoaWxkKHBsci5OYW1lLi4iU3Bhd25lZEluVG95cyIpCgogICAgICAgIGlmIEluUGxvdCBhbmQgSW5QbG90LlZhbHVlIGFuZCBJbk93bmVkUGxvdCBh" ..
+"bmQgbm90IEluT3duZWRQbG90LlZhbHVlIHRoZW4gCiAgICAgICAgICAgIEluUGxvdDpHZXRQcm9wZXJ0eUNoYW5nZWRTaWduYWwoIlZhbHVlIik6V2FpdCgp" ..
+"CiAgICAgICAgZW5kIAogICAgICAgIGlmIENhblNwYXduVG95IGFuZCBub3QgQ2FuU3Bhd25Ub3kuVmFsdWUgdGhlbiAKICAgICAgICAgICAgQ2FuU3Bhd25U" ..
+"b3k6R2V0UHJvcGVydHlDaGFuZ2VkU2lnbmFsKCJWYWx1ZSIpOldhaXQoKQogICAgICAgIGVuZAoKICAgICAgICBsb2NhbCBocnAgPSBwbHIuQ2hhcmFjdGVy" ..
+"IGFuZCBwbHIuQ2hhcmFjdGVyOkZpbmRGaXJzdENoaWxkKCJIdW1hbm9pZFJvb3RQYXJ0IikKICAgICAgICBpZiBub3QgaHJwIHRoZW4gcmV0dXJuIG5pbCBl" ..
+"bmQKCiAgICAgICAgbG9jYWwgU3Bhd25DRiA9IChNeVBDTEQgb3IgaHJwKS5DRnJhbWUgKiBDRnJhbWUubmV3KDAsIDE0LCAyMCkKICAgICAgICBsb2NhbCBD" ..
+"b250YWluZXIgPSAoSW5Pd25lZFBsb3QgYW5kIEluT3duZWRQbG90LlZhbHVlKSBhbmQgQ2hlY2tGb3JIb21lKCkgb3IgaW52CiAgICAgICAgaWYgbm90IENv" ..
+"bnRhaW5lciB0aGVuIHJldHVybiBuaWwgZW5kCgogICAgICAgIGxvY2FsIHNwYXduZWRPYmplY3QgPSBuaWwKICAgICAgICBsb2NhbCBjb25uZWN0aW9uCiAg" ..
+"ICAgICAgY29ubmVjdGlvbiA9IENvbnRhaW5lci5DaGlsZEFkZGVkOkNvbm5lY3QoZnVuY3Rpb24oY2hpbGQpCiAgICAgICAgICAgIGlmIGNoaWxkLk5hbWUg" ..
+"PT0gVG95TmFtZSB0aGVuCiAgICAgICAgICAgICAgICBzcGF3bmVkT2JqZWN0ID0gY2hpbGQKICAgICAgICAgICAgZW5kCiAgICAgICAgZW5kKQoKICAgICAg" ..
+"ICB0YXNrLnNwYXduKGZ1bmN0aW9uKCkKICAgICAgICAgICAgcGNhbGwoZnVuY3Rpb24oKQogICAgICAgICAgICAgICAgbG9jYWwgbWVudVRveXMgPSBSUzpG" ..
+"aW5kRmlyc3RDaGlsZCgiTWVudVRveXMiKQogICAgICAgICAgICAgICAgbG9jYWwgc3Bhd25SZW1vdGUgPSBtZW51VG95cyBhbmQgbWVudVRveXM6RmluZEZp" ..
+"cnN0Q2hpbGQoIlNwYXduVG95UmVtb3RlRnVuY3Rpb24iKQogICAgICAgICAgICAgICAgaWYgc3Bhd25SZW1vdGUgdGhlbgogICAgICAgICAgICAgICAgICAg" ..
+"IHNwYXduUmVtb3RlOkludm9rZVNlcnZlcihUb3lOYW1lLCBTcGF3bkNGLCBWZWN0b3IzLnplcm8pCiAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAg" ..
+"ZW5kKQogICAgICAgIGVuZCkKCiAgICAgICAgbG9jYWwgc3RhcnQgPSB0aWNrKCkKICAgICAgICByZXBlYXQgdGFzay53YWl0KCkgdW50aWwgc3Bhd25lZE9i" ..
+"amVjdCBvciAodGljaygpIC0gc3RhcnQpID4gMi41CgogICAgICAgIGlmIGNvbm5lY3Rpb24gdGhlbiBjb25uZWN0aW9uOkRpc2Nvbm5lY3QoKSBlbmQKICAg" ..
+"ICAgICByZXR1cm4gc3Bhd25lZE9iamVjdAogICAgZW5kCgogICAgbG9jYWwgZnVuY3Rpb24gRmluZFBDTEQoaHJwKQogICAgICAgIGlmIHBjbGRDb25uIHRo" ..
+"ZW4gcGNsZENvbm46RGlzY29ubmVjdCgpIGVuZAogICAgICAgIE15UENMRCA9IG5pbAogICAgICAgIHBjbGRDb25uID0gUnVuU2VydmljZS5IZWFydGJlYXQ6" ..
+"Q29ubmVjdChmdW5jdGlvbigpCiAgICAgICAgICAgIGlmIE15UENMRCBvciBub3QgaHJwIG9yIG5vdCBocnAuUGFyZW50IHRoZW4gCiAgICAgICAgICAgICAg" ..
+"ICBpZiBwY2xkQ29ubiB0aGVuIHBjbGRDb25uOkRpc2Nvbm5lY3QoKSBwY2xkQ29ubiA9IG5pbCBlbmQKICAgICAgICAgICAgICAgIHJldHVybgogICAgICAg" ..
+"ICAgICBlbmQKICAgICAgICAgICAgZm9yIF8sIHYgaW4gcGFpcnMod29ya3NwYWNlOkdldENoaWxkcmVuKCkpIGRvIAogICAgICAgICAgICAgICAgaWYgdi5O" ..
+"YW1lID09ICJQbGF5ZXJDaGFyYWN0ZXJMb2NhdGlvbkRldGVjdG9yIiBhbmQgdjpJc0EoIkJhc2VQYXJ0IikgdGhlbgogICAgICAgICAgICAgICAgICAgIGlm" ..
+"IEdldE1hZ25pdHVkZSh2LCBocnApIDw9IDIgdGhlbiAKICAgICAgICAgICAgICAgICAgICAgICAgTXlQQ0xEID0gdgogICAgICAgICAgICAgICAgICAgICAg" ..
+"ICBicmVhawogICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgIGVuZAogICAgICAgIGVuZCkKICAgIGVuZAoK" ..
+"ZG8KCgpsb2NhbCBBdXRvRGVsZXRlTGVnc0FjdGl2ZSA9IGZhbHNlCmxvY2FsIERlbGV0ZUxlZ3NDb25uZWN0aW9uID0gbmlsCgpsb2NhbCBmdW5jdGlvbiBQ" ..
+"ZXJmb3JtTGVnRGVsZXRpb24oY2hhcikKICAgIC0tIFdhaXQgYSBicmllZiBtb21lbnQgdG8gZW5zdXJlIHRoZSBjaGFyYWN0ZXIgaXMgZnVsbHkgbG9hZGVk" ..
+"CiAgICB0YXNrLndhaXQoMC41KSAKICAgIAogICAgaWYgbm90IEF1dG9EZWxldGVMZWdzQWN0aXZlIHRoZW4gcmV0dXJuIGVuZAogICAgCiAgICBsb2NhbCBo" ..
+"cnAgPSBjaGFyOkZpbmRGaXJzdENoaWxkKCJIdW1hbm9pZFJvb3RQYXJ0IikKICAgIGxvY2FsIGh1bSA9IGNoYXI6RmluZEZpcnN0Q2hpbGQoIkh1bWFub2lk" ..
+"IikKICAgIGxvY2FsIHRvcnNvID0gY2hhcjpGaW5kRmlyc3RDaGlsZCgiVG9yc28iKQogICAgbG9jYWwgbGwgPSBjaGFyOkZpbmRGaXJzdENoaWxkKCJMZWZ0" ..
+"IExlZyIpCiAgICBsb2NhbCBybCA9IGNoYXI6RmluZEZpcnN0Q2hpbGQoIlJpZ2h0IExlZyIpCiAgICAKICAgIGlmIGhycCBhbmQgaHVtIGFuZCB0b3JzbyBh" ..
+"bmQgbGwgYW5kIHJsIHRoZW4KICAgICAgICBsb2NhbCB2b2lkID0gd29ya3NwYWNlLkZhbGxlblBhcnRzRGVzdHJveUhlaWdodAogICAgICAgIGxvY2FsIHBv" ..
+"cyA9IHRvcnNvLkNGcmFtZQogICAgICAgIAogICAgICAgIHdvcmtzcGFjZS5GYWxsZW5QYXJ0c0Rlc3Ryb3lIZWlnaHQgPSAtMTAwCiAgICAgICAgUmVwbGlj" ..
+"YXRlZFN0b3JhZ2UuQ2hhcmFjdGVyRXZlbnRzLlJhZ2RvbGxSZW1vdGU6RmlyZVNlcnZlcihocnAsIDIpCiAgICAgICAgdGFzay53YWl0KDAuNSkKICAgICAg" ..
+"ICAKICAgICAgICBpZiBsbCBhbmQgcmwgdGhlbgogICAgICAgICAgICBybC5DRnJhbWUgPSBDRnJhbWUubmV3KDAsIC0xMDAwMCwgMCkKICAgICAgICAgICAg" ..
+"bGwuQ0ZyYW1lID0gQ0ZyYW1lLm5ldygwLCAtMTAwMDAsIDApCiAgICAgICAgZW5kCiAgICAgICAgCiAgICAgICAgdGFzay53YWl0KDAuMykKICAgICAgICBp" ..
+"ZiB0b3JzbyB0aGVuIHRvcnNvLkNGcmFtZSA9IENGcmFtZS5uZXcoMCwgLTk5NzAsIDApIGVuZAogICAgICAgIAogICAgICAgIHRhc2sud2FpdCgwLjUpCiAg" ..
+"ICAgICAgaWYgdG9yc28gdGhlbiB0b3Jzby5DRnJhbWUgPSBwb3MgZW5kCiAgICAgICAgCiAgICAgICAgdGFzay53YWl0KDAuNSkKICAgICAgICB3b3Jrc3Bh" ..
+"Y2UuRmFsbGVuUGFydHNEZXN0cm95SGVpZ2h0ID0gdm9pZAogICAgICAgIAogICAgICAgIC0tIFNhZmUgSGlwSGVpZ2h0IGFkanVzdG1lbnQgbG9vcAogICAg" ..
+"ICAgIHRhc2suc3Bhd24oZnVuY3Rpb24oKQogICAgICAgICAgICB3aGlsZSBBdXRvRGVsZXRlTGVnc0FjdGl2ZSBhbmQgY2hhci5QYXJlbnQgYW5kIGh1bS5I" ..
+"ZWFsdGggPiAwIGFuZCBub3QgY2hhcjpGaW5kRmlyc3RDaGlsZCgiTGVmdCBMZWciKSBhbmQgbm90IGNoYXI6RmluZEZpcnN0Q2hpbGQoIlJpZ2h0IExlZyIp" ..
+"IGRvCiAgICAgICAgICAgICAgICBwY2FsbChmdW5jdGlvbigpCiAgICAgICAgICAgICAgICAgICAgbG9jYWwgY29udHJvbHMgPSBQbGF5ZXIuUGxheWVyR3Vp" ..
+"OkZpbmRGaXJzdENoaWxkKCJDb250cm9sc0d1aSIpCiAgICAgICAgICAgICAgICAgICAgaWYgY29udHJvbHMgYW5kIGNvbnRyb2xzOkZpbmRGaXJzdENoaWxk" ..
+"KCJQQ0ZyYW1lIikgYW5kIGNvbnRyb2xzLlBDRnJhbWU6RmluZEZpcnN0Q2hpbGQoIlN0YW5kIikgdGhlbgogICAgICAgICAgICAgICAgICAgICAgICBpZiBj" ..
+"b250cm9scy5QQ0ZyYW1lLlN0YW5kLlZpc2libGUgPT0gZmFsc2UgdGhlbgogICAgICAgICAgICAgICAgICAgICAgICAgICAgaHVtLkhpcEhlaWdodCA9IDIK" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgZWxzZQogICAgICAgICAgICAgICAgICAgICAgICAgICAgaHVtLkhpcEhlaWdodCA9IDAKICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICBlbmQpCiAgICAgICAgICAgICAgICB0YXNrLndhaXQoKQogICAg" ..
+"ICAgICAgICBlbmQKICAgICAgICBlbmQpCiAgICBlbmQKZW5kCgogICAgLS0gPT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09" ..
+"PT09PT09PT09PT09PT09PT09PT09PT09PT09PQogICAgLS0gQU5USS1LSUNLIElURU0gVE9HR0xFCiAgICAtLSA9PT09PT09PT09PT09PT09PT09PT09PT09" ..
+"PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09CiAgICBEZWZlbnNlRXh0cmE6Q3JlYXRlVG9nZ2xlKHsKICAgICAgICBO" ..
+"YW1lID0gIkFudGktS2ljayBbSXRlbV0iLAogICAgICAgIEZsYWcgPSAiQW50aUtpY2tJdGVtRmxhZyIsCiAgICAgICAgRGVmYXVsdCA9IGZhbHNlLAogICAg" ..
+"ICAgIENhbGxiYWNrID0gZnVuY3Rpb24oVmFsKQogICAgICAgICAgICBpZiBTZXRUb2dnbGVTdGF0ZSB0aGVuIFNldFRvZ2dsZVN0YXRlKCJBbnRpS2lja0l0" ..
+"ZW1GbGFnIiwgVmFsKSBlbmQKICAgICAgICAgICAgQW50aUtpY2tJdGVtQWN0aXZlID0gVmFsIAogICAgICAgICAgICAKICAgICAgICAgICAgaWYgVmFsIHRo" ..
+"ZW4KICAgICAgICAgICAgICAgIHRhc2suc3Bhd24oZnVuY3Rpb24oKQogICAgICAgICAgICAgICAgICAgIGxvY2FsIEl0ZW0sIFNvdW5kUGFydAogICAgICAg" ..
+"ICAgICAgICAgICAgIHdoaWxlIEFudGlLaWNrSXRlbUFjdGl2ZSBhbmQgdGFzay53YWl0KCkgZG8gCiAgICAgICAgICAgICAgICAgICAgICAgIGxvY2FsIGNo" ..
+"YXIgPSBwbHIuQ2hhcmFjdGVyCiAgICAgICAgICAgICAgICAgICAgICAgIGxvY2FsIGhycCA9IGNoYXIgYW5kIGNoYXI6RmluZEZpcnN0Q2hpbGQoIkh1bWFu" ..
+"b2lkUm9vdFBhcnQiKQogICAgICAgICAgICAgICAgICAgICAgICBsb2NhbCBodW0gPSBjaGFyIGFuZCBjaGFyOkZpbmRGaXJzdENoaWxkKCJIdW1hbm9pZCIp" ..
+"CiAgICAgICAgICAgICAgICAgICAgICAgIGxvY2FsIGluUGxvdCA9IHBscjpGaW5kRmlyc3RDaGlsZCgiSW5QbG90IikKICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgbG9jYWwgaW52ID0gd29ya3NwYWNlOkZpbmRGaXJzdENoaWxkKHBsci5OYW1lLi4iU3Bhd25lZEluVG95cyIpCiAgICAgICAgICAgICAgICAgICAgICAg" ..
+"IGxvY2FsIGRlc3Ryb3lUb3kgPSBSUzpGaW5kRmlyc3RDaGlsZCgiTWVudVRveXMiKSBhbmQgUlMuTWVudVRveXM6RmluZEZpcnN0Q2hpbGQoIkRlc3Ryb3lU" ..
+"b3kiKQogICAgICAgICAgICAgICAgICAgICAgICAKICAgICAgICAgICAgICAgICAgICAgICAgLS0gU2FmZXR5IENoZWNrcwogICAgICAgICAgICAgICAgICAg" ..
+"ICAgICBpZiBub3QgaHJwIG9yIG5vdCBodW0gb3IgaHVtLkhlYWx0aCA8PSAwIG9yIG5vdCBpbnYgdGhlbiBjb250aW51ZSBlbmQgIAogICAgICAgICAgICAg" ..
+"ICAgICAgICAgICBpZiBpblBsb3QgYW5kIGluUGxvdC5WYWx1ZSB0aGVuIGNvbnRpbnVlIGVuZCAKICAgICAgICAgICAgICAgICAgICAgICAgCiAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgIC0tIEluaXRpYXRlIFBDTEQgVHJhY2tpbmcgaWYgbmVlZGVkCiAgICAgICAgICAgICAgICAgICAgICAgIGlmIG5vdCBNeVBDTEQg" ..
+"YW5kIG5vdCBwY2xkQ29ubiB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBGaW5kUENMRChocnApCiAgICAgICAgICAgICAgICAgICAgICAgIGVu" ..
+"ZAoKICAgICAgICAgICAgICAgICAgICAgICAgSXRlbSA9IGludjpGaW5kRmlyc3RDaGlsZCgiQW50aUtpY2tJdGVtIikgCiAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgIFNvdW5kUGFydCA9IEl0ZW0gYW5kIEl0ZW06RmluZEZpcnN0Q2hpbGQoIkhpdGJveCIpCiAgICAgICAgICAgICAgICAgICAgICAgIAogICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAtLSBTcGF3bmluZyBMb2dpYwogICAgICAgICAgICAgICAgICAgICAgICBpZiBub3QgSXRlbSBvciBub3QgU291bmRQYXJ0IHRoZW4K" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICAgIGZvciBfLHYgaW4gcGFpcnMoaW52OkdldENoaWxkcmVuKCkpIGRvIAogICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgIGlmIHYuTmFtZSA9PSAiQW50aUtpY2tJdGVtIiB0aGVuIAogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBwY2FsbChmdW5j" ..
+"dGlvbigpIGRlc3Ryb3lUb3k6RmlyZVNlcnZlcih2KSBlbmQpCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgICAgICAgICAgICAgIAogICAgICAgICAgICAgICAgICAgICAgICAgICAgSXRlbSA9IFNwYXduVG95KFNl" ..
+"bGVjdGVkVG95KQogICAgICAgICAgICAgICAgICAgICAgICAgICAgaWYgbm90IEl0ZW0gdGhlbiBjb250aW51ZSBlbmQgCiAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAKICAgICAgICAgICAgICAgICAgICAgICAgICAgIFNvdW5kUGFydCA9IEl0ZW0gYW5kIEZXRChJdGVtLCAiSGl0Ym94IiwgMC41KQogICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgaWYgU291bmRQYXJ0IHRoZW4gc25vKFNvdW5kUGFydCkgZW5kCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAKICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgIGZvciBfLHYgaW4gcGFpcnMoSXRlbTpHZXRDaGlsZHJlbigpKSBkbyAKICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICBpZiB2OklzQSgiQmFzZVBhcnQiKSB0aGVuIAogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICB2LkNhbkNvbGxpZGUgPSBmYWxz" ..
+"ZSAKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgdi5UcmFuc3BhcmVuY3kgPSAwLjgKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgdi5Db2xvciA9IENvbG9yMy5mcm9tUkdCKDAsIDI1NSwgMjU1KSAtLSBNYWtlcyB0aGUgaXRlbSBDeWFuCiAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgICAgICAgICAgICAgIAogICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgSXRlbS5OYW1lID0gIkFudGlLaWNrSXRlbSIKICAgICAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICAgICAgICAg" ..
+"IAogICAgICAgICAgICAgICAgICAgICAgICAtLSBPd25lcnNoaXAgTWFpbnRlbmFuY2UKICAgICAgICAgICAgICAgICAgICAgICAgaWYgU291bmRQYXJ0IGFu" ..
+"ZCBub3QgQ2hlY2tOZXR3b3JrT3duZXJPblBhcnQoU291bmRQYXJ0KSB0aGVuIAogICAgICAgICAgICAgICAgICAgICAgICAgICAgc25vKFNvdW5kUGFydCkK" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICAgICAgICAgIAogICAgICAgICAgICAgICAgICAgICAgICAtLSBTZXJ2ZXItU3lu" ..
+"Y2VkIE1vdmVtZW50IExvZ2ljCiAgICAgICAgICAgICAgICAgICAgICAgIGxvY2FsIHRhcmdldFBhcnQgPSBNeVBDTEQgb3IgaHJwOkZpbmRGaXJzdENoaWxk" ..
+"KCJGaXJlUGxheWVyUGFydCIpIG9yIGhycAogICAgICAgICAgICAgICAgICAgICAgICBpZiBTb3VuZFBhcnQgYW5kIHRhcmdldFBhcnQgdGhlbgogICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgU291bmRQYXJ0LkNGcmFtZSA9IHRhcmdldFBhcnQuQ0ZyYW1lCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBTb3Vu" ..
+"ZFBhcnQuQXNzZW1ibHlMaW5lYXJWZWxvY2l0eSA9IFZlY3RvcjMuemVybwogICAgICAgICAgICAgICAgICAgICAgICAgICAgU291bmRQYXJ0LkFzc2VtYmx5" ..
+"QW5ndWxhclZlbG9jaXR5ID0gVmVjdG9yMy56ZXJvCiAgICAgICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAg" ..
+"ICAgICAgICAgZW5kKQogICAgICAgICAgICBlbHNlCiAgICAgICAgICAgICAgICAtLSBDbGVhbnVwIHdoZW4gdG9nZ2xlZCBvZmYKICAgICAgICAgICAgICAg" ..
+"IGlmIHBjbGRDb25uIHRoZW4gcGNsZENvbm46RGlzY29ubmVjdCgpIHBjbGRDb25uID0gbmlsIGVuZAogICAgICAgICAgICAgICAgTXlQQ0xEID0gbmlsCiAg" ..
+"ICAgICAgICAgICAgICAKICAgICAgICAgICAgICAgIHRhc2suc3Bhd24oZnVuY3Rpb24oKQogICAgICAgICAgICAgICAgICAgIGxvY2FsIGludiA9IHdvcmtz" ..
+"cGFjZTpGaW5kRmlyc3RDaGlsZChwbHIuTmFtZS4uIlNwYXduZWRJblRveXMiKQogICAgICAgICAgICAgICAgICAgIGxvY2FsIGRlc3Ryb3lUb3kgPSBSUzpG" ..
+"aW5kRmlyc3RDaGlsZCgiTWVudVRveXMiKSBhbmQgUlMuTWVudVRveXM6RmluZEZpcnN0Q2hpbGQoIkRlc3Ryb3lUb3kiKQogICAgICAgICAgICAgICAgICAg" ..
+"IGlmIGludiBhbmQgZGVzdHJveVRveSB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAgIGZvciBfLHYgaW4gcGFpcnMoaW52OkdldENoaWxkcmVuKCkpIGRv" ..
+"IAogICAgICAgICAgICAgICAgICAgICAgICAgICAgaWYgdi5OYW1lID09ICJBbnRpS2lja0l0ZW0iIHRoZW4gCiAgICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgcGNhbGwoZnVuY3Rpb24oKSBkZXN0cm95VG95OkZpcmVTZXJ2ZXIodikgZW5kKQogICAgICAgICAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAgZW5kKQogICAgICAgICAgICBlbmQKICAgICAg" ..
+"ICBlbmQKICAgIH0pCgogICAgLS0gV2F0Y2hkb2cgdG8gcmVzZXQgUENMRCB0cmFja2VyIHdoZW4gY2hhcmFjdGVyIGRpZXMvcmVzcGF3bnMKICAgIHBsci5D" ..
+"aGFyYWN0ZXJBZGRlZDpDb25uZWN0KGZ1bmN0aW9uKGNoYXIpCiAgICAgICAgaWYgQW50aUtpY2tJdGVtQWN0aXZlIHRoZW4KICAgICAgICAgICAgTXlQQ0xE" ..
+"ID0gbmlsCiAgICAgICAgICAgIGxvY2FsIGhycCA9IGNoYXI6V2FpdEZvckNoaWxkKCJIdW1hbm9pZFJvb3RQYXJ0IiwgNSkKICAgICAgICAgICAgaWYgaHJw" ..
+"IHRoZW4gRmluZFBDTEQoaHJwKSBlbmQKICAgICAgICBlbmQKICAgIGVuZCkKZW5kCgpkbwogICAgRGVmZW5zZUV4dHJhOkNyZWF0ZVRvZ2dsZSh7CiAgICBO" ..
+"YW1lID0gIkFudGktS2ljayAoU2h1cmlrZW4pIiwKICAgIEZsYWcgPSAiU2h1cmlrZW5BbnRpS2ljayIsCiAgICBEZWZhdWx0ID0gZmFsc2UsCiAgICBDYWxs" ..
+"YmFjayA9IGZ1bmN0aW9uKFZhbHVlKQogICAgICAgIFNldFRvZ2dsZVN0YXRlKCJTaHVyaWtlbkFudGlLaWNrIiwgVmFsdWUpCiAgICAgICAgX0cuU2h1cmlr" ..
+"ZW5BbnRpS2ljayA9IFZhbHVlCiAgICAgICAgCiAgICAgICAgbG9jYWwgZnVuY3Rpb24gQ2xlYXJLdW5haSgpCiAgICAgICAgICAgIGxvY2FsIGludiA9IHdv" ..
+"cmtzcGFjZTpGaW5kRmlyc3RDaGlsZChQbGF5ZXIuTmFtZSAuLiAiU3Bhd25lZEluVG95cyIpCiAgICAgICAgICAgIGxvY2FsIGRlc3Ryb3lyZW0gPSBSUzpG" ..
+"aW5kRmlyc3RDaGlsZCgiTWVudVRveXMiKSBhbmQgUlMuTWVudVRveXM6RmluZEZpcnN0Q2hpbGQoIkRlc3Ryb3lUb3kiKQogICAgICAgICAgICBpZiBpbnYg" ..
+"YW5kIGRlc3Ryb3lyZW0gdGhlbgogICAgICAgICAgICAgICAgZm9yIF8sIHYgaW4gcGFpcnMoaW52OkdldENoaWxkcmVuKCkpIGRvCiAgICAgICAgICAgICAg" ..
+"ICAgICAgaWYgdi5OYW1lID09ICJBbnRpS2ljayIgb3Igdi5OYW1lID09ICJOaW5qYVNodXJpa2VuIiB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAgIHBj" ..
+"YWxsKGZ1bmN0aW9uKCkgZGVzdHJveXJlbTpGaXJlU2VydmVyKHYpIGVuZCkKICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgIGVuZAog" ..
+"ICAgICAgICAgICBlbmQKICAgICAgICBlbmQKCiAgICAgICAgaWYgVmFsdWUgdGhlbgogICAgICAgICAgICB0YXNrLnNwYXduKGZ1bmN0aW9uKCkKICAgICAg" ..
+"ICAgICAgICAgIGxvY2FsIHNldE93bmVyID0gUlM6V2FpdEZvckNoaWxkKCJHcmFiRXZlbnRzIiwgNSk6V2FpdEZvckNoaWxkKCJTZXROZXR3b3JrT3duZXIi" ..
+"LCA1KQogICAgICAgICAgICAgICAgbG9jYWwgc3RpY2t5RXZlbnQgPSBSUzpXYWl0Rm9yQ2hpbGQoIlBsYXllckV2ZW50cyIsIDUpOldhaXRGb3JDaGlsZCgi" ..
+"U3RpY2t5UGFydEV2ZW50IiwgNSkKICAgICAgICAgICAgICAgIGxvY2FsIHNwYXduUmVtb3RlID0gUlM6V2FpdEZvckNoaWxkKCJNZW51VG95cyIsIDUpOldh" ..
+"aXRGb3JDaGlsZCgiU3Bhd25Ub3lSZW1vdGVGdW5jdGlvbiIsIDUpCiAgICAgICAgICAgICAgICBsb2NhbCBjYW5TcGF3biA9IFBsYXllcjpXYWl0Rm9yQ2hp" ..
+"bGQoIkNhblNwYXduVG95IiwgNSkKCiAgICAgICAgICAgICAgICBsb2NhbCBmdW5jdGlvbiBnZXRIUlAoKQogICAgICAgICAgICAgICAgICAgIGlmIFBsYXll" ..
+"ci5DaGFyYWN0ZXIgYW5kIFBsYXllci5DaGFyYWN0ZXI6RmluZEZpcnN0Q2hpbGQoIkh1bWFub2lkUm9vdFBhcnQiKSB0aGVuCiAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgIHJldHVybiBQbGF5ZXIuQ2hhcmFjdGVyLkh1bWFub2lkUm9vdFBhcnQKICAgICAgICAgICAgICAgICAgICBlbHNlCiAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgIHJldHVybiBQbGF5ZXIuQ2hhcmFjdGVyQWRkZWQ6V2FpdCgpOldhaXRGb3JDaGlsZCgiSHVtYW5vaWRSb290UGFydCIsIDUpCiAgICAgICAgICAg" ..
+"ICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICBlbmQKCiAgICAgICAgICAgICAgICBsb2NhbCBmdW5jdGlvbiBDaGVja0ZvckhvbWUoKQogICAgICAgICAg" ..
+"ICAgICAgICAgIGlmIG5vdCB3b3Jrc3BhY2UuUGxvdEl0ZW1zLlBsYXllcnNJblBsb3RzOkZpbmRGaXJzdENoaWxkKFBsYXllci5OYW1lKSB0aGVuIHJldHVy" ..
+"biBmYWxzZSBlbmQKICAgICAgICAgICAgICAgICAgICBmb3IgXywgdiBpbiBwYWlycyh3b3Jrc3BhY2UuUGxvdHM6R2V0Q2hpbGRyZW4oKSkgZG8KICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgbG9jYWwgc2lnbiA9IHY6RmluZEZpcnN0Q2hpbGQoIlBsb3RTaWduIikKICAgICAgICAgICAgICAgICAgICAgICAgbG9jYWwg" ..
+"b3duZXJzID0gc2lnbiBhbmQgc2lnbjpGaW5kRmlyc3RDaGlsZCgiVGhpc1Bsb3RzT3duZXJzIikKICAgICAgICAgICAgICAgICAgICAgICAgaWYgb3duZXJz" ..
+"IHRoZW4KICAgICAgICAgICAgICAgICAgICAgICAgICAgIGZvciBfLCBiIGluIHBhaXJzKG93bmVyczpHZXRDaGlsZHJlbigpKSBkbwogICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgIGlmIGIuVmFsdWUgPT0gUGxheWVyLk5hbWUgdGhlbgogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBsb2Nh" ..
+"bCBmb2xkZXIgPSB3b3Jrc3BhY2UuUGxvdEl0ZW1zOkZpbmRGaXJzdENoaWxkKHYuTmFtZSkKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"aWYgZm9sZGVyIHRoZW4gcmV0dXJuIHRydWUsIGZvbGRlciBlbmQKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgICAgICBy" ..
+"ZXR1cm4gZmFsc2UKICAgICAgICAgICAgICAgIGVuZAoKICAgICAgICAgICAgICAgIGxvY2FsIGZ1bmN0aW9uIFN0aWNrS3VuYWkoa3VuYWkpCiAgICAgICAg" ..
+"ICAgICAgICAgICAgaWYgbm90IGt1bmFpIG9yIG5vdCBrdW5haTpGaW5kRmlyc3RDaGlsZCgiU3RpY2t5UGFydCIpIHRoZW4gcmV0dXJuIGVuZAogICAgICAg" ..
+"ICAgICAgICAgICAgIGxvY2FsIGN1cnJlbnRIUlAgPSBnZXRIUlAoKQogICAgICAgICAgICAgICAgICAgIGlmIG5vdCBjdXJyZW50SFJQIHRoZW4gcmV0dXJu" ..
+"IGVuZAogICAgICAgICAgICAgICAgICAgIAogICAgICAgICAgICAgICAgICAgIGlmIGt1bmFpOkZpbmRGaXJzdENoaWxkKCJTb3VuZFBhcnQiKSB0aGVuCiAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgIGlmIG5vdCBrdW5haS5Tb3VuZFBhcnQ6RmluZEZpcnN0Q2hpbGQoIlBhcnRPd25lciIpIG9yIGt1bmFpLlNvdW5kUGFy" ..
+"dC5QYXJ0T3duZXIuVmFsdWUgfj0gUGxheWVyLk5hbWUgdGhlbiAKICAgICAgICAgICAgICAgICAgICAgICAgICAgIHNldE93bmVyOkZpcmVTZXJ2ZXIoa3Vu" ..
+"YWkuU291bmRQYXJ0LCBrdW5haS5Tb3VuZFBhcnQuQ0ZyYW1lKQogICAgICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgICAgICBlbmQK" ..
+"ICAgICAgICAgICAgICAgICAgICAKICAgICAgICAgICAgICAgICAgICBsb2NhbCBmaXJlUGFydCA9IGN1cnJlbnRIUlA6RmluZEZpcnN0Q2hpbGQoIkZpcmVQ" ..
+"bGF5ZXJQYXJ0Iikgb3IgY3VycmVudEhSUDpXYWl0Rm9yQ2hpbGQoIkZpcmVQbGF5ZXJQYXJ0IiwgNSkKICAgICAgICAgICAgICAgICAgICBpZiBmaXJlUGFy" ..
+"dCB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAgIHN0aWNreUV2ZW50OkZpcmVTZXJ2ZXIoa3VuYWkuU3RpY2t5UGFydCwgZmlyZVBhcnQsIENGcmFtZS5u" ..
+"ZXcoMCwwLDApICogQ0ZyYW1lLkFuZ2xlcygwLG1hdGgucmFkKDkwKSxtYXRoLnJhZCg5MCkpKQogICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAg" ..
+"ICAgICAgICAgIAogICAgICAgICAgICAgICAgICAgIGZvciBfLCBvYmogaW4gcGFpcnMoa3VuYWk6R2V0Q2hpbGRyZW4oKSkgZG8KICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgaWYgb2JqLk5hbWUgPT0gIlB5cmFtaWQiIHRoZW4KICAgICAgICAgICAgICAgICAgICAgICAgICAgIG9iai5DYW5Ub3VjaCA9IGZhbHNlOyBv" ..
+"YmouQ2FuQ29sbGlkZSA9IGZhbHNlOyBvYmouQ2FuUXVlcnkgPSBmYWxzZTsgb2JqLlRyYW5zcGFyZW5jeSA9IDAKICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgIGlmIG5vdCBvYmo6RmluZEZpcnN0Q2hpbGQoIkhpZ2hsaWdodCIpIHRoZW4KICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBsb2NhbCBoaWdo" ..
+"ID0gSW5zdGFuY2UubmV3KCJIaWdobGlnaHQiLCBvYmopCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgaGlnaC5GaWxsQ29sb3IgPSBDb2xvcjMu" ..
+"ZnJvbVJHQigwLCAwLCAwKQogICAgICAgICAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICAgICAgICAgIGVsc2VpZiBvYmouTmFtZSA9" ..
+"PSAiTWFpbiIgdGhlbgogICAgICAgICAgICAgICAgICAgICAgICAgICAgb2JqLkNhblRvdWNoID0gZmFsc2U7IG9iai5DYW5Db2xsaWRlID0gZmFsc2U7IG9i" ..
+"ai5DYW5RdWVyeSA9IGZhbHNlOyBvYmouVHJhbnNwYXJlbmN5ID0gMAogICAgICAgICAgICAgICAgICAgICAgICAgICAgaWYgbm90IG9iajpGaW5kRmlyc3RD" ..
+"aGlsZCgiSGlnaGxpZ2h0IikgdGhlbgogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGxvY2FsIGhpZ2ggPSBJbnN0YW5jZS5uZXcoIkhpZ2hsaWdo" ..
+"dCIsIG9iaikKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBoaWdoLkZpbGxDb2xvciA9IENvbG9yMy5mcm9tUkdCKDI1NSwgMjU1LCAyNTUpCiAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgICAgICAgICAgZWxzZWlmIG9iajpJc0EoIkJhc2VQYXJ0IikgdGhlbgogICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgb2JqLkNhblRvdWNoID0gZmFsc2U7IG9iai5DYW5Db2xsaWRlID0gZmFsc2U7IG9iai5DYW5RdWVyeSA9IGZhbHNl" ..
+"OyBvYmouVHJhbnNwYXJlbmN5ID0gMQogICAgICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAg" ..
+"IGVuZAoKICAgICAgICAgICAgICAgIGxvY2FsIGZ1bmN0aW9uIFNwYXduVG95KG5hbWUpCiAgICAgICAgICAgICAgICAgICAgbG9jYWwgdCA9IHRpY2soKQog" ..
+"ICAgICAgICAgICAgICAgICAgIHdoaWxlIG5vdCBjYW5TcGF3bi5WYWx1ZSBkbwogICAgICAgICAgICAgICAgICAgICAgICBpZiBub3QgX0cuU2h1cmlrZW5B" ..
+"bnRpS2ljayBvciB0aWNrKCkgLSB0ID4gNSB0aGVuIHJldHVybiBuaWwgZW5kCiAgICAgICAgICAgICAgICAgICAgICAgIHRhc2sud2FpdCgwLjEpCiAgICAg" ..
+"ICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICAgICAgbG9jYWwgY3VycmVudEhSUCA9IGdldEhSUCgpCiAgICAgICAgICAgICAgICAgICAgaWYg" ..
+"Y3VycmVudEhSUCB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAgIHRhc2suc3Bhd24oZnVuY3Rpb24oKQogICAgICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"cGNhbGwoZnVuY3Rpb24oKQogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIHNwYXduUmVtb3RlOkludm9rZVNlcnZlcihuYW1lLCBjdXJyZW50SFJQ" ..
+"LkNGcmFtZSAqIENGcmFtZS5uZXcoMCwgMTIsIDIwKSwgVmVjdG9yMy5uZXcoMCwwLDApKQogICAgICAgICAgICAgICAgICAgICAgICAgICAgZW5kKQogICAg" ..
+"ICAgICAgICAgICAgICAgICAgICBlbmQpCiAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICAgICAgbG9jYWwgYm9vbGlrLCBob3VzZSA9" ..
+"IENoZWNrRm9ySG9tZSgpCiAgICAgICAgICAgICAgICAgICAgbG9jYWwgaW52ID0gd29ya3NwYWNlOkZpbmRGaXJzdENoaWxkKFBsYXllci5OYW1lLi4iU3Bh" ..
+"d25lZEluVG95cyIpCiAgICAgICAgICAgICAgICAgICAgaWYgYm9vbGlrIGFuZCBob3VzZSB0aGVuIAogICAgICAgICAgICAgICAgICAgICAgICByZXR1cm4g" ..
+"aG91c2U6V2FpdEZvckNoaWxkKG5hbWUsIDIpCiAgICAgICAgICAgICAgICAgICAgZWxzZWlmIG5vdCB3b3Jrc3BhY2UuUGxvdEl0ZW1zLlBsYXllcnNJblBs" ..
+"b3RzOkZpbmRGaXJzdENoaWxkKFBsYXllci5OYW1lKSBhbmQgaW52IHRoZW4gCiAgICAgICAgICAgICAgICAgICAgICAgIHJldHVybiBpbnY6V2FpdEZvckNo" ..
+"aWxkKG5hbWUsIDIpCiAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICAgICAgcmV0dXJuIG5pbAogICAgICAgICAgICAgICAgZW5kCgog" ..
+"ICAgICAgICAgICAgICAgd2hpbGUgX0cuU2h1cmlrZW5BbnRpS2ljayBkbyAKICAgICAgICAgICAgICAgICAgICB0YXNrLndhaXQoMC4wMDUpCiAgICAgICAg" ..
+"ICAgICAgICAgICAgaWYgbm90IFBsYXllci5DaGFyYWN0ZXIgb3Igbm90IFBsYXllci5DaGFyYWN0ZXI6RmluZEZpcnN0Q2hpbGQoIkh1bWFub2lkIikgb3Ig" ..
+"UGxheWVyLkNoYXJhY3Rlci5IdW1hbm9pZC5IZWFsdGggPD0gMCB0aGVuIAogICAgICAgICAgICAgICAgICAgICAgICBjb250aW51ZSAKICAgICAgICAgICAg" ..
+"ICAgICAgICBlbmQKICAgICAgICAgICAgICAgICAgICAKICAgICAgICAgICAgICAgICAgICBsb2NhbCBpbnYgPSB3b3Jrc3BhY2U6RmluZEZpcnN0Q2hpbGQo" ..
+"UGxheWVyLk5hbWUuLiJTcGF3bmVkSW5Ub3lzIikKICAgICAgICAgICAgICAgICAgICBsb2NhbCBrdW5haSA9IGludiBhbmQgaW52OkZpbmRGaXJzdENoaWxk" ..
+"KCJOaW5qYVNodXJpa2VuIikKICAgICAgICAgICAgICAgICAgICAKICAgICAgICAgICAgICAgICAgICBpZiB3b3Jrc3BhY2UuUGxvdEl0ZW1zLlBsYXllcnNJ" ..
+"blBsb3RzOkZpbmRGaXJzdENoaWxkKFBsYXllci5OYW1lKSB0aGVuIAogICAgICAgICAgICAgICAgICAgICAgICBsb2NhbCBib29saWssIGhvdXNlID0gQ2hl" ..
+"Y2tGb3JIb21lKCkKICAgICAgICAgICAgICAgICAgICAgICAgaWYgYm9vbGlrIGFuZCBob3VzZSBhbmQgd29ya3NwYWNlLlBsb3RzOkZpbmRGaXJzdENoaWxk" ..
+"KGhvdXNlLk5hbWUpIHRoZW4KICAgICAgICAgICAgICAgICAgICAgICAgICAgIGxvY2FsIHNpZ24gPSB3b3Jrc3BhY2UuUGxvdHNbaG91c2UuTmFtZV06Rmlu" ..
+"ZEZpcnN0Q2hpbGQoIlBsb3RTaWduIikKICAgICAgICAgICAgICAgICAgICAgICAgICAgIGlmIHNpZ24gYW5kIHNpZ24uVGhpc1Bsb3RzT3duZXJzLlZhbHVl" ..
+"LlRpbWVSZW1haW5pbmdOdW0uVmFsdWUgPiA4OSB0aGVuIAogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGt1bmFpID0gU3Bhd25Ub3koIk5pbmph" ..
+"U2h1cmlrZW4iKQogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGlmIGt1bmFpID09IG5pbCB0aGVuIGNvbnRpbnVlIGVuZAogICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgIGt1bmFpLk5hbWUgPSAiQW50aUtpY2siIAogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIFN0aWNrS3VuYWkoa3Vu" ..
+"YWkpCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICAgICAgZW5kCiAg" ..
+"ICAgICAgICAgICAgICAgICAgCiAgICAgICAgICAgICAgICAgICAgaWYgbm90IGt1bmFpIHRoZW4KICAgICAgICAgICAgICAgICAgICAgICAgaWYgd29ya3Nw" ..
+"YWNlLlBsb3RJdGVtcy5QbGF5ZXJzSW5QbG90czpGaW5kRmlyc3RDaGlsZChQbGF5ZXIuTmFtZSkgdGhlbiBjb250aW51ZSBlbmQgCiAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgIGt1bmFpID0gU3Bhd25Ub3koIk5pbmphU2h1cmlrZW4iKQogICAgICAgICAgICAgICAgICAgICAgICBpZiBrdW5haSA9PSBuaWwgdGhlbiBj" ..
+"b250aW51ZSBlbmQgCiAgICAgICAgICAgICAgICAgICAgICAgIGt1bmFpLk5hbWUgPSAiQW50aUtpY2siCiAgICAgICAgICAgICAgICAgICAgICAgIGlmIG5v" ..
+"dCBrdW5haSB0aGVuIGNvbnRpbnVlIGVuZCAKICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgICAgICAKICAgICAgICAgICAgICAgICAg" ..
+"ICByZXBlYXQKICAgICAgICAgICAgICAgICAgICAgICAgaWYga3VuYWkgYW5kIGt1bmFpOkZpbmRGaXJzdENoaWxkKCJTdGlja3lQYXJ0IikgYW5kIGt1bmFp" ..
+"LlN0aWNreVBhcnQuQ2FuVG91Y2ggPT0gdHJ1ZSB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBTdGlja0t1bmFpKGt1bmFpKQogICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAga3VuYWkuTmFtZSA9ICJBbnRpS2ljayIKICAgICAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgIHRhc2sud2FpdCgwLjMpCiAgICAgICAgICAgICAgICAgICAgdW50aWwgbm90IGt1bmFpIG9yIG5vdCBfRy5TaHVyaWtlbkFudGlLaWNrIG9yIG5vdCBr" ..
+"dW5haTpGaW5kRmlyc3RDaGlsZCgiU3RpY2t5UGFydCIpIG9yIGt1bmFpLlN0aWNreVBhcnQuQ2FuVG91Y2ggPT0gZmFsc2UgCiAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgIG9yIG5vdCBQbGF5ZXIuQ2hhcmFjdGVyIG9yIG5vdCBQbGF5ZXIuQ2hhcmFjdGVyOkZpbmRGaXJzdENoaWxkKCJIdW1hbm9pZFJvb3RQYXJ0Iikg" ..
+"CiAgICAgICAgICAgICAgICAgICAgICAgIG9yIG5vdCBrdW5haTpGaW5kRmlyc3RDaGlsZCgiU3RpY2t5UGFydCIpIAogICAgICAgICAgICAgICAgICAgICAg" ..
+"ICBvciAoUGxheWVyLkNoYXJhY3Rlci5IdW1hbm9pZFJvb3RQYXJ0LlBvc2l0aW9uIC0ga3VuYWkuU3RpY2t5UGFydC5Qb3NpdGlvbikuTWFnbml0dWRlID49" ..
+"IDIwCiAgICAgICAgICAgICAgICAgICAgICAgIAogICAgICAgICAgICAgICAgICAgIGlmIG5vdCBrdW5haSBvciBub3Qga3VuYWk6RmluZEZpcnN0Q2hpbGQo" ..
+"IlN0aWNreVBhcnQiKSBvciBub3QgUGxheWVyLkNoYXJhY3RlciBvciBub3QgUGxheWVyLkNoYXJhY3RlcjpGaW5kRmlyc3RDaGlsZCgiSHVtYW5vaWRSb290" ..
+"UGFydCIpIG9yIChQbGF5ZXIuQ2hhcmFjdGVyLkh1bWFub2lkUm9vdFBhcnQuUG9zaXRpb24gLSBrdW5haS5TdGlja3lQYXJ0LlBvc2l0aW9uKS5NYWduaXR1" ..
+"ZGUgPj0gMjAgdGhlbiAKICAgICAgICAgICAgICAgICAgICAgICAgQ2xlYXJLdW5haSgpCiAgICAgICAgICAgICAgICAgICAgZW5kIAogICAgICAgICAgICAg" ..
+"ICAgICAgIAogICAgICAgICAgICAgICAgICAgIHBjYWxsKGZ1bmN0aW9uKCkKICAgICAgICAgICAgICAgICAgICAgICAgcmVwZWF0IHRhc2sud2FpdCgwLjA1" ..
+"KSB1bnRpbCBub3QgX0cuU2h1cmlrZW5BbnRpS2ljayBvciBub3QgUGxheWVyLkNoYXJhY3RlciBvciBub3QgUGxheWVyLkNoYXJhY3RlcjpGaW5kRmlyc3RD" ..
+"aGlsZCgiSHVtYW5vaWQiKSBvciBub3Qga3VuYWkgb3Igbm90IGt1bmFpOkZpbmRGaXJzdENoaWxkKCJTdGlja3lQYXJ0Iikgb3Igbm90IGt1bmFpLlN0aWNr" ..
+"eVBhcnQ6RmluZEZpcnN0Q2hpbGQoIlN0aWNreVdlbGQiKSBvciBub3Qga3VuYWkuU3RpY2t5UGFydC5TdGlja3lXZWxkLlBhcnQxCiAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgIGlmIG5vdCBrdW5haSBvciBub3Qga3VuYWk6RmluZEZpcnN0Q2hpbGQoIlN0aWNreVBhcnQiKSBvciAoUGxheWVyLkNoYXJhY3RlciBhbmQg" ..
+"UGxheWVyLkNoYXJhY3RlcjpGaW5kRmlyc3RDaGlsZCgiSHVtYW5vaWQiKSBhbmQgUGxheWVyLkNoYXJhY3Rlci5IdW1hbm9pZC5IZWFsdGggPD0gMCkgb3Ig" ..
+"bm90IGt1bmFpWyJTdGlja3lQYXJ0Il06RmluZEZpcnN0Q2hpbGQoIlN0aWNreVdlbGQiKS5QYXJ0MSB0aGVuIAogICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgQ2xlYXJLdW5haSgpCiAgICAgICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAgICAgIGVuZCkKICAgICAgICAgICAgICAgIGVuZAog" ..
+"ICAgICAgICAgICAgICAgQ2xlYXJLdW5haSgpCiAgICAgICAgICAgIGVuZCkKICAgICAgICBlbHNlCiAgICAgICAgICAgIF9HLlNodXJpa2VuQW50aUtpY2sg" ..
+"PSBmYWxzZQogICAgICAgICAgICBDbGVhckt1bmFpKCkKICAgICAgICBlbmQKICAgIGVuZAp9KQoKUGxheWVyLkNoYXJhY3RlckFkZGVkOkNvbm5lY3QoZnVu" ..
+"Y3Rpb24oKQogICAgaWYgX0cuU2h1cmlrZW5BbnRpS2ljayB0aGVuCiAgICAgICAgdGFzay53YWl0KDEpCiAgICBlbmQKZW5kKQoKLS0gQVVUTy1SRVNQQVdO" ..
+"IExPR0lDOiBSZS1ydW5zIHRoZSBzY3JpcHQgbG9vcCB3aGVuIHlvdSBkaWUgYW5kIHJlc3Bhd24KcGxyLkNoYXJhY3RlckFkZGVkOkNvbm5lY3QoZnVuY3Rp" ..
+"b24oKQogICAgaWYgX0cuU2h1cmlrZW5BbnRpS2ljayB0aGVuCiAgICAgICAgdGFzay53YWl0KDEpIC0tIFdhaXQgZm9yIGNoYXJhY3RlciB0byBsb2FkIHBy" ..
+"b3Blcmx5CiAgICAgICAgLS0gVGhlIGxvb3AgaW4gdGhlIHRvZ2dsZSB3aWxsIG5hdHVyYWxseSBwaWNrIHVwIHRoZSBuZXcgSFJQCiAgICBlbmQKZW5kKQoK" ..
+"ICAgIGRvCiAgICAgICAgbG9jYWwgcGVuY2lsQW50aUtpY2tBY3RpdmUgPSBmYWxzZQogICAgICAgIGxvY2FsIHBlbmNpbEFudGlLaWNrVGFzayA9IG5pbAog" ..
+"ICAgICAgIGxvY2FsIHBlbmNpbFJlc3Bhd25Db25uZWN0aW9uID0gbmlsCgogICAgICAgIGxvY2FsIGZ1bmN0aW9uIHNwYXduUGVuY2lsKCkKICAgICAgICAg" ..
+"ICAgbG9jYWwgc3Bhd25Gb2xkZXIgPSB3b3Jrc3BhY2U6RmluZEZpcnN0Q2hpbGQoTG9jYWxQbGF5ZXIuTmFtZSAuLiAiU3Bhd25lZEluVG95cyIpCiAgICAg" ..
+"ICAgICAgIGlmIG5vdCBzcGF3bkZvbGRlciB0aGVuIHJldHVybiBlbmQKICAgICAgICAgICAgCiAgICAgICAgICAgIGxvY2FsIHBlbmNpbCA9IHNwYXduRm9s" ..
+"ZGVyOkZpbmRGaXJzdENoaWxkKCJUb29sUGVuY2lsIikKICAgICAgICAgICAgaWYgcGVuY2lsIHRoZW4gcmV0dXJuIHBlbmNpbCBlbmQKICAgICAgICAgICAg" ..
+"CiAgICAgICAgICAgIGlmIExvY2FsUGxheWVyLkNoYXJhY3RlciBhbmQgTG9jYWxQbGF5ZXIuQ2hhcmFjdGVyOkZpbmRGaXJzdENoaWxkKCJIdW1hbm9pZFJv" ..
+"b3RQYXJ0IikgdGhlbgogICAgICAgICAgICAgICAgcGNhbGwoZnVuY3Rpb24oKQogICAgICAgICAgICAgICAgICAgIGdhbWU6R2V0U2VydmljZSgiUmVwbGlj" ..
+"YXRlZFN0b3JhZ2UiKS5NZW51VG95cy5TcGF3blRveVJlbW90ZUZ1bmN0aW9uOkludm9rZVNlcnZlcigKICAgICAgICAgICAgICAgICAgICAgICAgIlRvb2xQ" ..
+"ZW5jaWwiLAogICAgICAgICAgICAgICAgICAgICAgICBDRnJhbWUubmV3KExvY2FsUGxheWVyLkNoYXJhY3Rlci5IdW1hbm9pZFJvb3RQYXJ0LkNGcmFtZS5Q" ..
+"b3NpdGlvbikgKyBWZWN0b3IzLm5ldygwLCAwLCAxNSksCiAgICAgICAgICAgICAgICAgICAgICAgIFZlY3RvcjMubmV3KDAsIDAsIDApCiAgICAgICAgICAg" ..
+"ICAgICAgICAgKQogICAgICAgICAgICAgICAgZW5kKQogICAgICAgICAgICBlbmQKICAgICAgICAgICAgcmV0dXJuIG5pbAogICAgICAgIGVuZAoKICAgICAg" ..
+"ICBsb2NhbCBmdW5jdGlvbiBmaXhQZW5jaWwoKQogICAgICAgICAgICBwY2FsbChmdW5jdGlvbigpCiAgICAgICAgICAgICAgICBsb2NhbCBwbGF5ZXJOYW1l" ..
+"ID0gTG9jYWxQbGF5ZXIuTmFtZQogICAgICAgICAgICAgICAgbG9jYWwgc3Bhd25Gb2xkZXIgPSB3b3Jrc3BhY2U6RmluZEZpcnN0Q2hpbGQocGxheWVyTmFt" ..
+"ZSAuLiAiU3Bhd25lZEluVG95cyIpCiAgICAgICAgICAgICAgICAKICAgICAgICAgICAgICAgIGlmIG5vdCBzcGF3bkZvbGRlciB0aGVuIHJldHVybiBlbmQK" ..
+"ICAgICAgICAgICAgICAgIAogICAgICAgICAgICAgICAgbG9jYWwgcGVuY2lsID0gc3Bhd25Gb2xkZXI6RmluZEZpcnN0Q2hpbGQoIlRvb2xQZW5jaWwiKQog" ..
+"ICAgICAgICAgICAgICAgCiAgICAgICAgICAgICAgICBpZiBub3QgcGVuY2lsIHRoZW4KICAgICAgICAgICAgICAgICAgICBwZW5jaWwgPSBzcGF3blBlbmNp" ..
+"bCgpCiAgICAgICAgICAgICAgICAgICAgaWYgbm90IHBlbmNpbCB0aGVuIHJldHVybiBlbmQKICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAg" ..
+"CiAgICAgICAgICAgICAgICBsb2NhbCBjaGFyID0gTG9jYWxQbGF5ZXIuQ2hhcmFjdGVyCiAgICAgICAgICAgICAgICBpZiBub3QgY2hhciB0aGVuIHJldHVy" ..
+"biBlbmQKICAgICAgICAgICAgICAgIAogICAgICAgICAgICAgICAgbG9jYWwgdG9yc28gPSBjaGFyOkZpbmRGaXJzdENoaWxkKCJUb3JzbyIpCiAgICAgICAg" ..
+"ICAgICAgICBsb2NhbCByb290ID0gY2hhcjpGaW5kRmlyc3RDaGlsZCgiSHVtYW5vaWRSb290UGFydCIpCiAgICAgICAgICAgICAgICBpZiBub3QgKHRvcnNv" ..
+"IGFuZCByb290KSB0aGVuIHJldHVybiBlbmQKICAgICAgICAgICAgICAgIAogICAgICAgICAgICAgICAgbG9jYWwgc3RpY2t5UGFydCA9IHBlbmNpbDpGaW5k" ..
+"Rmlyc3RDaGlsZCgiU3RpY2t5UGFydCIpCiAgICAgICAgICAgICAgICBsb2NhbCBzb3VuZFBhcnQgPSBwZW5jaWw6RmluZEZpcnN0Q2hpbGQoIlNvdW5kUGFy" ..
+"dCIpCiAgICAgICAgICAgICAgICAKICAgICAgICAgICAgICAgIGlmIHN0aWNreVBhcnQgYW5kIHN0aWNreVBhcnQ6RmluZEZpcnN0Q2hpbGQoIlN0aWNreVdl" ..
+"bGQiKSB0aGVuCiAgICAgICAgICAgICAgICAgICAgbG9jYWwgd2VsZCA9IHN0aWNreVBhcnQuU3RpY2t5V2VsZAogICAgICAgICAgICAgICAgICAgIAogICAg" ..
+"ICAgICAgICAgICAgICAgIGlmIHdlbGQuUGFydDEgfj0gdG9yc28gdGhlbgogICAgICAgICAgICAgICAgICAgICAgICBsb2NhbCBhID0gc291bmRQYXJ0IGFu" ..
+"ZCBzb3VuZFBhcnQuQ0ZyYW1lLlBvc2l0aW9uIG9yIFZlY3RvcjMuemVybwogICAgICAgICAgICAgICAgICAgICAgICBsb2NhbCBiID0gcm9vdC5DRnJhbWUu" ..
+"UG9zaXRpb24KICAgICAgICAgICAgICAgICAgICAgICAgbG9jYWwgZGlzdCA9IChhIC0gYikuTWFnbml0dWRlCiAgICAgICAgICAgICAgICAgICAgICAgIAog" ..
+"ICAgICAgICAgICAgICAgICAgICAgICBpZiBkaXN0ID4gMjAgdGhlbgogICAgICAgICAgICAgICAgICAgICAgICAgICAgcGNhbGwoZnVuY3Rpb24oKQogICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICAgIGdhbWU6R2V0U2VydmljZSgiUmVwbGljYXRlZFN0b3JhZ2UiKS5NZW51VG95cy5EZXN0cm95VG95OkZpcmVT" ..
+"ZXJ2ZXIocGVuY2lsKQogICAgICAgICAgICAgICAgICAgICAgICAgICAgZW5kKQogICAgICAgICAgICAgICAgICAgICAgICBlbHNlCiAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICBwY2FsbChmdW5jdGlvbigpCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgZ2FtZTpHZXRTZXJ2aWNlKCJSZXBsaWNhdGVk" ..
+"U3RvcmFnZSIpLlBsYXllckV2ZW50cy5TdGlja3lQYXJ0RXZlbnQ6RmlyZVNlcnZlcigKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgc3Rp" ..
+"Y2t5UGFydCwKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgdG9yc28sCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIENG" ..
+"cmFtZS5uZXcoMCwgLTEsIDApICogQ0ZyYW1lLkFuZ2xlcygwLCBtYXRoLnBpLCAwKQogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICkKICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgIGVuZCkKICAgICAgICAgICAgICAgICAgICAgICAgICAgIAogICAgICAgICAgICAgICAgICAgICAgICAgICAgZm9yIF8s" ..
+"IHBydCBpbiBwYWlycyhwZW5jaWw6R2V0Q2hpbGRyZW4oKSkgZG8KICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBpZiBwcnQ6SXNBKCJCYXNlUGFy" ..
+"dCIpIHRoZW4KICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgcHJ0LkNhblF1ZXJ5ID0gZmFsc2UKICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgcHJ0LkNhbkNvbGxpZGUgPSBmYWxzZQogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBwcnQuQ2FuVG91Y2ggPSBmYWxz" ..
+"ZQogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgIGVuZAogICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgIGVuZCkKICAgICAgICBlbmQKCiAgICAgICAg" ..
+"RGVmZW5zZUV4dHJhOkNyZWF0ZVRvZ2dsZSh7CiAgICAgICAgICAgIE5hbWUgPSAiQW50aS1LaWNrIChQZW5jaWwpIiwKICAgICAgICAgICAgRGVmYXVsdCA9" ..
+"IGZhbHNlLAogICAgICAgICAgICBDYWxsYmFjayA9IGZ1bmN0aW9uKFZhbHVlKQogICAgICAgICAgICAgICAgcGVuY2lsQW50aUtpY2tBY3RpdmUgPSBWYWx1" ..
+"ZQogICAgICAgICAgICAgICAgCiAgICAgICAgICAgICAgICBpZiBWYWx1ZSB0aGVuCiAgICAgICAgICAgICAgICAgICAgaWYgcGVuY2lsUmVzcGF3bkNvbm5l" ..
+"Y3Rpb24gdGhlbiBwZW5jaWxSZXNwYXduQ29ubmVjdGlvbjpEaXNjb25uZWN0KCkgZW5kCiAgICAgICAgICAgICAgICAgICAgcGVuY2lsUmVzcGF3bkNvbm5l" ..
+"Y3Rpb24gPSBMb2NhbFBsYXllci5DaGFyYWN0ZXJBZGRlZDpDb25uZWN0KGZ1bmN0aW9uKCkKICAgICAgICAgICAgICAgICAgICAgICAgdGFzay53YWl0KDEp" ..
+"CiAgICAgICAgICAgICAgICAgICAgICAgIGlmIHBlbmNpbEFudGlLaWNrQWN0aXZlIHRoZW4KICAgICAgICAgICAgICAgICAgICAgICAgICAgIGZpeFBlbmNp" ..
+"bCgpCiAgICAgICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAgICAgIGVuZCkKICAgICAgICAgICAgICAgICAgICAKICAgICAgICAgICAg" ..
+"ICAgICAgICBwZW5jaWxBbnRpS2lja1Rhc2sgPSB0YXNrLnNwYXduKGZ1bmN0aW9uKCkKICAgICAgICAgICAgICAgICAgICAgICAgd2hpbGUgcGVuY2lsQW50" ..
+"aUtpY2tBY3RpdmUgZG8KICAgICAgICAgICAgICAgICAgICAgICAgICAgIGZpeFBlbmNpbCgpCiAgICAgICAgICAgICAgICAgICAgICAgICAgICB0YXNrLndh" ..
+"aXQoMC41KQogICAgICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgICAgICBlbmQpCiAgICAgICAgICAgICAgICBlbHNlCiAgICAgICAg" ..
+"ICAgICAgICAgICAgcGVuY2lsQW50aUtpY2tBY3RpdmUgPSBmYWxzZQogICAgICAgICAgICAgICAgICAgIGlmIHBlbmNpbEFudGlLaWNrVGFzayB0aGVuCiAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgIHRhc2suY2FuY2VsKHBlbmNpbEFudGlLaWNrVGFzaykKICAgICAgICAgICAgICAgICAgICAgICAgcGVuY2lsQW50aUtp" ..
+"Y2tUYXNrID0gbmlsCiAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICAgICAgaWYgcGVuY2lsUmVzcGF3bkNvbm5lY3Rpb24gdGhlbgog" ..
+"ICAgICAgICAgICAgICAgICAgICAgICBwZW5jaWxSZXNwYXduQ29ubmVjdGlvbjpEaXNjb25uZWN0KCkKICAgICAgICAgICAgICAgICAgICAgICAgcGVuY2ls" ..
+"UmVzcGF3bkNvbm5lY3Rpb24gPSBuaWwKICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgICAgICAKICAgICAgICAgICAgICAgICAgICBs" ..
+"b2NhbCBzcGF3bkZvbGRlciA9IHdvcmtzcGFjZTpGaW5kRmlyc3RDaGlsZChMb2NhbFBsYXllci5OYW1lIC4uICJTcGF3bmVkSW5Ub3lzIikKICAgICAgICAg" ..
+"ICAgICAgICAgICBpZiBzcGF3bkZvbGRlciB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAgIGxvY2FsIHBlbmNpbCA9IHNwYXduRm9sZGVyOkZpbmRGaXJz" ..
+"dENoaWxkKCJUb29sUGVuY2lsIikKICAgICAgICAgICAgICAgICAgICAgICAgaWYgcGVuY2lsIHRoZW4KICAgICAgICAgICAgICAgICAgICAgICAgICAgIHBj" ..
+"YWxsKGZ1bmN0aW9uKCkKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBnYW1lOkdldFNlcnZpY2UoIlJlcGxpY2F0ZWRTdG9yYWdlIikuTWVudVRv" ..
+"eXMuRGVzdHJveVRveTpGaXJlU2VydmVyKHBlbmNpbCkKICAgICAgICAgICAgICAgICAgICAgICAgICAgIGVuZCkKICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ZW5kCiAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgZW5kCiAgICAgICAgfSkKICAgIGVuZAplbmQKCmRv" ..
+"CgogICAgLS0gQW50aSBCbG9ibWFuIEtpbGwKICAgIGRvCiAgICAgICAgbG9jYWwgb2NuS2FrdUNvbm4gPSBuaWwKICAgICAgICBsb2NhbCBvY25LYWt1QW5n" ..
+"ID0gMAogICAgICAgIGxvY2FsIHNhdmVkUG9zID0gbmlsCgogICAgICAgIERlZmVuc2VFeHRyYTpDcmVhdGVUb2dnbGUoewogICAgICAgICAgICBOYW1lID0g" ..
+"IkJsb2JtYW4gUHJvdGVjdGlvbiIsCiAgICAgICAgICAgIERlZmF1bHQgPSBmYWxzZSwKICAgICAgICAgICAgQ2FsbGJhY2sgPSBmdW5jdGlvbihWYWx1ZSkK" ..
+"ICAgICAgICAgICAgICAgIGlmIFZhbHVlIHRoZW4KICAgICAgICAgICAgICAgICAgICBsb2NhbCBjID0gTG9jYWxQbGF5ZXIuQ2hhcmFjdGVyCiAgICAgICAg" ..
+"ICAgICAgICAgICAgbG9jYWwgcm9vdCA9IGMgYW5kIGM6RmluZEZpcnN0Q2hpbGQoIkh1bWFub2lkUm9vdFBhcnQiKQogICAgICAgICAgICAgICAgICAgIGlm" ..
+"IHJvb3QgdGhlbgogICAgICAgICAgICAgICAgICAgICAgICBzYXZlZFBvcyA9IHJvb3QuQ0ZyYW1lCiAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAg" ..
+"ICAgICAgICAgICAgb2NuS2FrdUNvbm4gPSBnYW1lOkdldFNlcnZpY2UoIlJ1blNlcnZpY2UiKS5SZW5kZXJTdGVwcGVkOkNvbm5lY3QoZnVuY3Rpb24oZHQp" ..
+"CiAgICAgICAgICAgICAgICAgICAgICAgIHBjYWxsKGZ1bmN0aW9uKCkKICAgICAgICAgICAgICAgICAgICAgICAgICAgIGxvY2FsIGMgPSBMb2NhbFBsYXll" ..
+"ci5DaGFyYWN0ZXIKICAgICAgICAgICAgICAgICAgICAgICAgICAgIGxvY2FsIHJvb3QgPSBjIGFuZCBjOkZpbmRGaXJzdENoaWxkKCJIdW1hbm9pZFJvb3RQ" ..
+"YXJ0IikKICAgICAgICAgICAgICAgICAgICAgICAgICAgIGlmIHJvb3QgdGhlbgogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIG9jbktha3VBbmcg" ..
+"PSBvY25LYWt1QW5nICsgZHQgKiA5OTk5CiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgbG9jYWwgcmFkID0gbWF0aC5yYWQob2NuS2FrdUFuZykK" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICByb290LkNGcmFtZSA9IENGcmFtZS5uZXcobWF0aC5jb3MocmFkKSAqIDUwMDAwLCAtMTAwMDAwLCBt" ..
+"YXRoLnNpbihyYWQpICogNTAwMDApCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgICAgICAgICAgZW5kKQogICAgICAg" ..
+"ICAgICAgICAgICAgIGVuZCkKICAgICAgICAgICAgICAgIGVsc2UKICAgICAgICAgICAgICAgICAgICBpZiBvY25LYWt1Q29ubiB0aGVuCiAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgIG9jbktha3VDb25uOkRpc2Nvbm5lY3QoKQogICAgICAgICAgICAgICAgICAgICAgICBvY25LYWt1Q29ubiA9IG5pbAogICAgICAgICAg" ..
+"ICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAgICAgIG9jbktha3VBbmcgPSAwCiAgICAgICAgICAgICAgICAgICAgbG9jYWwgYyA9IExvY2FsUGxheWVy" ..
+"LkNoYXJhY3RlcgogICAgICAgICAgICAgICAgICAgIGxvY2FsIHJvb3QgPSBjIGFuZCBjOkZpbmRGaXJzdENoaWxkKCJIdW1hbm9pZFJvb3RQYXJ0IikKICAg" ..
+"ICAgICAgICAgICAgICAgICBpZiByb290IGFuZCBzYXZlZFBvcyB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAgIHJvb3QuQ0ZyYW1lID0gc2F2ZWRQb3MK" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgcm9vdC5Bc3NlbWJseUxpbmVhclZlbG9jaXR5ID0gVmVjdG9yMy56ZXJvCiAgICAgICAgICAgICAgICAgICAgICAg" ..
+"IHJvb3QuQXNzZW1ibHlBbmd1bGFyVmVsb2NpdHkgPSBWZWN0b3IzLnplcm8KICAgICAgICAgICAgICAgICAgICAgICAgc2F2ZWRQb3MgPSBuaWwKICAgICAg" ..
+"ICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICBlbmQKICAgICAgICB9KQogICAgZW5kCgogICAgLS0gUG9zIExvY2sK" ..
+"ICAgIGRvCiAgICAgICAgbG9jYWwgb2NuR3Jvb3ZDb25uID0gbmlsCiAgICAgICAgbG9jYWwgb2NuR3Jvb3ZQb3MgPSBuaWwKCiAgICAgICAgRGVmZW5zZUV4" ..
+"dHJhOkNyZWF0ZVRvZ2dsZSh7CiAgICAgICAgICAgIE5hbWUgPSAiUG9zaXRpb24gTG9jayIsCiAgICAgICAgICAgIERlZmF1bHQgPSBmYWxzZSwKICAgICAg" ..
+"ICAgICAgQ2FsbGJhY2sgPSBmdW5jdGlvbihWYWx1ZSkKICAgICAgICAgICAgICAgIGlmIFZhbHVlIHRoZW4KICAgICAgICAgICAgICAgICAgICBwY2FsbChm" ..
+"dW5jdGlvbigpCiAgICAgICAgICAgICAgICAgICAgICAgIGxvY2FsIGMgPSBMb2NhbFBsYXllci5DaGFyYWN0ZXIKICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"bG9jYWwgcm9vdCA9IGMgYW5kIGM6RmluZEZpcnN0Q2hpbGQoIkh1bWFub2lkUm9vdFBhcnQiKQogICAgICAgICAgICAgICAgICAgICAgICBpZiByb290IHRo" ..
+"ZW4KICAgICAgICAgICAgICAgICAgICAgICAgICAgIG9jbkdyb292UG9zID0gcm9vdC5DRnJhbWUKICAgICAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgIG9jbkdyb292Q29ubiA9IGdhbWU6R2V0U2VydmljZSgiUnVuU2VydmljZSIpLlJlbmRlclN0ZXBwZWQ6Q29ubmVjdChmdW5j" ..
+"dGlvbigpCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBsb2NhbCBjMiA9IExvY2FsUGxheWVyLkNoYXJhY3RlcgogICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgbG9jYWwgcm9vdDIgPSBjMiBhbmQgYzI6RmluZEZpcnN0Q2hpbGQoIkh1bWFub2lkUm9vdFBhcnQiKQogICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgaWYgcm9vdDIgYW5kIG9jbkdyb292UG9zIHRoZW4KICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBsb2NhbCBhc3NlbWJseSA9IHJvb3QyLkFz" ..
+"c2VtYmx5Um9vdFBhcnQgb3Igcm9vdDIKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBhc3NlbWJseS5Bc3NlbWJseUxpbmVhclZlbG9jaXR5ID0g" ..
+"VmVjdG9yMy56ZXJvCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgYXNzZW1ibHkuQXNzZW1ibHlBbmd1bGFyVmVsb2NpdHkgPSBWZWN0b3IzLnpl" ..
+"cm8KICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBsb2NhbCBvZmZzZXQgPSBhc3NlbWJseS5DRnJhbWU6VG9PYmplY3RTcGFjZShyb290Mi5DRnJh" ..
+"bWUpCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgYXNzZW1ibHkuQ0ZyYW1lID0gb2NuR3Jvb3ZQb3MgKiBvZmZzZXQ6SW52ZXJzZSgpCiAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgICAgICAgICAgZW5kKQogICAgICAgICAgICAgICAgICAgIGVuZCkKICAgICAgICAg" ..
+"ICAgICAgIGVsc2UKICAgICAgICAgICAgICAgICAgICBpZiBvY25Hcm9vdkNvbm4gdGhlbgogICAgICAgICAgICAgICAgICAgICAgICBvY25Hcm9vdkNvbm46" ..
+"RGlzY29ubmVjdCgpCiAgICAgICAgICAgICAgICAgICAgICAgIG9jbkdyb292Q29ubiA9IG5pbAogICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAg" ..
+"ICAgICAgICAgIHBjYWxsKGZ1bmN0aW9uKCkKICAgICAgICAgICAgICAgICAgICAgICAgbG9jYWwgYzIgPSBMb2NhbFBsYXllci5DaGFyYWN0ZXIKICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgbG9jYWwgcm9vdDIgPSBjMiBhbmQgYzI6RmluZEZpcnN0Q2hpbGQoIkh1bWFub2lkUm9vdFBhcnQiKQogICAgICAgICAgICAg" ..
+"ICAgICAgICAgICBpZiByb290MiB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBsb2NhbCBhc3NlbWJseSA9IHJvb3QyLkFzc2VtYmx5Um9vdFBh" ..
+"cnQgb3Igcm9vdDIKICAgICAgICAgICAgICAgICAgICAgICAgICAgIGFzc2VtYmx5LkFzc2VtYmx5TGluZWFyVmVsb2NpdHkgPSBWZWN0b3IzLnplcm8KICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgIGFzc2VtYmx5LkFzc2VtYmx5QW5ndWxhclZlbG9jaXR5ID0gVmVjdG9yMy56ZXJvCiAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICBpZiBvY25Hcm9vdlBvcyB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgcm9vdDIuQ0ZyYW1lID0gb2NuR3Jvb3ZQb3MK" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBvY25Hcm9vdlBvcyA9IG5pbAogICAgICAgICAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAgICAgIGVuZCkKICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICBlbmQKICAgICAgICB9" ..
+"KQogICAgZW5kCgogICAgLS0gQW50aSBMb29wIEtpbGwKICAgIGRvCiAgICAgICAgbG9jYWwgb2NuU3Rhc2lzQ29ubiA9IG5pbAogICAgICAgIGxvY2FsIHNh" ..
+"dmVkUG9zID0gbmlsCgogICAgICAgIERlZmVuc2VFeHRyYTpDcmVhdGVUb2dnbGUoewogICAgICAgICAgICBOYW1lID0gIkFudGkgTG9vcCBLaWxsIiwKICAg" ..
+"ICAgICAgICAgRGVmYXVsdCA9IGZhbHNlLAogICAgICAgICAgICBDYWxsYmFjayA9IGZ1bmN0aW9uKFZhbHVlKQogICAgICAgICAgICAgICAgaWYgVmFsdWUg" ..
+"dGhlbgogICAgICAgICAgICAgICAgICAgIGxvY2FsIGMgPSBMb2NhbFBsYXllci5DaGFyYWN0ZXIKICAgICAgICAgICAgICAgICAgICBsb2NhbCByb290ID0g" ..
+"YyBhbmQgYzpGaW5kRmlyc3RDaGlsZCgiSHVtYW5vaWRSb290UGFydCIpCiAgICAgICAgICAgICAgICAgICAgaWYgcm9vdCB0aGVuCiAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgIHNhdmVkUG9zID0gcm9vdC5DRnJhbWUKICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgICAgICBvY25TdGFzaXNDb25u" ..
+"ID0gZ2FtZTpHZXRTZXJ2aWNlKCJSdW5TZXJ2aWNlIikuUmVuZGVyU3RlcHBlZDpDb25uZWN0KGZ1bmN0aW9uKCkKICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"cGNhbGwoZnVuY3Rpb24oKQogICAgICAgICAgICAgICAgICAgICAgICAgICAgbG9jYWwgYyA9IExvY2FsUGxheWVyLkNoYXJhY3RlcgogICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgbG9jYWwgcm9vdCA9IGMgYW5kIGM6RmluZEZpcnN0Q2hpbGQoIkh1bWFub2lkUm9vdFBhcnQiKQogICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgaWYgcm9vdCB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgcm9vdC5DRnJhbWUgPSBDRnJhbWUubmV3KDI4MCwgLTQsIDQ2" ..
+"NSkKICAgICAgICAgICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAgICAgICAgICBlbmQpCiAgICAgICAgICAgICAgICAgICAgZW5kKQog" ..
+"ICAgICAgICAgICAgICAgZWxzZQogICAgICAgICAgICAgICAgICAgIGlmIG9jblN0YXNpc0Nvbm4gdGhlbgogICAgICAgICAgICAgICAgICAgICAgICBvY25T" ..
+"dGFzaXNDb25uOkRpc2Nvbm5lY3QoKQogICAgICAgICAgICAgICAgICAgICAgICBvY25TdGFzaXNDb25uID0gbmlsCiAgICAgICAgICAgICAgICAgICAgZW5k" ..
+"CiAgICAgICAgICAgICAgICAgICAgbG9jYWwgYyA9IExvY2FsUGxheWVyLkNoYXJhY3RlcgogICAgICAgICAgICAgICAgICAgIGxvY2FsIHJvb3QgPSBjIGFu" ..
+"ZCBjOkZpbmRGaXJzdENoaWxkKCJIdW1hbm9pZFJvb3RQYXJ0IikKICAgICAgICAgICAgICAgICAgICBpZiByb290IGFuZCBzYXZlZFBvcyB0aGVuCiAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgIHJvb3QuQ0ZyYW1lID0gc2F2ZWRQb3MKICAgICAgICAgICAgICAgICAgICAgICAgcm9vdC5Bc3NlbWJseUxpbmVhclZlbG9j" ..
+"aXR5ID0gVmVjdG9yMy56ZXJvCiAgICAgICAgICAgICAgICAgICAgICAgIHJvb3QuQXNzZW1ibHlBbmd1bGFyVmVsb2NpdHkgPSBWZWN0b3IzLnplcm8KICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgc2F2ZWRQb3MgPSBuaWwKICAgICAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAg" ..
+"ICBlbmQKICAgICAgICB9KQogICAgZW5kCgogICAgLS0gTG9vcCBUUCAoT3ApCiAgICBkbwogICAgICAgIGxvY2FsIG9jblRvcm5hZG9Db25uID0gbmlsCiAg" ..
+"ICAgICAgbG9jYWwgb2NuVG9ybmFkb0FuZyA9IDAKICAgICAgICBsb2NhbCBzYXZlZFBvcyA9IG5pbAoKICAgICAgICBEZWZlbnNlRXh0cmE6Q3JlYXRlVG9n" ..
+"Z2xlKHsKICAgICAgICAgICAgTmFtZSA9ICJBbnRpIExvb3AgVGVsZXBvcnQgKFN0cm9uZykiLAogICAgICAgICAgICBEZWZhdWx0ID0gZmFsc2UsCiAgICAg" ..
+"ICAgICAgIENhbGxiYWNrID0gZnVuY3Rpb24oVmFsdWUpCiAgICAgICAgICAgICAgICBpZiBWYWx1ZSB0aGVuCiAgICAgICAgICAgICAgICAgICAgbG9jYWwg" ..
+"YyA9IExvY2FsUGxheWVyLkNoYXJhY3RlcgogICAgICAgICAgICAgICAgICAgIGxvY2FsIHJvb3QgPSBjIGFuZCBjOkZpbmRGaXJzdENoaWxkKCJIdW1hbm9p" ..
+"ZFJvb3RQYXJ0IikKICAgICAgICAgICAgICAgICAgICBpZiByb290IHRoZW4KICAgICAgICAgICAgICAgICAgICAgICAgc2F2ZWRQb3MgPSByb290LkNGcmFt" ..
+"ZQogICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAgICAgIG9jblRvcm5hZG9Db25uID0gZ2FtZTpHZXRTZXJ2aWNlKCJSdW5TZXJ2aWNl" ..
+"IikuUmVuZGVyU3RlcHBlZDpDb25uZWN0KGZ1bmN0aW9uKGR0KQogICAgICAgICAgICAgICAgICAgICAgICBwY2FsbChmdW5jdGlvbigpCiAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICBsb2NhbCBjID0gTG9jYWxQbGF5ZXIuQ2hhcmFjdGVyCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBsb2NhbCByb290ID0g" ..
+"YyBhbmQgYzpGaW5kRmlyc3RDaGlsZCgiSHVtYW5vaWRSb290UGFydCIpCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBpZiByb290IHRoZW4KICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICBvY25Ub3JuYWRvQW5nID0gb2NuVG9ybmFkb0FuZyArIGR0ICogNTAwMDAKICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICBsb2NhbCByYWQgPSBtYXRoLnJhZChvY25Ub3JuYWRvQW5nKQogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIHJvb3QuQ0ZyYW1l" ..
+"ID0gQ0ZyYW1lLm5ldyhtYXRoLmNvcyhyYWQpICogMTAwMDAsIDAsIG1hdGguc2luKHJhZCkgKiAxMDAwMCkKICAgICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"IGVuZAogICAgICAgICAgICAgICAgICAgICAgICBlbmQpCiAgICAgICAgICAgICAgICAgICAgZW5kKQogICAgICAgICAgICAgICAgZWxzZQogICAgICAgICAg" ..
+"ICAgICAgICAgIGlmIG9jblRvcm5hZG9Db25uIHRoZW4KICAgICAgICAgICAgICAgICAgICAgICAgb2NuVG9ybmFkb0Nvbm46RGlzY29ubmVjdCgpCiAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgIG9jblRvcm5hZG9Db25uID0gbmlsCiAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICAgICAgb2NuVG9y" ..
+"bmFkb0FuZyA9IDAKICAgICAgICAgICAgICAgICAgICBsb2NhbCBjID0gTG9jYWxQbGF5ZXIuQ2hhcmFjdGVyCiAgICAgICAgICAgICAgICAgICAgbG9jYWwg" ..
+"cm9vdCA9IGMgYW5kIGM6RmluZEZpcnN0Q2hpbGQoIkh1bWFub2lkUm9vdFBhcnQiKQogICAgICAgICAgICAgICAgICAgIGlmIHJvb3QgYW5kIHNhdmVkUG9z" ..
+"IHRoZW4KICAgICAgICAgICAgICAgICAgICAgICAgcm9vdC5DRnJhbWUgPSBzYXZlZFBvcwogICAgICAgICAgICAgICAgICAgICAgICByb290LkFzc2VtYmx5" ..
+"TGluZWFyVmVsb2NpdHkgPSBWZWN0b3IzLnplcm8KICAgICAgICAgICAgICAgICAgICAgICAgcm9vdC5Bc3NlbWJseUFuZ3VsYXJWZWxvY2l0eSA9IFZlY3Rv" ..
+"cjMuemVybwogICAgICAgICAgICAgICAgICAgICAgICBzYXZlZFBvcyA9IG5pbAogICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAgZW5k" ..
+"CiAgICAgICAgICAgIGVuZAogICAgICAgIH0pCiAgICBlbmQKCiAgICAtLSBMb29wIFRQCiAgICBkbwogICAgICAgIGxvY2FsIG9jbk1hbmlhY0Nvbm4gPSBu" ..
+"aWwKICAgICAgICBsb2NhbCBzYXZlZFBvcyA9IG5pbAoKICAgICAgICBEZWZlbnNlRXh0cmE6Q3JlYXRlVG9nZ2xlKHsKICAgICAgICAgICAgTmFtZSA9ICJB" ..
+"bnRpIExvb3AgVGVsZXBvcnQiLAogICAgICAgICAgICBEZWZhdWx0ID0gZmFsc2UsCiAgICAgICAgICAgIENhbGxiYWNrID0gZnVuY3Rpb24oVmFsdWUpCiAg" ..
+"ICAgICAgICAgICAgICBpZiBWYWx1ZSB0aGVuCiAgICAgICAgICAgICAgICAgICAgbG9jYWwgYyA9IExvY2FsUGxheWVyLkNoYXJhY3RlcgogICAgICAgICAg" ..
+"ICAgICAgICAgIGxvY2FsIHJvb3QgPSBjIGFuZCBjOkZpbmRGaXJzdENoaWxkKCJIdW1hbm9pZFJvb3RQYXJ0IikKICAgICAgICAgICAgICAgICAgICBpZiBy" ..
+"b290IHRoZW4KICAgICAgICAgICAgICAgICAgICAgICAgc2F2ZWRQb3MgPSByb290LkNGcmFtZQogICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAg" ..
+"ICAgICAgICAgIG9jbk1hbmlhY0Nvbm4gPSBnYW1lOkdldFNlcnZpY2UoIlJ1blNlcnZpY2UiKS5SZW5kZXJTdGVwcGVkOkNvbm5lY3QoZnVuY3Rpb24oKQog" ..
+"ICAgICAgICAgICAgICAgICAgICAgICBwY2FsbChmdW5jdGlvbigpCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBsb2NhbCBjID0gTG9jYWxQbGF5ZXIu" ..
+"Q2hhcmFjdGVyCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBsb2NhbCByb290ID0gYyBhbmQgYzpGaW5kRmlyc3RDaGlsZCgiSHVtYW5vaWRSb290UGFy" ..
+"dCIpCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBpZiByb290IHRoZW4KICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBsb2NhbCBtcyA9IDIw" ..
+"MDAKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICByb290LkNGcmFtZSA9IENGcmFtZS5uZXcoCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgIG1hdGgucmFuZG9tKC1tcywgbXMpLAogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBtYXRoLnJhbmRvbSgtNTAsIDUwMCksCiAg" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIG1hdGgucmFuZG9tKC1tcywgbXMpCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgKQog" ..
+"ICAgICAgICAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICAgICAgICAgIGVuZCkKICAgICAgICAgICAgICAgICAgICBlbmQpCiAgICAg" ..
+"ICAgICAgICAgICBlbHNlCiAgICAgICAgICAgICAgICAgICAgaWYgb2NuTWFuaWFjQ29ubiB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAgIG9jbk1hbmlh" ..
+"Y0Nvbm46RGlzY29ubmVjdCgpCiAgICAgICAgICAgICAgICAgICAgICAgIG9jbk1hbmlhY0Nvbm4gPSBuaWwKICAgICAgICAgICAgICAgICAgICBlbmQKICAg" ..
+"ICAgICAgICAgICAgICAgICBsb2NhbCBjID0gTG9jYWxQbGF5ZXIuQ2hhcmFjdGVyCiAgICAgICAgICAgICAgICAgICAgbG9jYWwgcm9vdCA9IGMgYW5kIGM6" ..
+"RmluZEZpcnN0Q2hpbGQoIkh1bWFub2lkUm9vdFBhcnQiKQogICAgICAgICAgICAgICAgICAgIGlmIHJvb3QgYW5kIHNhdmVkUG9zIHRoZW4KICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgcm9vdC5DRnJhbWUgPSBzYXZlZFBvcwogICAgICAgICAgICAgICAgICAgICAgICByb290LkFzc2VtYmx5TGluZWFyVmVsb2NpdHkg" ..
+"PSBWZWN0b3IzLnplcm8KICAgICAgICAgICAgICAgICAgICAgICAgcm9vdC5Bc3NlbWJseUFuZ3VsYXJWZWxvY2l0eSA9IFZlY3RvcjMuemVybwogICAgICAg" ..
+"ICAgICAgICAgICAgICAgICBzYXZlZFBvcyA9IG5pbAogICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgIGVu" ..
+"ZAogICAgICAgIH0pCiAgICBlbmQKZW5kCmVuZAplbmQKCgoKLS0gVGFyZ2V044Gu5qmf6IO977yITG90dXMgSFVC44GuVGFyZ2V044K/44OW44GL44KJ5oyB" ..
+"44Gj44Gm44GN44Gf44KI77yJCmRvCglsb2NhbCBQbGF5ZXJzID0gZ2FtZTpHZXRTZXJ2aWNlKCJQbGF5ZXJzIikKCWxvY2FsIFJlcGxpY2F0ZWRTdG9yYWdl" ..
+"ID0gZ2FtZTpHZXRTZXJ2aWNlKCJSZXBsaWNhdGVkU3RvcmFnZSIpCglsb2NhbCBSdW5TZXJ2aWNlID0gZ2FtZTpHZXRTZXJ2aWNlKCJSdW5TZXJ2aWNlIikK" ..
+"CWxvY2FsIFdvcmtzcGFjZSA9IGdhbWU6R2V0U2VydmljZSgiV29ya3NwYWNlIikKCWxvY2FsIExvY2FsUGxheWVyID0gUGxheWVycy5Mb2NhbFBsYXllcgoK" ..
+"CS0tIExvdHVz44GuU2V0dGluZ3PvvIjlv4XopoHjgarliIbjgaDjgZHvvIkKCWxvY2FsIENGRyA9IHsKCQlzZWxlY3RlZFRhcmdldFBsYXllciA9IG5pbCwg" ..
+"a2lja1RhcmdldE5hbWUgPSBuaWwsCgkJa2lja0hlaWdodCA9IDE1LCBraWNrTGFnRW5hYmxlZCA9IHRydWUsCgkJa2lja0xhZ0xpbmVzID0gNDAsIGtpY2tM" ..
+"YWdJbnRlcnZhbCA9IDAuMiwKCQlraWNrTG9vcEVuYWJsZWQgPSBmYWxzZSwgX3Jlc29JbmZSYWdkb2xsID0gZmFsc2UsCgl9CgoJbG9jYWwgZnVuY3Rpb24g" ..
+"c2FmZShmbikgbG9jYWwgb2ssIHIgPSBwY2FsbChmbikgaWYgb2sgdGhlbiByZXR1cm4gciBlbmQgZW5kCglsb2NhbCBmdW5jdGlvbiBub3RpZnkodGV4dCkg" ..
+"cGNhbGwoZnVuY3Rpb24oKSBMaWJyYXJ5Ok5vdGlmeSh0ZXh0LCAyKSBlbmQpIGVuZAoKCS0tIOODquODouODvOODiOOBr+S9v+OBhuOBqOOBjeOBq+aOouOB" ..
+"me+8iOeEoeOBhOOCsuODvOODoOOBp+OCgkFudGktRmFsbO+8iQoJbG9jYWwgZnVuY3Rpb24gZ2V0UmVtb3RlKGZvbGRlck5hbWUsIHJlbW90ZU5hbWUpCgkJ" ..
+"bG9jYWwgZm9sZGVyID0gUmVwbGljYXRlZFN0b3JhZ2U6RmluZEZpcnN0Q2hpbGQoZm9sZGVyTmFtZSkKCQlyZXR1cm4gZm9sZGVyIGFuZCBmb2xkZXI6Rmlu" ..
+"ZEZpcnN0Q2hpbGQocmVtb3RlTmFtZSkgb3IgbmlsCgllbmQKCWxvY2FsIGZ1bmN0aW9uIGdldERlc3Ryb3lUb3koKSByZXR1cm4gZ2V0UmVtb3RlKCJNZW51" ..
+"VG95cyIsICJEZXN0cm95VG95IikgZW5kCglsb2NhbCBmdW5jdGlvbiBkZXN0cm95VG95TW9kZWwobSkKCQlwY2FsbChmdW5jdGlvbigpCgkJCWxvY2FsIGQg" ..
+"PSBnZXREZXN0cm95VG95KCkKCQkJaWYgZCB0aGVuIGQ6RmlyZVNlcnZlcihtKSBlbmQKCQllbmQpCgkJcGNhbGwoZnVuY3Rpb24oKSBtOkRlc3Ryb3koKSBl" ..
+"bmQpCgllbmQKCglsb2NhbCBmdW5jdGlvbiBnZXRDaGFySW5mbygpCgkJbG9jYWwgY2hhciA9IExvY2FsUGxheWVyLkNoYXJhY3RlcgoJCWxvY2FsIGhycCA9" ..
+"IGNoYXIgYW5kIGNoYXI6RmluZEZpcnN0Q2hpbGQoIkh1bWFub2lkUm9vdFBhcnQiKQoJCWxvY2FsIGh1bSA9IGNoYXIgYW5kIGNoYXI6RmluZEZpcnN0Q2hp" ..
+"bGRPZkNsYXNzKCJIdW1hbm9pZCIpCgkJcmV0dXJuIGNoYXIsIGhycCwgaHVtCgllbmQKCgktLSBQbGF5ZXLjga7lkI3liY3jg6rjgrnjg4jvvIjooajnpLrn" ..
+"lKjvvIkKCWxvY2FsIGZ1bmN0aW9uIEdldFBsYXllckxpc3REaXNwbGF5KCkKCQlsb2NhbCBsaXN0ID0ge30KCQlmb3IgXywgcCBpbiBpcGFpcnMoUGxheWVy" ..
+"czpHZXRQbGF5ZXJzKCkpIGRvCgkJCWlmIHAgfj0gTG9jYWxQbGF5ZXIgdGhlbiB0YWJsZS5pbnNlcnQobGlzdCwgcC5EaXNwbGF5TmFtZSAuLiAiIEAiIC4u" ..
+"IHAuTmFtZSkgZW5kCgkJZW5kCgkJaWYgI2xpc3QgPT0gMCB0aGVuIHRhYmxlLmluc2VydChsaXN0LCAiTm8gcGxheWVycyIpIGVuZAoJCXJldHVybiBsaXN0" ..
+"CgllbmQKCWxvY2FsIGZ1bmN0aW9uIEV4dHJhY3RVc2VybmFtZShkaXNwbGF5VmFsdWUpCgkJaWYgbm90IGRpc3BsYXlWYWx1ZSBvciBkaXNwbGF5VmFsdWUg" ..
+"PT0gIiIgb3IgZGlzcGxheVZhbHVlID09ICJObyBwbGF5ZXJzIiB0aGVuIHJldHVybiBuaWwgZW5kCgkJcmV0dXJuIGRpc3BsYXlWYWx1ZTptYXRjaCgiQCgu" ..
+"KykkIikKCWVuZAoKCS0tIOODieODreODg+ODl+ODgOOCpuODs+OCkuiHquWLleOBp+abtOaWsOOBmeOCiwoJbG9jYWwgbWFuYWdlZERyb3Bkb3ducyA9IHt9" ..
+"Cglsb2NhbCBmdW5jdGlvbiBzZXR1cEF1dG9SZWZyZXNoKGRyb3Bkb3duKQoJCWlmIG5vdCBkcm9wZG93biB0aGVuIHJldHVybiBlbmQKCQlwY2FsbChmdW5j" ..
+"dGlvbigpIGRyb3Bkb3duOlNldFZhbHVlcyhHZXRQbGF5ZXJMaXN0RGlzcGxheSgpKSBlbmQpCgkJdGFibGUuaW5zZXJ0KG1hbmFnZWREcm9wZG93bnMsIGRy" ..
+"b3Bkb3duKQoJZW5kCglsb2NhbCBmdW5jdGlvbiByZWZyZXNoQWxsRHJvcGRvd25zKCkKCQlmb3IgXywgZGQgaW4gaXBhaXJzKG1hbmFnZWREcm9wZG93bnMp" ..
+"IGRvCgkJCXBjYWxsKGZ1bmN0aW9uKCkgZGQ6U2V0VmFsdWVzKEdldFBsYXllckxpc3REaXNwbGF5KCkpIGVuZCkKCQllbmQKCWVuZAoJUGxheWVycy5QbGF5" ..
+"ZXJBZGRlZDpDb25uZWN0KGZ1bmN0aW9uKCkgdGFzay53YWl0KDEpIHJlZnJlc2hBbGxEcm9wZG93bnMoKSBlbmQpCglQbGF5ZXJzLlBsYXllclJlbW92aW5n" ..
+"OkNvbm5lY3QoZnVuY3Rpb24oKSB0YXNrLndhaXQoMSkgcmVmcmVzaEFsbERyb3Bkb3ducygpIGVuZCkKCglsb2NhbCBmdW5jdGlvbiBnZXRUYXJnZXRQbGF5" ..
+"ZXIoKQoJCWxvY2FsIG5hbWUgPSBDRkcuc2VsZWN0ZWRUYXJnZXRQbGF5ZXIgb3IgQ0ZHLmtpY2tUYXJnZXROYW1lCgkJcmV0dXJuIG5hbWUgYW5kIFBsYXll" ..
+"cnM6RmluZEZpcnN0Q2hpbGQobmFtZSkgb3IgbmlsCgllbmQKCgktLSBLaWNr44Gu5LuV57WE44G/77yITG90dXPjga5Ob24tQmxvYm1hbiBLaWNr77yJCgls" ..
+"b2NhbCBraWNrUnVubmluZyA9IGZhbHNlCglsb2NhbCBmdW5jdGlvbiBjbGVhbnVwS2lja0FsaWduKHRhcmdldFJvb3QpCgkJaWYgbm90IHRhcmdldFJvb3Qg" ..
+"dGhlbiByZXR1cm4gZW5kCgkJbG9jYWwgYSA9IHRhcmdldFJvb3Q6RmluZEZpcnN0Q2hpbGQoIktpY2syQWxpZ24iKQoJCWlmIGEgdGhlbgoJCQlpZiBhLkF0" ..
+"dGFjaG1lbnQxIHRoZW4gcGNhbGwoZnVuY3Rpb24oKSBhLkF0dGFjaG1lbnQxOkRlc3Ryb3koKSBlbmQpIGVuZAoJCQlwY2FsbChmdW5jdGlvbigpIGE6RGVz" ..
+"dHJveSgpIGVuZCkKCQllbmQKCQlsb2NhbCByID0gdGFyZ2V0Um9vdDpGaW5kRmlyc3RDaGlsZCgiS2ljazJSb3QiKQoJCWlmIHIgdGhlbiBwY2FsbChmdW5j" ..
+"dGlvbigpIHI6RGVzdHJveSgpIGVuZCkgZW5kCgkJbG9jYWwgYXR0ID0gdGFyZ2V0Um9vdDpGaW5kRmlyc3RDaGlsZCgiS2ljazJBdHQwIikKCQlpZiBhdHQg" ..
+"dGhlbiBwY2FsbChmdW5jdGlvbigpIGF0dDpEZXN0cm95KCkgZW5kKSBlbmQKCWVuZAoKCWxvY2FsIGxhZ0tpY2tUaHJlYWQgPSBuaWwKCWxvY2FsIGZ1bmN0" ..
+"aW9uIHN0YXJ0S2lja0xhZygpCgkJaWYgbGFnS2lja1RocmVhZCB0aGVuIHJldHVybiBlbmQKCQlsYWdLaWNrVGhyZWFkID0gdGFzay5zcGF3bihmdW5jdGlv" ..
+"bigpCgkJCWxvY2FsIGNyZWF0ZUxpbmUgPSBnZXRSZW1vdGUoIkdyYWJFdmVudHMiLCAiQ3JlYXRlR3JhYkxpbmUiKSBvciBnZXRSZW1vdGUoIkdyYWJFdmVu" ..
+"dHMiLCAiQ3JlYXRlTGluZSIpCgkJCWlmIG5vdCBjcmVhdGVMaW5lIHRoZW4gbGFnS2lja1RocmVhZCA9IG5pbCByZXR1cm4gZW5kCgkJCWxvY2FsIGFuY2hv" ..
+"ciA9IFdvcmtzcGFjZTpGaW5kRmlyc3RDaGlsZCgiU3Bhd25Mb2NhdGlvbiIpCgkJCQlvciBXb3Jrc3BhY2U6RmluZEZpcnN0Q2hpbGQoIlNwYXduIikKCQkJ" ..
+"CW9yIChMb2NhbFBsYXllci5DaGFyYWN0ZXIgYW5kIExvY2FsUGxheWVyLkNoYXJhY3RlcjpGaW5kRmlyc3RDaGlsZCgiSHVtYW5vaWRSb290UGFydCIpKQoJ" ..
+"CQkJb3IgV29ya3NwYWNlLlRlcnJhaW4KCQkJbG9jYWwgY291bnQgPSBtYXRoLmZsb29yKENGRy5raWNrTGFnTGluZXMgb3IgNDApCgkJCXdoaWxlIENGRy5r" ..
+"aWNrTG9vcEVuYWJsZWQgYW5kIGtpY2tSdW5uaW5nIGRvCgkJCQlwY2FsbChmdW5jdGlvbigpCgkJCQkJZm9yIF8gPSAxLCBjb3VudCBkbwoJCQkJCQljcmVh" ..
+"dGVMaW5lOkZpcmVTZXJ2ZXIoYW5jaG9yLCBDRnJhbWUubmV3KAoJCQkJCQkJbWF0aC5yYW5kb20oLTIwMTAwMDAwMDAsIDIwMDAwMDAwMDEpLCAwLAoJCQkJ" ..
+"CQkJbWF0aC5yYW5kb20oLTIwMDgxMDAwMDAsIDIwMDAyMDAwMDApKSkKCQkJCQllbmQKCQkJCWVuZCkKCQkJCXRhc2sud2FpdChDRkcua2lja0xhZ0ludGVy" ..
+"dmFsIG9yIDAuMDUpCgkJCWVuZAoJCQlsYWdLaWNrVGhyZWFkID0gbmlsCgkJZW5kKQoJZW5kCglsb2NhbCBmdW5jdGlvbiBzdG9wS2lja0xhZygpCgkJaWYg" ..
+"bGFnS2lja1RocmVhZCB0aGVuCgkJCXBjYWxsKHRhc2suY2FuY2VsLCBsYWdLaWNrVGhyZWFkKQoJCQlsYWdLaWNrVGhyZWFkID0gbmlsCgkJZW5kCgllbmQK" ..
+"Cglsb2NhbCBmdW5jdGlvbiBzdGFydEtpY2socGxheWVyTmFtZSkKCQlpZiBraWNrUnVubmluZyB0aGVuIHJldHVybiBlbmQKCQlraWNrUnVubmluZyA9IHRy" ..
+"dWUKCQlDRkcua2lja0xvb3BFbmFibGVkID0gdHJ1ZQoJCUNGRy5raWNrVGFyZ2V0TmFtZSA9IHBsYXllck5hbWUKCQlpZiBDRkcua2lja0xhZ0VuYWJsZWQg" ..
+"fj0gZmFsc2UgdGhlbiBzdGFydEtpY2tMYWcoKSBlbmQKCQl0YXNrLnNwYXduKGZ1bmN0aW9uKCkKCQkJbG9jYWwgZ3JhYkV2ZW50cyA9IFJlcGxpY2F0ZWRT" ..
+"dG9yYWdlOkZpbmRGaXJzdENoaWxkKCJHcmFiRXZlbnRzIikgb3IgUmVwbGljYXRlZFN0b3JhZ2U6V2FpdEZvckNoaWxkKCJHcmFiRXZlbnRzIiwgMTApCgkJ" ..
+"CWlmIG5vdCBncmFiRXZlbnRzIHRoZW4ga2lja1J1bm5pbmcgPSBmYWxzZSBzdG9wS2lja0xhZygpIHJldHVybiBlbmQKCQkJbG9jYWwgc2V0TmV0d29ya093" ..
+"bmVyID0gZ3JhYkV2ZW50czpGaW5kRmlyc3RDaGlsZCgiU2V0TmV0d29ya093bmVyIikKCQkJbG9jYWwgY3JlYXRlR3JhYkxpbmUgPSBncmFiRXZlbnRzOkZp" ..
+"bmRGaXJzdENoaWxkKCJDcmVhdGVHcmFiTGluZSIpCgkJCWxvY2FsIGRlc3Ryb3lHcmFiTGluZSA9IGdyYWJFdmVudHM6RmluZEZpcnN0Q2hpbGQoIkRlc3Ry" ..
+"b3lHcmFiTGluZSIpCgkJCWlmIG5vdCBzZXROZXR3b3JrT3duZXIgdGhlbiBraWNrUnVubmluZyA9IGZhbHNlIHN0b3BLaWNrTGFnKCkgcmV0dXJuIGVuZAoJ" ..
+"CQlsb2NhbCBsYXN0R3JhYiA9IDAKCQkJd2hpbGUgQ0ZHLmtpY2tMb29wRW5hYmxlZCBhbmQga2lja1J1bm5pbmcgZG8KCQkJCWxvY2FsIHRhcmdldFBsYXll" ..
+"ciA9IFBsYXllcnM6RmluZEZpcnN0Q2hpbGQoQ0ZHLmtpY2tUYXJnZXROYW1lIG9yIHBsYXllck5hbWUpCgkJCQlpZiBub3QgdGFyZ2V0UGxheWVyIG9yIG5v" ..
+"dCB0YXJnZXRQbGF5ZXIuUGFyZW50IHRoZW4gYnJlYWsgZW5kCgkJCQlsb2NhbCBjaGFyYWN0ZXIgPSBMb2NhbFBsYXllci5DaGFyYWN0ZXIKCQkJCWxvY2Fs" ..
+"IHJvb3RQYXJ0ID0gY2hhcmFjdGVyIGFuZCBjaGFyYWN0ZXI6RmluZEZpcnN0Q2hpbGQoIkh1bWFub2lkUm9vdFBhcnQiKQoJCQkJbG9jYWwgdGFyZ2V0Q2hh" ..
+"cmFjdGVyID0gdGFyZ2V0UGxheWVyLkNoYXJhY3RlcgoJCQkJbG9jYWwgdGFyZ2V0SHVtYW5vaWQgPSB0YXJnZXRDaGFyYWN0ZXIgYW5kIHRhcmdldENoYXJh" ..
+"Y3RlcjpGaW5kRmlyc3RDaGlsZE9mQ2xhc3MoIkh1bWFub2lkIikKCQkJCWlmIG5vdCB0YXJnZXRDaGFyYWN0ZXIgb3Igbm90IHRhcmdldEh1bWFub2lkIG9y" ..
+"IHRhcmdldEh1bWFub2lkLkhlYWx0aCA8PSAwIHRoZW4KCQkJCQlSdW5TZXJ2aWNlLkhlYXJ0YmVhdDpXYWl0KCkKCQkJCWVsc2UKCQkJCQlsb2NhbCB0YXJn" ..
+"ZXRSb290UGFydCA9IHRhcmdldENoYXJhY3RlcjpGaW5kRmlyc3RDaGlsZCgiSHVtYW5vaWRSb290UGFydCIpCgkJCQkJaWYgbm90IChjaGFyYWN0ZXIgYW5k" ..
+"IHJvb3RQYXJ0KSBvciBub3QgdGFyZ2V0Um9vdFBhcnQgdGhlbgoJCQkJCQlSdW5TZXJ2aWNlLkhlYXJ0YmVhdDpXYWl0KCkKCQkJCQllbHNlaWYgKHRhcmdl" ..
+"dFJvb3RQYXJ0LlBvc2l0aW9uIC0gcm9vdFBhcnQuUG9zaXRpb24pLk1hZ25pdHVkZSA+IDMwIHRoZW4KCQkJCQkJcGNhbGwoZnVuY3Rpb24oKSBjaGFyYWN0" ..
+"ZXI6UGl2b3RUbyh0YXJnZXRSb290UGFydC5DRnJhbWUgKiBDRnJhbWUubmV3KDAsIDIsIDQpKSBlbmQpCgkJCQkJCVJ1blNlcnZpY2UuSGVhcnRiZWF0Oldh" ..
+"aXQoKQoJCQkJCWVsc2UKCQkJCQkJLS0gS2lja+S4reOBr+iHquWIhuOCkuWbuuWumuOBmeOCi++8iOWLleOBj+OBqOaMgeOBoeS4iuOBkuOBjOOBmuOCjOOC" ..
+"i++8iQoJCQkJCQlwY2FsbChmdW5jdGlvbigpIHJvb3RQYXJ0LkFuY2hvcmVkID0gdHJ1ZSBlbmQpCgkJCQkJCWxvY2FsIGtpY2tIZWlnaHQgPSBDRkcua2lj" ..
+"a0hlaWdodCBvciAyMgoJCQkJCQlsb2NhbCBraWNrUG9zaXRpb24gPSAocm9vdFBhcnQuQ0ZyYW1lICogQ0ZyYW1lLm5ldygwLCBraWNrSGVpZ2h0LCAwKSku" ..
+"UG9zaXRpb24KCQkJCQkJaWYgbm90IHRhcmdldFJvb3RQYXJ0OkZpbmRGaXJzdENoaWxkKCJLaWNrMkFsaWduIikgdGhlbgoJCQkJCQkJZm9yIF8sIGNoaWxk" ..
+"IGluIHBhaXJzKHRhcmdldFJvb3RQYXJ0OkdldENoaWxkcmVuKCkpIGRvCgkJCQkJCQkJaWYgKGNoaWxkOklzQSgiQm9keVBvc2l0aW9uIikgb3IgY2hpbGQ6" ..
+"SXNBKCJCb2R5R3lybyIpIG9yIGNoaWxkOklzQSgiQWxpZ25Qb3NpdGlvbiIpIG9yIGNoaWxkOklzQSgiQWxpZ25PcmllbnRhdGlvbiIpKQoJCQkJCQkJCQlh" ..
+"bmQgY2hpbGQuTmFtZSB+PSAiS2ljazJBbGlnbiIgYW5kIGNoaWxkLk5hbWUgfj0gIktpY2syUm90IiB0aGVuCgkJCQkJCQkJCXBjYWxsKGZ1bmN0aW9uKCkg" ..
+"Y2hpbGQ6RGVzdHJveSgpIGVuZCkKCQkJCQkJCQllbmQKCQkJCQkJCWVuZAoJCQkJCQkJbG9jYWwgYXR0YWNobWVudCA9IEluc3RhbmNlLm5ldygiQXR0YWNo" ..
+"bWVudCIsIHRhcmdldFJvb3RQYXJ0KQoJCQkJCQkJYXR0YWNobWVudC5OYW1lID0gIktpY2syQXR0MCIKCQkJCQkJCWxvY2FsIGFuY2hvckF0dGFjaG1lbnQg" ..
+"PSBJbnN0YW5jZS5uZXcoIkF0dGFjaG1lbnQiLCBXb3Jrc3BhY2UuVGVycmFpbikKCQkJCQkJCWFuY2hvckF0dGFjaG1lbnQuTmFtZSA9ICJLaWNrMkF0dDEi" ..
+"CgkJCQkJCQlsb2NhbCBhbGlnblBvc2l0aW9uID0gSW5zdGFuY2UubmV3KCJBbGlnblBvc2l0aW9uIikKCQkJCQkJCWFsaWduUG9zaXRpb24uTmFtZSA9ICJL" ..
+"aWNrMkFsaWduIgoJCQkJCQkJYWxpZ25Qb3NpdGlvbi5BdHRhY2htZW50MCA9IGF0dGFjaG1lbnQKCQkJCQkJCWFsaWduUG9zaXRpb24uQXR0YWNobWVudDEg" ..
+"PSBhbmNob3JBdHRhY2htZW50CgkJCQkJCQlhbGlnblBvc2l0aW9uLk1heEZvcmNlID0gbWF0aC5odWdlCgkJCQkJCQlhbGlnblBvc2l0aW9uLlJlc3BvbnNp" ..
+"dmVuZXNzID0gMzAwCgkJCQkJCQlhbGlnblBvc2l0aW9uLlBhcmVudCA9IHRhcmdldFJvb3RQYXJ0CgkJCQkJCQlsb2NhbCBhbGlnbk9yaWVudGF0aW9uID0g" ..
+"SW5zdGFuY2UubmV3KCJBbGlnbk9yaWVudGF0aW9uIikKCQkJCQkJCWFsaWduT3JpZW50YXRpb24uTmFtZSA9ICJLaWNrMlJvdCIKCQkJCQkJCWFsaWduT3Jp" ..
+"ZW50YXRpb24uQXR0YWNobWVudDAgPSBhdHRhY2htZW50CgkJCQkJCQlhbGlnbk9yaWVudGF0aW9uLk1vZGUgPSBFbnVtLk9yaWVudGF0aW9uQWxpZ25tZW50" ..
+"TW9kZS5PbmVBdHRhY2htZW50CgkJCQkJCQlhbGlnbk9yaWVudGF0aW9uLkNGcmFtZSA9IENGcmFtZS5uZXcoKQoJCQkJCQkJYWxpZ25PcmllbnRhdGlvbi5N" ..
+"YXhUb3JxdWUgPSBtYXRoLmh1Z2UKCQkJCQkJCWFsaWduT3JpZW50YXRpb24uUmVzcG9uc2l2ZW5lc3MgPSAzMDAKCQkJCQkJCWFsaWduT3JpZW50YXRpb24u" ..
+"UGFyZW50ID0gdGFyZ2V0Um9vdFBhcnQKCQkJCQkJZW5kCgkJCQkJCWxvY2FsIGtpY2syQWxpZ24gPSB0YXJnZXRSb290UGFydDpGaW5kRmlyc3RDaGlsZCgi" ..
+"S2ljazJBbGlnbiIpCgkJCQkJCWlmIGtpY2syQWxpZ24gYW5kIGtpY2syQWxpZ24uQXR0YWNobWVudDEgdGhlbgoJCQkJCQkJa2ljazJBbGlnbi5BdHRhY2ht" ..
+"ZW50MS5Xb3JsZFBvc2l0aW9uID0ga2lja1Bvc2l0aW9uCgkJCQkJCWVuZAoJCQkJCQlsb2NhbCBraWNrMlJvdCA9IHRhcmdldFJvb3RQYXJ0OkZpbmRGaXJz" ..
+"dENoaWxkKCJLaWNrMlJvdCIpCgkJCQkJCWlmIGtpY2syUm90IHRoZW4ga2ljazJSb3QuQ0ZyYW1lID0gQ0ZyYW1lLkFuZ2xlcygwLCAwLCAwKSBlbmQKCQkJ" ..
+"CQkJcGNhbGwoZnVuY3Rpb24oKQoJCQkJCQkJdGFyZ2V0SHVtYW5vaWQuUGxhdGZvcm1TdGFuZCA9IHRydWUKCQkJCQkJCXRhcmdldFJvb3RQYXJ0LkFzc2Vt" ..
+"Ymx5QW5ndWxhclZlbG9jaXR5ID0gVmVjdG9yMy56ZXJvCgkJCQkJCWVuZCkKCQkJCQkJbG9jYWwgbm93ID0gdGljaygpCgkJCQkJCWlmIG5vdyAtIGxhc3RH" ..
+"cmFiID4gMC4wNSB0aGVuCgkJCQkJCQlwY2FsbChmdW5jdGlvbigpCgkJCQkJCQkJc2V0TmV0d29ya093bmVyOkZpcmVTZXJ2ZXIodGFyZ2V0Um9vdFBhcnQs" ..
+"IHRhcmdldFJvb3RQYXJ0LkNGcmFtZSkKCQkJCQkJCQlzZXROZXR3b3JrT3duZXI6RmlyZVNlcnZlcih0YXJnZXRSb290UGFydCwgdGFyZ2V0Um9vdFBhcnQu" ..
+"Q0ZyYW1lKQoJCQkJCQkJZW5kKQoJCQkJCQkJaWYgY3JlYXRlR3JhYkxpbmUgdGhlbgoJCQkJCQkJCXBjYWxsKGZ1bmN0aW9uKCkgY3JlYXRlR3JhYkxpbmU6" ..
+"RmlyZVNlcnZlcih0YXJnZXRSb290UGFydCwga2lja1Bvc2l0aW9uKSBlbmQpCgkJCQkJCQllbmQKCQkJCQkJCWlmIGRlc3Ryb3lHcmFiTGluZSB0aGVuCgkJ" ..
+"CQkJCQkJcGNhbGwoZnVuY3Rpb24oKSBkZXN0cm95R3JhYkxpbmU6RmlyZVNlcnZlcih0YXJnZXRSb290UGFydCkgZW5kKQoJCQkJCQkJZW5kCgkJCQkJCQls" ..
+"YXN0R3JhYiA9IG5vdwoJCQkJCQllbmQKCQkJCQkJUnVuU2VydmljZS5IZWFydGJlYXQ6V2FpdCgpCgkJCQkJZW5kCgkJCQllbmQKCQkJZW5kCgkJCXN0b3BL" ..
+"aWNrTGFnKCkKCQkJcGNhbGwoZnVuY3Rpb24oKQoJCQkJbG9jYWwgbXlIcnAgPSBMb2NhbFBsYXllci5DaGFyYWN0ZXIgYW5kIExvY2FsUGxheWVyLkNoYXJh" ..
+"Y3RlcjpGaW5kRmlyc3RDaGlsZCgiSHVtYW5vaWRSb290UGFydCIpCgkJCQlpZiBteUhycCB0aGVuIG15SHJwLkFuY2hvcmVkID0gZmFsc2UgZW5kCgkJCWVu" ..
+"ZCkKCQkJbG9jYWwgdHAgPSBQbGF5ZXJzOkZpbmRGaXJzdENoaWxkKENGRy5raWNrVGFyZ2V0TmFtZSBvciBwbGF5ZXJOYW1lKQoJCQlpZiB0cCBhbmQgdHAu" ..
+"Q2hhcmFjdGVyIHRoZW4KCQkJCWNsZWFudXBLaWNrQWxpZ24odHAuQ2hhcmFjdGVyOkZpbmRGaXJzdENoaWxkKCJIdW1hbm9pZFJvb3RQYXJ0IikpCgkJCWVu" ..
+"ZAoJCQlraWNrUnVubmluZyA9IGZhbHNlCgkJCUNGRy5raWNrTG9vcEVuYWJsZWQgPSBmYWxzZQoJCWVuZCkKCWVuZAoKCWxvY2FsIGZ1bmN0aW9uIHN0b3BL" ..
+"aWNrKCkKCQlDRkcua2lja0xvb3BFbmFibGVkID0gZmFsc2UKCQlraWNrUnVubmluZyA9IGZhbHNlCgkJc3RvcEtpY2tMYWcoKQoJCXBjYWxsKGZ1bmN0aW9u" ..
+"KCkKCQkJbG9jYWwgbXlIcnAgPSBMb2NhbFBsYXllci5DaGFyYWN0ZXIgYW5kIExvY2FsUGxheWVyLkNoYXJhY3RlcjpGaW5kRmlyc3RDaGlsZCgiSHVtYW5v" ..
+"aWRSb290UGFydCIpCgkJCWlmIG15SHJwIHRoZW4gbXlIcnAuQW5jaG9yZWQgPSBmYWxzZSBlbmQKCQllbmQpCgkJbG9jYWwgdHAgPSBQbGF5ZXJzOkZpbmRG" ..
+"aXJzdENoaWxkKENGRy5raWNrVGFyZ2V0TmFtZSBvciAiIikKCQlpZiB0cCBhbmQgdHAuQ2hhcmFjdGVyIHRoZW4KCQkJY2xlYW51cEtpY2tBbGlnbih0cC5D" ..
+"aGFyYWN0ZXI6RmluZEZpcnN0Q2hpbGQoIkh1bWFub2lkUm9vdFBhcnQiKSkKCQllbmQKCWVuZAoKCWxvY2FsIGxvb3BPbiA9IGZhbHNlCgktLSBNZXRob2Rz" ..
+"44Gu5Yem55CG77yITG90dXPjga5UYXJnZXQgTWV0aG9kc++8iQoJbG9jYWwgZnVuY3Rpb24gdGFyZ2V0S2ljayhwbGF5ZXIsIGtlZXBHb2luZykKCQlwbGF5" ..
+"ZXIgPSBwbGF5ZXIgb3IgZ2V0VGFyZ2V0UGxheWVyKCkKCQlpZiBub3QgcGxheWVyIHRoZW4gbm90aWZ5KCJObyB0YXJnZXQiKSByZXR1cm4gZW5kCgkJaWYg" ..
+"a2lja1J1bm5pbmcgYW5kIENGRy5raWNrVGFyZ2V0TmFtZSA9PSBwbGF5ZXIuTmFtZSB0aGVuIHJldHVybiBlbmQKCQlub3RpZnkoIktpY2tpbmc6ICIgLi4g" ..
+"cGxheWVyLkRpc3BsYXlOYW1lKQoJCS0tIOWFiOOBq1JhZ2RvbGzjgavjgZnjgovjgajmjIHjgaHkuIrjgZLjgoTjgZnjgY/jgarjgosKCQlwY2FsbChmdW5j" ..
+"dGlvbigpCgkJCWxvY2FsIGhycCA9IHBsYXllci5DaGFyYWN0ZXIgYW5kIHBsYXllci5DaGFyYWN0ZXI6RmluZEZpcnN0Q2hpbGQoIkh1bWFub2lkUm9vdFBh" ..
+"cnQiKQoJCQlsb2NhbCByYWcgPSBnZXRSZW1vdGUoIkNoYXJhY3RlckV2ZW50cyIsICJSYWdkb2xsUmVtb3RlIikKCQkJaWYgaHJwIGFuZCByYWcgdGhlbiBy" ..
+"YWc6RmlyZVNlcnZlcihocnAsIDEpIGVuZAoJCWVuZCkKCQlDRkcua2lja0xvb3BFbmFibGVkID0gdHJ1ZQoJCXN0YXJ0S2ljayhwbGF5ZXIuTmFtZSkKCQlp" ..
+"ZiBub3Qga2VlcEdvaW5nIHRoZW4KCQkJdGFzay5zcGF3bihmdW5jdGlvbigpCgkJCQl0YXNrLndhaXQoNikKCQkJCWlmIG5vdCBsb29wT24gdGhlbiBzdG9w" ..
+"S2ljaygpIGVuZAoJCQllbmQpCgkJZW5kCgllbmQKCWxvY2FsIGZ1bmN0aW9uIHRhcmdldEtpbGwocGxheWVyKQoJCXBsYXllciA9IHBsYXllciBvciBnZXRU" ..
+"YXJnZXRQbGF5ZXIoKQoJCWlmIG5vdCBwbGF5ZXIgb3Igbm90IHBsYXllci5DaGFyYWN0ZXIgdGhlbiByZXR1cm4gZW5kCgkJbG9jYWwgaHVtID0gcGxheWVy" ..
+"LkNoYXJhY3RlcjpGaW5kRmlyc3RDaGlsZE9mQ2xhc3MoIkh1bWFub2lkIikKCQlsb2NhbCBocnAgPSBwbGF5ZXIuQ2hhcmFjdGVyOkZpbmRGaXJzdENoaWxk" ..
+"KCJIdW1hbm9pZFJvb3RQYXJ0IikKCQlpZiBub3QgaHVtIHRoZW4gcmV0dXJuIGVuZAoJCXBjYWxsKGZ1bmN0aW9uKCkKCQkJaHVtLkJyZWFrSm9pbnRzT25E" ..
+"ZWF0aCA9IGZhbHNlCgkJCWh1bTpDaGFuZ2VTdGF0ZShFbnVtLkh1bWFub2lkU3RhdGVUeXBlLkRlYWQpCgkJCWlmIGhycCB0aGVuIGhycC5Bc3NlbWJseUxp" ..
+"bmVhclZlbG9jaXR5ID0gVmVjdG9yMy5uZXcoMCwgLTUwMCwgMCkgZW5kCgkJZW5kKQoJZW5kCglsb2NhbCBmdW5jdGlvbiB0YXJnZXRWb2lkKHBsYXllcikK" ..
+"CQlwbGF5ZXIgPSBwbGF5ZXIgb3IgZ2V0VGFyZ2V0UGxheWVyKCkKCQlpZiBub3QgcGxheWVyIG9yIG5vdCBwbGF5ZXIuQ2hhcmFjdGVyIHRoZW4gcmV0dXJu" ..
+"IGVuZAoJCWxvY2FsIGhycCA9IHBsYXllci5DaGFyYWN0ZXI6RmluZEZpcnN0Q2hpbGQoIkh1bWFub2lkUm9vdFBhcnQiKQoJCWlmIG5vdCBocnAgdGhlbiBy" ..
+"ZXR1cm4gZW5kCgkJcGNhbGwoZnVuY3Rpb24oKQoJCQlocnAuQ0ZyYW1lID0gQ0ZyYW1lLm5ldygwLCA5ZTksIDApCgkJCWhycC5Bc3NlbWJseUxpbmVhclZl" ..
+"bG9jaXR5ID0gVmVjdG9yMy5uZXcoMCwgOWU5LCAwKQoJCWVuZCkKCWVuZAoJbG9jYWwgZnVuY3Rpb24gYnJlYWtQbGF5ZXJJbmZSYWdkb2xsKHBsYXllcikK" ..
+"CQlwbGF5ZXIgPSBwbGF5ZXIgb3IgZ2V0VGFyZ2V0UGxheWVyKCkKCQlpZiBub3QgcGxheWVyIG9yIG5vdCBwbGF5ZXIuQ2hhcmFjdGVyIHRoZW4gbm90aWZ5" ..
+"KCJObyB0YXJnZXQiKSByZXR1cm4gZW5kCgkJbG9jYWwgaHJwID0gcGxheWVyLkNoYXJhY3RlcjpGaW5kRmlyc3RDaGlsZCgiSHVtYW5vaWRSb290UGFydCIp" ..
+"CgkJbG9jYWwgaHVtID0gcGxheWVyLkNoYXJhY3RlcjpGaW5kRmlyc3RDaGlsZE9mQ2xhc3MoIkh1bWFub2lkIikKCQlpZiBub3QgaHJwIHRoZW4gcmV0dXJu" ..
+"IGVuZAoJCXRhc2suc3Bhd24oZnVuY3Rpb24oKQoJCQlmb3IgXyA9IDEsIDQwIGRvCgkJCQlpZiBub3QgcGxheWVyLlBhcmVudCBvciBub3QgcGxheWVyLkNo" ..
+"YXJhY3RlciB0aGVuIGJyZWFrIGVuZAoJCQkJcGNhbGwoZnVuY3Rpb24oKQoJCQkJCWxvY2FsIHJhZ2RvbGxSZW1vdGUgPSBnZXRSZW1vdGUoIkNoYXJhY3Rl" ..
+"ckV2ZW50cyIsICJSYWdkb2xsUmVtb3RlIikKCQkJCQlpZiByYWdkb2xsUmVtb3RlIHRoZW4gcmFnZG9sbFJlbW90ZTpGaXJlU2VydmVyKGhycCwgMSkgZW5k" ..
+"CgkJCQkJaWYgaHVtIHRoZW4KCQkJCQkJaHVtLlBsYXRmb3JtU3RhbmQgPSB0cnVlCgkJCQkJCWh1bTpDaGFuZ2VTdGF0ZShFbnVtLkh1bWFub2lkU3RhdGVU" ..
+"eXBlLlBoeXNpY3MpCgkJCQkJZW5kCgkJCQkJaHJwLkFzc2VtYmx5TGluZWFyVmVsb2NpdHkgPSBWZWN0b3IzLnplcm8KCQkJCWVuZCkKCQkJCVJ1blNlcnZp" ..
+"Y2UuSGVhcnRiZWF0OldhaXQoKQoJCQllbmQKCQllbmQpCgkJbm90aWZ5KCJCcmVhayAoSW5maW5pdGUgUmFnZG9sbCkiKQoJZW5kCglsb2NhbCBmdW5jdGlv" ..
+"biBkZWxldGVTZWF0YWJsZXMoKQoJCWxvY2FsIGZvbGRlciA9IFdvcmtzcGFjZTpGaW5kRmlyc3RDaGlsZChMb2NhbFBsYXllci5OYW1lIC4uICJTcGF3bmVk" ..
+"SW5Ub3lzIikKCQlpZiBub3QgZm9sZGVyIHRoZW4gbm90aWZ5KCJObyB0b3lzIGZvbGRlciIpIHJldHVybiBlbmQKCQlsb2NhbCBuID0gMAoJCWZvciBfLCBt" ..
+"IGluIGlwYWlycyhmb2xkZXI6R2V0Q2hpbGRyZW4oKSkgZG8KCQkJaWYgbTpJc0EoIk1vZGVsIikgdGhlbgoJCQkJbG9jYWwgc2VhdCA9IG06RmluZEZpcnN0" ..
+"Q2hpbGQoIlZlaGljbGVTZWF0Iikgb3IgbTpGaW5kRmlyc3RDaGlsZFdoaWNoSXNBKCJTZWF0IiwgdHJ1ZSkKCQkJCWlmIHNlYXQgYW5kIG5vdCBzZWF0Lk9j" ..
+"Y3VwYW50IHRoZW4KCQkJCQlwY2FsbChmdW5jdGlvbigpIG06RGVzdHJveSgpIGVuZCkKCQkJCQluICs9IDEKCQkJCWVuZAoJCQllbmQKCQllbmQKCQlub3Rp" ..
+"ZnkoIkRlbGV0ZWQgc2VhdGFibGVzOiAiIC4uIHRvc3RyaW5nKG4pKQoJZW5kCgoJLS0gRml4IEd1Y2Np77yI6Ieq5YiG44Go55u45omL44Gu44GK44KC44Gh" ..
+"44KD44KS5o6D6Zmk44GZ44KL77yJCglsb2NhbCBmdW5jdGlvbiBmaXhHdWNjaVJlbW92ZXIoKQoJCWxvY2FsIG4gPSAwCgkJbG9jYWwgZnVuY3Rpb24gc2Ny" ..
+"dWJGb2xkZXIoZm9sZGVyKQoJCQlpZiBub3QgZm9sZGVyIHRoZW4gcmV0dXJuIGVuZAoJCQlmb3IgXywgbSBpbiBpcGFpcnMoZm9sZGVyOkdldENoaWxkcmVu" ..
+"KCkpIGRvCgkJCQlsb2NhbCBzZWF0ID0gbTpGaW5kRmlyc3RDaGlsZFdoaWNoSXNBKCJWZWhpY2xlU2VhdCIsIHRydWUpIG9yIG06RmluZEZpcnN0Q2hpbGRX" ..
+"aGljaElzQSgiU2VhdCIsIHRydWUpCgkJCQlsb2NhbCBubSA9IHN0cmluZy5sb3dlcihtLk5hbWUpCgkJCQlpZiBzZWF0IG9yIG5tOmZpbmQoImJsb2IiKSBv" ..
+"ciBubTpmaW5kKCJndWNjaSIpIG9yIG5tOmZpbmQoInNodXJpa2VuIikgb3Igbm06ZmluZCgibmluamEiKSB0aGVuCgkJCQkJZGVzdHJveVRveU1vZGVsKG0p" ..
+"CgkJCQkJbiArPSAxCgkJCQllbmQKCQkJZW5kCgkJZW5kCgkJc2NydWJGb2xkZXIoV29ya3NwYWNlOkZpbmRGaXJzdENoaWxkKExvY2FsUGxheWVyLk5hbWUg" ..
+"Li4gIlNwYXduZWRJblRveXMiKSkKCQlsb2NhbCB0cCA9IGdldFRhcmdldFBsYXllcigpCgkJaWYgdHAgdGhlbgoJCQlzY3J1YkZvbGRlcihXb3Jrc3BhY2U6" ..
+"RmluZEZpcnN0Q2hpbGQodHAuTmFtZSAuLiAiU3Bhd25lZEluVG95cyIpKQoJCQlpZiB0cC5DaGFyYWN0ZXIgdGhlbgoJCQkJZm9yIF8sIGNoIGluIGlwYWly" ..
+"cyh0cC5DaGFyYWN0ZXI6R2V0Q2hpbGRyZW4oKSkgZG8KCQkJCQlpZiBjaDpJc0EoIlRvb2wiKSBvciBjaDpJc0EoIk1vZGVsIikgdGhlbgoJCQkJCQlsb2Nh" ..
+"bCBzZWF0ID0gY2g6RmluZEZpcnN0Q2hpbGRXaGljaElzQSgiVmVoaWNsZVNlYXQiLCB0cnVlKSBvciBjaDpGaW5kRmlyc3RDaGlsZFdoaWNoSXNBKCJTZWF0" ..
+"IiwgdHJ1ZSkKCQkJCQkJaWYgc2VhdCB0aGVuIHBjYWxsKGZ1bmN0aW9uKCkgY2g6RGVzdHJveSgpIGVuZCkgbiArPSAxIGVuZAoJCQkJCWVuZAoJCQkJZW5k" ..
+"CgkJCWVuZAoJCWVuZAoJCWxvY2FsIGNoYXIgPSBMb2NhbFBsYXllci5DaGFyYWN0ZXIKCQlpZiBjaGFyIHRoZW4KCQkJZm9yIF8sIGQgaW4gaXBhaXJzKGNo" ..
+"YXI6R2V0RGVzY2VuZGFudHMoKSkgZG8KCQkJCWlmIGQ6SXNBKCJCb2R5VmVsb2NpdHkiKSBvciBkOklzQSgiQm9keVBvc2l0aW9uIikgb3IgZDpJc0EoIkJv" ..
+"ZHlBbmd1bGFyVmVsb2NpdHkiKSBvciBkOklzQSgiQWxpZ25Qb3NpdGlvbiIpIG9yIGQ6SXNBKCJBbGlnbk9yaWVudGF0aW9uIikgdGhlbgoJCQkJCWxvY2Fs" ..
+"IG5tID0gc3RyaW5nLmxvd2VyKGQuTmFtZSkKCQkJCQlpZiBubTpmaW5kKCJndWNjaSIpIG9yIG5tOmZpbmQoImNvbnRyb2wiKSBvciBubTpmaW5kKCJhbnRp" ..
+"IikgdGhlbgoJCQkJCQlwY2FsbChmdW5jdGlvbigpIGQ6RGVzdHJveSgpIGVuZCkKCQkJCQkJbiArPSAxCgkJCQkJZW5kCgkJCQllbmQKCQkJZW5kCgkJZW5k" ..
+"CgkJbm90aWZ5KCJGaXhlZCBHdWNjaTogIiAuLiB0b3N0cmluZyhuKSkKCQlyZXR1cm4gbgoJZW5kCgoJLS0gS2lja+WvvuetluOBruOBj+OBo+OBpOOBjeOC" ..
+"kua2iOOBmQoJbG9jYWwgZnVuY3Rpb24gcmVtb3ZlQW50aUtpY2tTdGlja3koKQoJCWxvY2FsIG4gPSAwCgkJbG9jYWwgZm9sZGVyID0gV29ya3NwYWNlOkZp" ..
+"bmRGaXJzdENoaWxkKExvY2FsUGxheWVyLk5hbWUgLi4gIlNwYXduZWRJblRveXMiKQoJCWlmIGZvbGRlciB0aGVuCgkJCWZvciBfLCBtIGluIGlwYWlycyhm" ..
+"b2xkZXI6R2V0Q2hpbGRyZW4oKSkgZG8KCQkJCWxvY2FsIG5tID0gc3RyaW5nLmxvd2VyKG0uTmFtZSkKCQkJCWlmIG5tOmZpbmQoInNodXJpa2VuIikgb3Ig" ..
+"bm06ZmluZCgibmluamEiKSBvciBubTpmaW5kKCJzdGlja3kiKSBvciBubTpmaW5kKCJzdGFyIikgdGhlbgoJCQkJCWRlc3Ryb3lUb3lNb2RlbChtKQoJCQkJ" ..
+"CW4gKz0gMQoJCQkJZW5kCgkJCWVuZAoJCWVuZAoJCWxvY2FsIGNoYXIgPSBMb2NhbFBsYXllci5DaGFyYWN0ZXIKCQlpZiBjaGFyIHRoZW4KCQkJZm9yIF8s" ..
+"IGQgaW4gaXBhaXJzKGNoYXI6R2V0RGVzY2VuZGFudHMoKSkgZG8KCQkJCWlmIGQ6SXNBKCJXZWxkIikgb3IgZDpJc0EoIldlbGRDb25zdHJhaW50Iikgb3Ig" ..
+"ZDpJc0EoIlJvcGVDb25zdHJhaW50IikgdGhlbgoJCQkJCWxvY2FsIG5tID0gc3RyaW5nLmxvd2VyKGQuTmFtZSkKCQkJCQlpZiBubTpmaW5kKCJzdGlja3ki" ..
+"KSBvciBubTpmaW5kKCJncmFiIikgdGhlbgoJCQkJCQlwY2FsbChmdW5jdGlvbigpIGQ6RGVzdHJveSgpIGVuZCkKCQkJCQkJbiArPSAxCgkJCQkJZW5kCgkJ" ..
+"CQllbmQKCQkJZW5kCgkJZW5kCgkJbm90aWZ5KCJSZW1vdmVkIGFudGkta2ljayBzdGlja3k6ICIgLi4gdG9zdHJpbmcobikpCgllbmQKCgktLSDnm7jmiYvj" ..
+"ga5SZW1vdmUgSGVsZCBUb29scwoJbG9jYWwgZnVuY3Rpb24gcmVtb3ZlSGVsZFRvb2xzVGFyZ2V0KCkKCQlsb2NhbCB0cCA9IGdldFRhcmdldFBsYXllcigp" ..
+"CgkJaWYgbm90IHRwIHRoZW4gbm90aWZ5KCJObyB0YXJnZXQiKSByZXR1cm4gZW5kCgkJbG9jYWwgbiA9IDAKCQlpZiB0cC5DaGFyYWN0ZXIgdGhlbgoJCQlm" ..
+"b3IgXywgdCBpbiBpcGFpcnModHAuQ2hhcmFjdGVyOkdldENoaWxkcmVuKCkpIGRvCgkJCQlpZiB0OklzQSgiVG9vbCIpIHRoZW4gcGNhbGwoZnVuY3Rpb24o" ..
+"KSB0OkRlc3Ryb3koKSBlbmQpIG4gKz0gMSBlbmQKCQkJZW5kCgkJZW5kCgkJbG9jYWwgYnAgPSB0cDpGaW5kRmlyc3RDaGlsZCgiQmFja3BhY2siKQoJCWlm" ..
+"IGJwIHRoZW4KCQkJZm9yIF8sIHQgaW4gaXBhaXJzKGJwOkdldENoaWxkcmVuKCkpIGRvCgkJCQlpZiB0OklzQSgiVG9vbCIpIHRoZW4gcGNhbGwoZnVuY3Rp" ..
+"b24oKSB0OkRlc3Ryb3koKSBlbmQpIG4gKz0gMSBlbmQKCQkJZW5kCgkJZW5kCgkJbm90aWZ5KCJSZW1vdmVkIGhlbGQgdG9vbHM6ICIgLi4gdG9zdHJpbmco" ..
+"bikpCgllbmQKCgktLSDnrrHjgpLkvZzjgovvvIhMb3R1c+OBqOWQjOOBmDTjgaTjga7nrrHvvIkKCWxvY2FsIFRhcmdldEJveCA9IFRhcmdldFRhYjpBZGRM" ..
+"ZWZ0R3JvdXBib3goIlRhcmdldCIsICJjcm9zc2hhaXIiKQoJbG9jYWwgQXBwbHlCb3ggPSBUYXJnZXRUYWI6QWRkTGVmdEdyb3VwYm94KCJBcHBseSIsICJw" ..
+"bGF5IikKCWxvY2FsIE1ldGhvZEJveCA9IFRhcmdldFRhYjpBZGRSaWdodEdyb3VwYm94KCJNZXRob2QgU2V0dGluZ3MiLCAic2V0dGluZ3MtMiIpCglsb2Nh" ..
+"bCBHdWNjaUJveCA9IFRhcmdldFRhYjpBZGRSaWdodEdyb3VwYm94KCJHdWNjaSAvIFRvb2xzIiwgInNoaWVsZCIpCgoJLS0gU2VsZWN0IFRhcmdldAoJbG9j" ..
+"YWwgdGFyZ2V0REQgPSBzYWZlKGZ1bmN0aW9uKCkKCQlyZXR1cm4gVGFyZ2V0Qm94OkFkZERyb3Bkb3duKCJHYWxheHlMb3R1c1RhcmdldFBsYXllciIsIHsK" ..
+"CQkJVGV4dCA9ICJTZWxlY3QgVGFyZ2V0IiwKCQkJVmFsdWVzID0gR2V0UGxheWVyTGlzdERpc3BsYXkoKSwKCQkJRGVmYXVsdCA9IDEsCgkJCUNhbGxiYWNr" ..
+"ID0gZnVuY3Rpb24oVmFsdWUpCgkJCQlsb2NhbCB1ID0gRXh0cmFjdFVzZXJuYW1lKFZhbHVlKQoJCQkJaWYgdSB0aGVuCgkJCQkJQ0ZHLnNlbGVjdGVkVGFy" ..
+"Z2V0UGxheWVyID0gdQoJCQkJCUNGRy5raWNrVGFyZ2V0TmFtZSA9IHUKCQkJCWVuZAoJCQllbmQsCgkJfSkKCWVuZCkKCXNldHVwQXV0b1JlZnJlc2godGFy" ..
+"Z2V0REQpCgktLSDmnIDliJ3jga7nm7jmiYvjgpLoh6rli5XjgafpgbjjgpPjgafjgYrjgY8KCWxvY2FsIGZpcnN0VXNlciA9IEV4dHJhY3RVc2VybmFtZShH" ..
+"ZXRQbGF5ZXJMaXN0RGlzcGxheSgpWzFdKQoJaWYgZmlyc3RVc2VyIHRoZW4KCQlDRkcuc2VsZWN0ZWRUYXJnZXRQbGF5ZXIgPSBmaXJzdFVzZXIKCQlDRkcu" ..
+"a2lja1RhcmdldE5hbWUgPSBmaXJzdFVzZXIKCWVuZAoJc2FmZShmdW5jdGlvbigpCgkJcmV0dXJuIFRhcmdldEJveDpBZGRCdXR0b24oewoJCQlUZXh0ID0g" ..
+"IlJlZnJlc2ggUGxheWVycyIsCgkJCUZ1bmMgPSBmdW5jdGlvbigpCgkJCQlwY2FsbChmdW5jdGlvbigpIHRhcmdldEREOlNldFZhbHVlcyhHZXRQbGF5ZXJM" ..
+"aXN0RGlzcGxheSgpKSBlbmQpCgkJCWVuZCwKCQl9KQoJZW5kKQoKCS0tIE1ldGhvZHPjgpLjgYjjgonjgbbvvIjkuK3ouqvjga7lkI3liY3jga9Mb3R1c+OB" ..
+"ruOBvuOBvu+8iQoJbG9jYWwgbWV0aG9kTmFtZXMgPSB7CgkJWyJLaWNrIl0gPSAiS2ljayIsCgkJWyJLaWxsIl0gPSAiS2lsbCIsCgkJWyJWb2lkIl0gPSAi" ..
+"Vm9pZCIsCgkJWyJSZW1vdmUgR3VjY2kiXSA9ICJSZW1vdmUgR3VjY2kiLAoJCVsiUmVtb3ZlIEFudGktS2ljayBTdGlja3kiXSA9ICJSZW1vdmUgQW50aS1L" ..
+"aWNrIFN0aWNreSIsCgkJWyJSZW1vdmUgSGVsZCBUb29scyJdID0gIlJlbW92ZSBIZWxkIFRvb2xzIiwKCQlbIkJyZWFrIFBsYXllciJdID0gIkJyZWFrIFBs" ..
+"YXllciIsCgl9Cglsb2NhbCBtZXRob2RzID0geyBLaWNrID0gdHJ1ZSB9CglzYWZlKGZ1bmN0aW9uKCkKCQlyZXR1cm4gTWV0aG9kQm94OkFkZERyb3Bkb3du" ..
+"KCJHYWxheHlMb3R1c1RhcmdldE1ldGhvZHMiLCB7CgkJCVRleHQgPSAiTWV0aG9kcyIsCgkJCVZhbHVlcyA9IHsgIktpY2siLCAiS2lsbCIsICJWb2lkIiwg" ..
+"IlJlbW92ZSBHdWNjaSIsICJSZW1vdmUgQW50aS1LaWNrIFN0aWNreSIsICJSZW1vdmUgSGVsZCBUb29scyIsICJCcmVhayBQbGF5ZXIiIH0sCgkJCU11bHRp" ..
+"ID0gdHJ1ZSwKCQkJRGVmYXVsdCA9IHsgWyJLaWNrIl0gPSB0cnVlIH0sCgkJCUNhbGxiYWNrID0gZnVuY3Rpb24odmFsKQoJCQkJbWV0aG9kcyA9IHsKCQkJ" ..
+"CQlLaWNrID0gZmFsc2UsIEtpbGwgPSBmYWxzZSwgVm9pZCA9IGZhbHNlLAoJCQkJCVsiUmVtb3ZlIEd1Y2NpIl0gPSBmYWxzZSwKCQkJCQlbIlJlbW92ZSBB" ..
+"bnRpLUtpY2sgU3RpY2t5Il0gPSBmYWxzZSwKCQkJCQlbIlJlbW92ZSBIZWxkIFRvb2xzIl0gPSBmYWxzZSwKCQkJCQlbIkJyZWFrIFBsYXllciJdID0gZmFs" ..
+"c2UsCgkJCQl9CgkJCQlpZiB0eXBlb2YodmFsKSA9PSAidGFibGUiIHRoZW4KCQkJCQlmb3IgaywgdiBpbiBwYWlycyh2YWwpIGRvCgkJCQkJCWxvY2FsIGpw" ..
+"ID0gbmlsCgkJCQkJCWlmIHR5cGVvZihrKSA9PSAic3RyaW5nIiBhbmQgdiA9PSB0cnVlIHRoZW4ganAgPSBrCgkJCQkJCWVsc2VpZiB0eXBlb2YodikgPT0g" ..
+"InN0cmluZyIgdGhlbiBqcCA9IHYgZW5kCgkJCQkJCWlmIGpwIGFuZCBtZXRob2ROYW1lc1tqcF0gdGhlbiBtZXRob2RzW21ldGhvZE5hbWVzW2pwXV0gPSB0" ..
+"cnVlIGVuZAoJCQkJCWVuZAoJCQkJZW5kCgkJCWVuZCwKCQl9KQoJZW5kKQoJc2FmZShmdW5jdGlvbigpCgkJcmV0dXJuIE1ldGhvZEJveDpBZGRTbGlkZXIo" ..
+"IkdhbGF4eUxvdHVzVGFyZ2V0S2lja0hlaWdodCIsIHsKCQkJVGV4dCA9ICJLaWNrIEhlaWdodCIsIERlZmF1bHQgPSBDRkcua2lja0hlaWdodCBvciAxNSwg" ..
+"TWluID0gMCwgTWF4ID0gMjgsIFJvdW5kaW5nID0gMCwKCQkJQ2FsbGJhY2sgPSBmdW5jdGlvbih2KSBDRkcua2lja0hlaWdodCA9IHYgZW5kLAoJCX0pCgll" ..
+"bmQpCglzYWZlKGZ1bmN0aW9uKCkKCQlyZXR1cm4gTWV0aG9kQm94OkFkZFRvZ2dsZSgiR2FsYXh5TG90dXNUYXJnZXRLaWNrTGFnIiwgewoJCQlUZXh0ID0g" ..
+"IktpY2sgTGFnIiwgRGVmYXVsdCA9IENGRy5raWNrTGFnRW5hYmxlZCB+PSBmYWxzZSwKCQkJQ2FsbGJhY2sgPSBmdW5jdGlvbih2KSBDRkcua2lja0xhZ0Vu" ..
+"YWJsZWQgPSB2IGVuZCwKCQl9KQoJZW5kKQoJc2FmZShmdW5jdGlvbigpCgkJcmV0dXJuIE1ldGhvZEJveDpBZGRUb2dnbGUoIkdhbGF4eUxvdHVzVGFyZ2V0" ..
+"SW5mUmFnZG9sbCIsIHsKCQkJVGV4dCA9ICJCcmVhaz8gW0luZmluaXRlIFJhZ2RvbGxdIiwgRGVmYXVsdCA9IGZhbHNlLAoJCQlDYWxsYmFjayA9IGZ1bmN0" ..
+"aW9uKHYpIENGRy5fcmVzb0luZlJhZ2RvbGwgPSB2IGVuZCwKCQl9KQoJZW5kKQoKCS0tIOmBuOOCk+OBoE1ldGhvZHPjgpJBcHBseeOBmeOCiwoJbG9jYWwg" ..
+"ZnVuY3Rpb24gYXBwbHlNZXRob2RzKCkKCQlsb2NhbCB0cCA9IGdldFRhcmdldFBsYXllcigpCgkJaWYgbm90IHRwIHRoZW4gbm90aWZ5KCJTZWxlY3QgYSB0" ..
+"YXJnZXQgZmlyc3QiKSByZXR1cm4gZW5kCgkJaWYgbWV0aG9kcy5LaWNrIHRoZW4gdGFyZ2V0S2ljayh0cCwgbG9vcE9uKSBlbmQKCQlpZiBtZXRob2RzLktp" ..
+"bGwgdGhlbiB0YXJnZXRLaWxsKHRwKSBlbmQKCQlpZiBtZXRob2RzLlZvaWQgdGhlbiB0YXJnZXRWb2lkKHRwKSBlbmQKCQlpZiBtZXRob2RzWyJSZW1vdmUg" ..
+"R3VjY2kiXSB0aGVuIGZpeEd1Y2NpUmVtb3ZlcigpIGVuZAoJCWlmIG1ldGhvZHNbIlJlbW92ZSBBbnRpLUtpY2sgU3RpY2t5Il0gdGhlbiByZW1vdmVBbnRp" ..
+"S2lja1N0aWNreSgpIGVuZAoJCWlmIG1ldGhvZHNbIlJlbW92ZSBIZWxkIFRvb2xzIl0gdGhlbiByZW1vdmVIZWxkVG9vbHNUYXJnZXQoKSBlbmQKCQlpZiBt" ..
+"ZXRob2RzWyJCcmVhayBQbGF5ZXIiXSBvciBDRkcuX3Jlc29JbmZSYWdkb2xsIHRoZW4KCQkJYnJlYWtQbGF5ZXJJbmZSYWdkb2xsKHRwKQoJCWVuZAoJCWlm" ..
+"IG5vdCBsb29wT24gdGhlbiBub3RpZnkoIkFwcGxpZWQiKSBlbmQKCWVuZAoKCWxvY2FsIGxvb3BUaCA9IG5pbAoJc2FmZShmdW5jdGlvbigpCgkJcmV0dXJu" ..
+"IEFwcGx5Qm94OkFkZFRvZ2dsZSgiR2FsYXh5TG90dXNUYXJnZXRMb29wQXBwbHkiLCB7CgkJCVRleHQgPSAiTG9vcCBBcHBseSIsIERlZmF1bHQgPSBmYWxz" ..
+"ZSwKCQkJQ2FsbGJhY2sgPSBmdW5jdGlvbih2KQoJCQkJbG9vcE9uID0gdgoJCQkJaWYgbG9vcFRoIHRoZW4gcGNhbGwodGFzay5jYW5jZWwsIGxvb3BUaCkg" ..
+"bG9vcFRoID0gbmlsIGVuZAoJCQkJaWYgbm90IHYgdGhlbgoJCQkJCXN0b3BLaWNrKCkKCQkJCQlyZXR1cm4KCQkJCWVuZAoJCQkJbG9vcFRoID0gdGFzay5z" ..
+"cGF3bihmdW5jdGlvbigpCgkJCQkJd2hpbGUgbG9vcE9uIGRvCgkJCQkJCWFwcGx5TWV0aG9kcygpCgkJCQkJCXRhc2sud2FpdCgwLjQpCgkJCQkJZW5kCgkJ" ..
+"CQllbmQpCgkJCWVuZCwKCQl9KQoJZW5kKQoJc2FmZShmdW5jdGlvbigpIHJldHVybiBBcHBseUJveDpBZGRCdXR0b24oeyBUZXh0ID0gIkFwcGx5IE9uY2Ui" ..
+"LCBGdW5jID0gYXBwbHlNZXRob2RzIH0pIGVuZCkKCXNhZmUoZnVuY3Rpb24oKQoJCXJldHVybiBBcHBseUJveDpBZGRCdXR0b24oewoJCQlUZXh0ID0gIlRQ" ..
+"IHRvIFZvaWQgUGxhdGZvcm0iLAoJCQlGdW5jID0gZnVuY3Rpb24oKQoJCQkJbG9jYWwgXywgaHJwID0gZ2V0Q2hhckluZm8oKQoJCQkJaWYgaHJwIHRoZW4g" ..
+"cGNhbGwoZnVuY3Rpb24oKSBocnAuQ0ZyYW1lID0gQ0ZyYW1lLm5ldygwLCA1MDAwLCAwKSBlbmQpIGVuZAoJCQkJbm90aWZ5KCJUZWxlcG9ydGVkIHRvIHRo" ..
+"ZSB2b2lkIHBsYXRmb3JtIikKCQkJZW5kLAoJCX0pCgllbmQpCgoJc2FmZShmdW5jdGlvbigpIHJldHVybiBHdWNjaUJveDpBZGRCdXR0b24oeyBUZXh0ID0g" ..
+"IkZpeCBHdWNjaSIsIEZ1bmMgPSBmaXhHdWNjaVJlbW92ZXIgfSkgZW5kKQoJc2FmZShmdW5jdGlvbigpIHJldHVybiBHdWNjaUJveDpBZGRCdXR0b24oeyBU" ..
+"ZXh0ID0gIlJlbW92ZSBBbnRpLUtpY2sgW1N0aWNreV0iLCBGdW5jID0gcmVtb3ZlQW50aUtpY2tTdGlja3kgfSkgZW5kKQoJc2FmZShmdW5jdGlvbigpIHJl" ..
+"dHVybiBHdWNjaUJveDpBZGRCdXR0b24oeyBUZXh0ID0gIlJlbW92ZSBIZWxkIFRvb2xzIiwgRnVuYyA9IHJlbW92ZUhlbGRUb29sc1RhcmdldCB9KSBlbmQp" ..
+"CglzYWZlKGZ1bmN0aW9uKCkgcmV0dXJuIEd1Y2NpQm94OkFkZEJ1dHRvbih7IFRleHQgPSAiRGVsZXRlIFNlYXRhYmxlcyIsIEZ1bmMgPSBkZWxldGVTZWF0" ..
+"YWJsZXMgfSkgZW5kKQoJc2FmZShmdW5jdGlvbigpCgkJcmV0dXJuIEd1Y2NpQm94OkFkZEJ1dHRvbih7CgkJCVRleHQgPSAiQnJlYWsgW0luZmluaXRlIFJh" ..
+"Z2RvbGxdIiwKCQkJRnVuYyA9IGZ1bmN0aW9uKCkgYnJlYWtQbGF5ZXJJbmZSYWdkb2xsKCkgZW5kLAoJCX0pCgllbmQpCmVuZAoKCi0tIEFpbeOBruapn+iD" ..
+"ve+8iEFpbeOCv+ODluOBi+OCieaMgeOBo+OBpuOBjeOBn+OCiO+8iQpkbwoJbG9jYWwgUGxheWVycyA9IGdhbWU6R2V0U2VydmljZSgiUGxheWVycyIpCgls" ..
+"b2NhbCBSdW5TZXJ2aWNlID0gZ2FtZTpHZXRTZXJ2aWNlKCJSdW5TZXJ2aWNlIikKCWxvY2FsIFVzZXJJbnB1dFNlcnZpY2UgPSBnYW1lOkdldFNlcnZpY2Uo" ..
+"IlVzZXJJbnB1dFNlcnZpY2UiKQoJbG9jYWwgTG9jYWxQbGF5ZXIgPSBQbGF5ZXJzLkxvY2FsUGxheWVyCglsb2NhbCBzdGF0ZSA9IHsKCQlUcmlnZ2VyID0g" ..
+"ZmFsc2UsIFRyaWdnZXJEZWxheSA9IDAsIFRyaWdnZXJSYW5nZSA9IDYwLCBMYXN0VHJpZ2dlciA9IDAsCgkJU2lsZW50ID0gZmFsc2UsIFNpbGVudERpc3Rh" ..
+"bmNlID0gNjAsCgkJQWltYm90ID0gZmFsc2UsIEFpbUZPViA9IDEyMCwgQWltUGFydCA9ICJIZWFkIiwgQWltTW9kZSA9ICJXaGlsZSBSaWdodCBDbGljayIs" ..
+"IFNtb290aCA9IDUsCgkJTWFyayA9IGZhbHNlLCBSYWluYm93ID0gZmFsc2UsIFBhbGxldCA9IGZhbHNlLCBQYWxsZXRTcGVlZCA9IDQwLAoJfQoJbG9jYWwg" ..
+"Y29ubnMgPSB7fQoJbG9jYWwgZnVuY3Rpb24gc2FmZShmbikgbG9jYWwgb2ssIHIgPSBwY2FsbChmbikgaWYgb2sgdGhlbiByZXR1cm4gciBlbmQgZW5kCgls" ..
+"b2NhbCBmdW5jdGlvbiBkaXNjb25uZWN0KG5hbWUpCgkJaWYgY29ubnNbbmFtZV0gdGhlbiBwY2FsbChmdW5jdGlvbigpIGNvbm5zW25hbWVdOkRpc2Nvbm5l" ..
+"Y3QoKSBlbmQpIGNvbm5zW25hbWVdID0gbmlsIGVuZAoJZW5kCglsb2NhbCBmdW5jdGlvbiBjaGFyKCkgcmV0dXJuIExvY2FsUGxheWVyLkNoYXJhY3RlciBl" ..
+"bmQKCWxvY2FsIGZ1bmN0aW9uIHJvb3QoKQoJCWxvY2FsIGMgPSBjaGFyKCkgcmV0dXJuIGMgYW5kIGM6RmluZEZpcnN0Q2hpbGQoIkh1bWFub2lkUm9vdFBh" ..
+"cnQiKQoJZW5kCgktLSDkuIDnlarov5HjgYTnm7jmiYvjgpLmjqLjgZkKCWxvY2FsIGZ1bmN0aW9uIG5lYXJlc3QobWF4RGlzdCwgZm92KQoJCWxvY2FsIGNh" ..
+"bSA9IHdvcmtzcGFjZS5DdXJyZW50Q2FtZXJhCgkJbG9jYWwgciA9IHJvb3QoKQoJCWlmIG5vdCBjYW0gb3Igbm90IHIgdGhlbiByZXR1cm4gbmlsLCBuaWwg" ..
+"ZW5kCgkJbG9jYWwgYmVzdCwgYmVzdFBhcnQsIGJlc3RTY29yZSA9IG5pbCwgbmlsLCBtYXRoLmh1Z2UKCQlmb3IgXywgcGxyIGluIGlwYWlycyhQbGF5ZXJz" ..
+"OkdldFBsYXllcnMoKSkgZG8KCQkJaWYgcGxyIH49IExvY2FsUGxheWVyIGFuZCBwbHIuQ2hhcmFjdGVyIHRoZW4KCQkJCWxvY2FsIGh1bSA9IHBsci5DaGFy" ..
+"YWN0ZXI6RmluZEZpcnN0Q2hpbGRPZkNsYXNzKCJIdW1hbm9pZCIpCgkJCQlsb2NhbCBwYXJ0ID0gcGxyLkNoYXJhY3RlcjpGaW5kRmlyc3RDaGlsZChzdGF0" ..
+"ZS5BaW1QYXJ0KSBvciBwbHIuQ2hhcmFjdGVyOkZpbmRGaXJzdENoaWxkKCJIdW1hbm9pZFJvb3RQYXJ0IikKCQkJCWlmIGh1bSBhbmQgaHVtLkhlYWx0aCA+" ..
+"IDAgYW5kIHBhcnQgdGhlbgoJCQkJCWxvY2FsIGRpc3QgPSAocGFydC5Qb3NpdGlvbiAtIHIuUG9zaXRpb24pLk1hZ25pdHVkZQoJCQkJCWlmIGRpc3QgPD0g" ..
+"bWF4RGlzdCB0aGVuCgkJCQkJCWxvY2FsIHNjb3JlID0gZGlzdAoJCQkJCQlpZiBmb3YgdGhlbgoJCQkJCQkJbG9jYWwgc3AsIG9uU2NyZWVuID0gY2FtOldv" ..
+"cmxkVG9WaWV3cG9ydFBvaW50KHBhcnQuUG9zaXRpb24pCgkJCQkJCQlpZiBub3Qgb25TY3JlZW4gdGhlbiBzY29yZSA9IG1hdGguaHVnZQoJCQkJCQkJZWxz" ..
+"ZQoJCQkJCQkJCWxvY2FsIGNlbnRlciA9IGNhbS5WaWV3cG9ydFNpemUgLyAyCgkJCQkJCQkJbG9jYWwgZCA9IChWZWN0b3IyLm5ldyhzcC5YLCBzcC5ZKSAt" ..
+"IGNlbnRlcikuTWFnbml0dWRlCgkJCQkJCQkJaWYgZCA+IGZvdiB0aGVuIHNjb3JlID0gbWF0aC5odWdlIGVsc2Ugc2NvcmUgPSBkIGVuZAoJCQkJCQkJZW5k" ..
+"CgkJCQkJCWVuZAoJCQkJCQlpZiBzY29yZSA8IGJlc3RTY29yZSB0aGVuIGJlc3QsIGJlc3RQYXJ0LCBiZXN0U2NvcmUgPSBwbHIsIHBhcnQsIHNjb3JlIGVu" ..
+"ZAoJCQkJCWVuZAoJCQkJZW5kCgkJCWVuZAoJCWVuZAoJCXJldHVybiBiZXN0LCBiZXN0UGFydAoJZW5kCgoJbG9jYWwgVHJpZ2dlckJveCA9IEFpbVRhYjpB" ..
+"ZGRMZWZ0R3JvdXBib3goIlRyaWdnZXJib3QiLCAibW91c2UiKQoJbG9jYWwgU2lsZW50Qm94ID0gQWltVGFiOkFkZFJpZ2h0R3JvdXBib3goIlNpbGVudCBB" ..
+"aW0iLCAiY3Jvc3NoYWlyIikKCWxvY2FsIEFpbWJvdEJveCA9IEFpbVRhYjpBZGRMZWZ0R3JvdXBib3goIkFpbWJvdCIsICJ0YXJnZXQiKQoJbG9jYWwgTWFy" ..
+"a0JveCA9IEFpbVRhYjpBZGRSaWdodEdyb3VwYm94KCJUYXJnZXQgSGlnaGxpZ2h0IiwgImV5ZSIpCglsb2NhbCBQYWxsZXRCb3ggPSBBaW1UYWI6QWRkTGVm" ..
+"dEdyb3VwYm94KCJQYWxsZXQgTW92ZW1lbnQiLCAicGFja2FnZSIpCgoJLS0gVHJpZ2dlcmJvdO+8mueFp+a6luOBjOebuOaJi+OBq+WQiOOBo+OBn+OCieiH" ..
+"quWLleOBp+OCr+ODquODg+OCrwoJc2FmZShmdW5jdGlvbigpIHJldHVybiBUcmlnZ2VyQm94OkFkZFRvZ2dsZSgiR2FsYXh5QWltVHJpZ2dlciIsIHsKCQlU" ..
+"ZXh0ID0gIlRyaWdnZXJib3QiLCBEZWZhdWx0ID0gZmFsc2UsCgkJQ2FsbGJhY2sgPSBmdW5jdGlvbihvbikKCQkJc3RhdGUuVHJpZ2dlciA9IG9uCgkJCWRp" ..
+"c2Nvbm5lY3QoIlRyaWdnZXIiKQoJCQlpZiBvbiB0aGVuCgkJCQljb25ucy5UcmlnZ2VyID0gUnVuU2VydmljZS5SZW5kZXJTdGVwcGVkOkNvbm5lY3QoZnVu" ..
+"Y3Rpb24oKQoJCQkJCWlmIHRpY2soKSAtIHN0YXRlLkxhc3RUcmlnZ2VyIDwgc3RhdGUuVHJpZ2dlckRlbGF5IHRoZW4gcmV0dXJuIGVuZAoJCQkJCWxvY2Fs" ..
+"IGNhbSA9IHdvcmtzcGFjZS5DdXJyZW50Q2FtZXJhCgkJCQkJbG9jYWwgYyA9IGNoYXIoKQoJCQkJCWlmIG5vdCBjYW0gb3Igbm90IGMgdGhlbiByZXR1cm4g" ..
+"ZW5kCgkJCQkJaWYgd29ya3NwYWNlOkZpbmRGaXJzdENoaWxkKCJHcmFiUGFydHMiKSB0aGVuIHJldHVybiBlbmQKCQkJCQlsb2NhbCBwYXJhbXMgPSBSYXlj" ..
+"YXN0UGFyYW1zLm5ldygpCgkJCQkJcGFyYW1zLkZpbHRlclR5cGUgPSBFbnVtLlJheWNhc3RGaWx0ZXJUeXBlLkV4Y2x1ZGUKCQkJCQlwYXJhbXMuRmlsdGVy" ..
+"RGVzY2VuZGFudHNJbnN0YW5jZXMgPSB7IGMgfQoJCQkJCWxvY2FsIGhpdCA9IHdvcmtzcGFjZTpSYXljYXN0KGNhbS5DRnJhbWUuUG9zaXRpb24sIGNhbS5D" ..
+"RnJhbWUuTG9va1ZlY3RvciAqIHN0YXRlLlRyaWdnZXJSYW5nZSwgcGFyYW1zKQoJCQkJCWlmIG5vdCBoaXQgdGhlbiByZXR1cm4gZW5kCgkJCQkJbG9jYWwg" ..
+"bW9kZWwgPSBoaXQuSW5zdGFuY2U6RmluZEZpcnN0QW5jZXN0b3JPZkNsYXNzKCJNb2RlbCIpCgkJCQkJaWYgbm90IG1vZGVsIG9yIG1vZGVsID09IGMgdGhl" ..
+"biByZXR1cm4gZW5kCgkJCQkJbG9jYWwgaHVtID0gbW9kZWw6RmluZEZpcnN0Q2hpbGRPZkNsYXNzKCJIdW1hbm9pZCIpCgkJCQkJaWYgaHVtIGFuZCBodW0u" ..
+"SGVhbHRoID4gMCBhbmQgUGxheWVyczpHZXRQbGF5ZXJGcm9tQ2hhcmFjdGVyKG1vZGVsKSB0aGVuCgkJCQkJCXN0YXRlLkxhc3RUcmlnZ2VyID0gdGljaygp" ..
+"CgkJCQkJCXBjYWxsKGZ1bmN0aW9uKCkgbW91c2UxcHJlc3MoKSBlbmQpCgkJCQkJCXBjYWxsKGZ1bmN0aW9uKCkgbW91c2UxcmVsZWFzZSgpIGVuZCkKCQkJ" ..
+"CQllbmQKCQkJCWVuZCkKCQkJZW5kCgkJZW5kLAoJfSkgZW5kKQoJc2FmZShmdW5jdGlvbigpIHJldHVybiBUcmlnZ2VyQm94OkFkZFNsaWRlcigiR2FsYXh5" ..
+"QWltVHJpZ2dlckRlbGF5IiwgewoJCVRleHQgPSAiRGVsYXkiLCBEZWZhdWx0ID0gMCwgTWluID0gMCwgTWF4ID0gMTAwLCBSb3VuZGluZyA9IDAsCgkJQ2Fs" ..
+"bGJhY2sgPSBmdW5jdGlvbih2KSBzdGF0ZS5UcmlnZ2VyRGVsYXkgPSB2IC8gMTAwIGVuZCwKCX0pIGVuZCkKCXNhZmUoZnVuY3Rpb24oKSByZXR1cm4gVHJp" ..
+"Z2dlckJveDpBZGRTbGlkZXIoIkdhbGF4eUFpbVRyaWdnZXJSYW5nZSIsIHsKCQlUZXh0ID0gIlJhbmdlIiwgRGVmYXVsdCA9IDYwLCBNaW4gPSAxMCwgTWF4" ..
+"ID0gMjAwLCBSb3VuZGluZyA9IDAsCgkJQ2FsbGJhY2sgPSBmdW5jdGlvbih2KSBzdGF0ZS5UcmlnZ2VyUmFuZ2UgPSB2IGVuZCwKCX0pIGVuZCkKCgktLSBT" ..
+"aWxlbnQgQWlt77yI44GL44KT44Gf44KT54mI77yJ77ya44Kv44Oq44OD44Kv44GX44Gf556s6ZaT44Gr5LiA55Wq6L+R44GE55u45omL44G454Wn5rqW44KS" ..
+"5ZCI44KP44Gb44KLCglzYWZlKGZ1bmN0aW9uKCkgcmV0dXJuIFNpbGVudEJveDpBZGRUb2dnbGUoIkdhbGF4eUFpbVNpbGVudCIsIHsKCQlUZXh0ID0gIlNp" ..
+"bGVudCBBaW0iLCBEZWZhdWx0ID0gZmFsc2UsCgkJQ2FsbGJhY2sgPSBmdW5jdGlvbihvbikKCQkJc3RhdGUuU2lsZW50ID0gb24KCQkJZGlzY29ubmVjdCgi" ..
+"U2lsZW50IikKCQkJaWYgb24gdGhlbgoJCQkJY29ubnMuU2lsZW50ID0gVXNlcklucHV0U2VydmljZS5JbnB1dEJlZ2FuOkNvbm5lY3QoZnVuY3Rpb24oaW5w" ..
+"dXQsIHByb2Nlc3NlZCkKCQkJCQlpZiBwcm9jZXNzZWQgdGhlbiByZXR1cm4gZW5kCgkJCQkJaWYgaW5wdXQuVXNlcklucHV0VHlwZSB+PSBFbnVtLlVzZXJJ" ..
+"bnB1dFR5cGUuTW91c2VCdXR0b24xIHRoZW4gcmV0dXJuIGVuZAoJCQkJCWxvY2FsIF8sIHBhcnQgPSBuZWFyZXN0KHN0YXRlLlNpbGVudERpc3RhbmNlLCBu" ..
+"aWwpCgkJCQkJbG9jYWwgY2FtID0gd29ya3NwYWNlLkN1cnJlbnRDYW1lcmEKCQkJCQlpZiBwYXJ0IGFuZCBjYW0gdGhlbgoJCQkJCQljYW0uQ0ZyYW1lID0g" ..
+"Q0ZyYW1lLm5ldyhjYW0uQ0ZyYW1lLlBvc2l0aW9uLCBwYXJ0LlBvc2l0aW9uKQoJCQkJCWVuZAoJCQkJZW5kKQoJCQllbmQKCQllbmQsCgl9KSBlbmQpCglz" ..
+"YWZlKGZ1bmN0aW9uKCkgcmV0dXJuIFNpbGVudEJveDpBZGRTbGlkZXIoIkdhbGF4eUFpbVNpbGVudERpc3RhbmNlIiwgewoJCVRleHQgPSAiRGlzdGFuY2Ui" ..
+"LCBEZWZhdWx0ID0gNjAsIE1pbiA9IDEwLCBNYXggPSAyMDAsIFJvdW5kaW5nID0gMCwKCQlDYWxsYmFjayA9IGZ1bmN0aW9uKHYpIHN0YXRlLlNpbGVudERp" ..
+"c3RhbmNlID0gdiBlbmQsCgl9KSBlbmQpCglzYWZlKGZ1bmN0aW9uKCkgcmV0dXJuIFNpbGVudEJveDpBZGRMYWJlbCh7IFRleHQgPSAiQWltcyBhdCB0aGUg" ..
+"bmVhcmVzdCBwbGF5ZXIgd2hlbiB5b3UgY2xpY2siLCBEb2VzV3JhcCA9IHRydWUgfSkgZW5kKQoKCS0tIEFpbWJvdO+8muS4gOeVqui/keOBhOebuOaJi+OC" ..
+"kuOCq+ODoeODqeOBp+i/veOBhgoJc2FmZShmdW5jdGlvbigpIHJldHVybiBBaW1ib3RCb3g6QWRkVG9nZ2xlKCJHYWxheHlBaW1BaW1ib3QiLCB7CgkJVGV4" ..
+"dCA9ICJBaW1ib3QiLCBEZWZhdWx0ID0gZmFsc2UsCgkJQ2FsbGJhY2sgPSBmdW5jdGlvbihvbikKCQkJc3RhdGUuQWltYm90ID0gb24KCQkJZGlzY29ubmVj" ..
+"dCgiQWltYm90IikKCQkJaWYgb24gdGhlbgoJCQkJY29ubnMuQWltYm90ID0gUnVuU2VydmljZS5SZW5kZXJTdGVwcGVkOkNvbm5lY3QoZnVuY3Rpb24oKQoJ" ..
+"CQkJCWlmIHN0YXRlLkFpbU1vZGUgPT0gIldoaWxlIFJpZ2h0IENsaWNrIiBhbmQgbm90IFVzZXJJbnB1dFNlcnZpY2U6SXNNb3VzZUJ1dHRvblByZXNzZWQo" ..
+"RW51bS5Vc2VySW5wdXRUeXBlLk1vdXNlQnV0dG9uMikgdGhlbiByZXR1cm4gZW5kCgkJCQkJbG9jYWwgXywgcGFydCA9IG5lYXJlc3QoNTAwLCBzdGF0ZS5B" ..
+"aW1GT1YpCgkJCQkJbG9jYWwgY2FtID0gd29ya3NwYWNlLkN1cnJlbnRDYW1lcmEKCQkJCQlpZiBwYXJ0IGFuZCBjYW0gdGhlbgoJCQkJCQlsb2NhbCBnb2Fs" ..
+"ID0gQ0ZyYW1lLm5ldyhjYW0uQ0ZyYW1lLlBvc2l0aW9uLCBwYXJ0LlBvc2l0aW9uKQoJCQkJCQljYW0uQ0ZyYW1lID0gY2FtLkNGcmFtZTpMZXJwKGdvYWws" ..
+"IG1hdGguY2xhbXAoc3RhdGUuU21vb3RoIC8gMjAsIDAuMDUsIDEpKQoJCQkJCWVuZAoJCQkJZW5kKQoJCQllbmQKCQllbmQsCgl9KSBlbmQpCglzYWZlKGZ1" ..
+"bmN0aW9uKCkgcmV0dXJuIEFpbWJvdEJveDpBZGREcm9wZG93bigiR2FsYXh5QWltTW9kZSIsIHsKCQlUZXh0ID0gIk1vZGUiLCBWYWx1ZXMgPSB7ICJXaGls" ..
+"ZSBSaWdodCBDbGljayIsICJBbHdheXMiIH0sIERlZmF1bHQgPSAiV2hpbGUgUmlnaHQgQ2xpY2siLAoJCUNhbGxiYWNrID0gZnVuY3Rpb24odikgc3RhdGUu" ..
+"QWltTW9kZSA9IHYgZW5kLAoJfSkgZW5kKQoJc2FmZShmdW5jdGlvbigpIHJldHVybiBBaW1ib3RCb3g6QWRkRHJvcGRvd24oIkdhbGF4eUFpbVBhcnQiLCB7" ..
+"CgkJVGV4dCA9ICJBaW0gUGFydCIsIFZhbHVlcyA9IHsgIkhlYWQiLCAiQm9keSIgfSwgRGVmYXVsdCA9ICJIZWFkIiwKCQlDYWxsYmFjayA9IGZ1bmN0aW9u" ..
+"KHYpIHN0YXRlLkFpbVBhcnQgPSAodiA9PSAiSGVhZCIpIGFuZCAiSGVhZCIgb3IgIkh1bWFub2lkUm9vdFBhcnQiIGVuZCwKCX0pIGVuZCkKCXNhZmUoZnVu" ..
+"Y3Rpb24oKSByZXR1cm4gQWltYm90Qm94OkFkZFNsaWRlcigiR2FsYXh5QWltRk9WIiwgewoJCVRleHQgPSAiQWltIEZPViIsIERlZmF1bHQgPSAxMjAsIE1p" ..
+"biA9IDMwLCBNYXggPSA1MDAsIFJvdW5kaW5nID0gMCwKCQlDYWxsYmFjayA9IGZ1bmN0aW9uKHYpIHN0YXRlLkFpbUZPViA9IHYgZW5kLAoJfSkgZW5kKQoJ" ..
+"c2FmZShmdW5jdGlvbigpIHJldHVybiBBaW1ib3RCb3g6QWRkU2xpZGVyKCJHYWxheHlBaW1TbW9vdGgiLCB7CgkJVGV4dCA9ICJTbW9vdGhuZXNzIiwgRGVm" ..
+"YXVsdCA9IDUsIE1pbiA9IDEsIE1heCA9IDIwLCBSb3VuZGluZyA9IDAsCgkJQ2FsbGJhY2sgPSBmdW5jdGlvbih2KSBzdGF0ZS5TbW9vdGggPSB2IGVuZCwK" ..
+"CX0pIGVuZCkKCgktLSBUYXJnZXQgSGlnaGxpZ2h077ya5LiA55Wq6L+R44GE55u45omL44KS5YWJ44KJ44Gb44KLCglsb2NhbCBoaWdobGlnaHQgPSBuaWwK" ..
+"CXNhZmUoZnVuY3Rpb24oKSByZXR1cm4gTWFya0JveDpBZGRUb2dnbGUoIkdhbGF4eUFpbU1hcmsiLCB7CgkJVGV4dCA9ICJUYXJnZXQgSGlnaGxpZ2h0Iiwg" ..
+"RGVmYXVsdCA9IGZhbHNlLAoJCUNhbGxiYWNrID0gZnVuY3Rpb24ob24pCgkJCXN0YXRlLk1hcmsgPSBvbgoJCQlkaXNjb25uZWN0KCJNYXJrIikKCQkJaWYg" ..
+"aGlnaGxpZ2h0IHRoZW4gaGlnaGxpZ2h0OkRlc3Ryb3koKSBoaWdobGlnaHQgPSBuaWwgZW5kCgkJCWlmIG9uIHRoZW4KCQkJCWNvbm5zLk1hcmsgPSBSdW5T" ..
+"ZXJ2aWNlLkhlYXJ0YmVhdDpDb25uZWN0KGZ1bmN0aW9uKCkKCQkJCQlsb2NhbCBwbHIgPSBuZWFyZXN0KDUwMCwgbmlsKQoJCQkJCWlmIHBsciBhbmQgcGxy" ..
+"LkNoYXJhY3RlciB0aGVuCgkJCQkJCWlmIG5vdCBoaWdobGlnaHQgdGhlbgoJCQkJCQkJaGlnaGxpZ2h0ID0gSW5zdGFuY2UubmV3KCJIaWdobGlnaHQiKQoJ" ..
+"CQkJCQkJaGlnaGxpZ2h0LkZpbGxUcmFuc3BhcmVuY3kgPSAwLjUKCQkJCQkJCWhpZ2hsaWdodC5PdXRsaW5lVHJhbnNwYXJlbmN5ID0gMAoJCQkJCQllbmQK" ..
+"CQkJCQkJaGlnaGxpZ2h0LlBhcmVudCA9IHBsci5DaGFyYWN0ZXIKCQkJCQkJaWYgc3RhdGUuUmFpbmJvdyB0aGVuCgkJCQkJCQloaWdobGlnaHQuRmlsbENv" ..
+"bG9yID0gQ29sb3IzLmZyb21IU1YoKHRpY2soKSAlIDUpIC8gNSwgMSwgMSkKCQkJCQkJCWhpZ2hsaWdodC5PdXRsaW5lQ29sb3IgPSBoaWdobGlnaHQuRmls" ..
+"bENvbG9yCgkJCQkJCWVsc2UKCQkJCQkJCWhpZ2hsaWdodC5GaWxsQ29sb3IgPSBDb2xvcjMuZnJvbVJHQigyNTUsIDgwLCA4MCkKCQkJCQkJCWhpZ2hsaWdo" ..
+"dC5PdXRsaW5lQ29sb3IgPSBDb2xvcjMuZnJvbVJHQigyNTUsIDI1NSwgMjU1KQoJCQkJCQllbmQKCQkJCQllbHNlaWYgaGlnaGxpZ2h0IHRoZW4KCQkJCQkJ" ..
+"aGlnaGxpZ2h0LlBhcmVudCA9IG5pbAoJCQkJCWVuZAoJCQkJZW5kKQoJCQllbmQKCQllbmQsCgl9KSBlbmQpCglzYWZlKGZ1bmN0aW9uKCkgcmV0dXJuIE1h" ..
+"cmtCb3g6QWRkVG9nZ2xlKCJHYWxheHlBaW1SYWluYm93IiwgewoJCVRleHQgPSAiUmFpbmJvdyIsIERlZmF1bHQgPSBmYWxzZSwKCQlDYWxsYmFjayA9IGZ1" ..
+"bmN0aW9uKG9uKSBzdGF0ZS5SYWluYm93ID0gb24gZW5kLAoJfSkgZW5kKQoKCS0tIFBhbGxldCBNb3ZlbWVudO+8mui/keOBj+OBruODkeODrOODg+ODiOOC" ..
+"kldBU0Tjgafli5XjgYvjgZkKCXNhZmUoZnVuY3Rpb24oKSByZXR1cm4gUGFsbGV0Qm94OkFkZFRvZ2dsZSgiR2FsYXh5QWltUGFsbGV0IiwgewoJCVRleHQg" ..
+"PSAiUGFsbGV0IE1vdmVtZW50IiwgRGVmYXVsdCA9IGZhbHNlLAoJCUNhbGxiYWNrID0gZnVuY3Rpb24ob24pCgkJCXN0YXRlLlBhbGxldCA9IG9uCgkJCWRp" ..
+"c2Nvbm5lY3QoIlBhbGxldCIpCgkJCWlmIG9uIHRoZW4KCQkJCWNvbm5zLlBhbGxldCA9IFJ1blNlcnZpY2UuSGVhcnRiZWF0OkNvbm5lY3QoZnVuY3Rpb24o" ..
+"KQoJCQkJCWxvY2FsIHIgPSByb290KCkKCQkJCQlsb2NhbCBjYW0gPSB3b3Jrc3BhY2UuQ3VycmVudENhbWVyYQoJCQkJCWlmIG5vdCByIG9yIG5vdCBjYW0g" ..
+"dGhlbiByZXR1cm4gZW5kCgkJCQkJbG9jYWwgcGFsbGV0ID0gbmlsCgkJCQkJZm9yIF8sIG9iaiBpbiBpcGFpcnMod29ya3NwYWNlOkdldERlc2NlbmRhbnRz" ..
+"KCkpIGRvCgkJCQkJCWlmIG9iai5OYW1lID09ICJQYWxsZXRMaWdodEJyb3duIiBhbmQgb2JqOklzQSgiQmFzZVBhcnQiKSB0aGVuCgkJCQkJCQlpZiAob2Jq" ..
+"LlBvc2l0aW9uIC0gci5Qb3NpdGlvbikuTWFnbml0dWRlIDwgMzAgdGhlbiBwYWxsZXQgPSBvYmogYnJlYWsgZW5kCgkJCQkJCWVuZAoJCQkJCWVuZAoJCQkJ" ..
+"CWlmIG5vdCBwYWxsZXQgdGhlbiByZXR1cm4gZW5kCgkJCQkJbG9jYWwgbW92ZSA9IFZlY3RvcjMuemVybwoJCQkJCWxvY2FsIGxvb2sgPSBWZWN0b3IzLm5l" ..
+"dyhjYW0uQ0ZyYW1lLkxvb2tWZWN0b3IuWCwgMCwgY2FtLkNGcmFtZS5Mb29rVmVjdG9yLlopLlVuaXQKCQkJCQlsb2NhbCByaWdodCA9IFZlY3RvcjMubmV3" ..
+"KGNhbS5DRnJhbWUuUmlnaHRWZWN0b3IuWCwgMCwgY2FtLkNGcmFtZS5SaWdodFZlY3Rvci5aKS5Vbml0CgkJCQkJaWYgVXNlcklucHV0U2VydmljZTpJc0tl" ..
+"eURvd24oRW51bS5LZXlDb2RlLlcpIHRoZW4gbW92ZSArPSBsb29rIGVuZAoJCQkJCWlmIFVzZXJJbnB1dFNlcnZpY2U6SXNLZXlEb3duKEVudW0uS2V5Q29k" ..
+"ZS5TKSB0aGVuIG1vdmUgLT0gbG9vayBlbmQKCQkJCQlpZiBVc2VySW5wdXRTZXJ2aWNlOklzS2V5RG93bihFbnVtLktleUNvZGUuRCkgdGhlbiBtb3ZlICs9" ..
+"IHJpZ2h0IGVuZAoJCQkJCWlmIFVzZXJJbnB1dFNlcnZpY2U6SXNLZXlEb3duKEVudW0uS2V5Q29kZS5BKSB0aGVuIG1vdmUgLT0gcmlnaHQgZW5kCgkJCQkJ" ..
+"aWYgbW92ZS5NYWduaXR1ZGUgPiAwIHRoZW4KCQkJCQkJcGNhbGwoZnVuY3Rpb24oKQoJCQkJCQkJcGFsbGV0LkFzc2VtYmx5TGluZWFyVmVsb2NpdHkgPSBt" ..
+"b3ZlLlVuaXQgKiBzdGF0ZS5QYWxsZXRTcGVlZCArIFZlY3RvcjMubmV3KDAsIHBhbGxldC5Bc3NlbWJseUxpbmVhclZlbG9jaXR5LlksIDApCgkJCQkJCWVu" ..
+"ZCkKCQkJCQllbmQKCQkJCWVuZCkKCQkJZW5kCgkJZW5kLAoJfSkgZW5kKQoJc2FmZShmdW5jdGlvbigpIHJldHVybiBQYWxsZXRCb3g6QWRkU2xpZGVyKCJH" ..
+"YWxheHlBaW1QYWxsZXRTcGVlZCIsIHsKCQlUZXh0ID0gIk1vdmUgU3BlZWQiLCBEZWZhdWx0ID0gNDAsIE1pbiA9IDEwLCBNYXggPSAxNTAsIFJvdW5kaW5n" ..
+"ID0gMCwKCQlDYWxsYmFjayA9IGZ1bmN0aW9uKHYpIHN0YXRlLlBhbGxldFNwZWVkID0gdiBlbmQsCgl9KSBlbmQpCglzYWZlKGZ1bmN0aW9uKCkgcmV0dXJu" ..
+"IFBhbGxldEJveDpBZGRMYWJlbCh7IFRleHQgPSAiUHJlc3MgV0FTRCBuZWFyIGEgcGFsbGV0IiwgRG9lc1dyYXAgPSB0cnVlIH0pIGVuZCkKZW5kCgotLSDo" ..
+"nJjom5vjga7mqZ/og73vvIhMb3R1cyBIVULjga7onJjom5vjgr/jg5bjgYvjgonmjIHjgaPjgabjgY3jgZ/jgojvvIkKZG8KCWxvY2FsIFBsYXllcnMgPSBn" ..
+"YW1lOkdldFNlcnZpY2UoIlBsYXllcnMiKQoJbG9jYWwgUmVwbGljYXRlZFN0b3JhZ2UgPSBnYW1lOkdldFNlcnZpY2UoIlJlcGxpY2F0ZWRTdG9yYWdlIikK" ..
+"CWxvY2FsIFdvcmtzcGFjZSA9IGdhbWU6R2V0U2VydmljZSgiV29ya3NwYWNlIikKCWxvY2FsIExvY2FsUGxheWVyID0gUGxheWVycy5Mb2NhbFBsYXllcgoJ" ..
+"bG9jYWwgZnVuY3Rpb24gc2FmZShmbikgbG9jYWwgb2ssIHIgPSBwY2FsbChmbikgaWYgb2sgdGhlbiByZXR1cm4gciBlbmQgZW5kCgpsb2NhbCBmdW5jdGlv" ..
+"biBfX0xvdHVzX0xvYWRLdW1vKCkKIGxvY2FsIFJTID0gUmVwbGljYXRlZFN0b3JhZ2UKIGxvY2FsIHBsYXllciA9IExvY2FsUGxheWVyCiBsb2NhbCBTdGF0" ..
+"cyA9IGdhbWU6R2V0U2VydmljZSgiU3RhdHMiKQoKIGxvY2FsIERFRkFVTFRfQ09ORklHID0gewogIEhFSUdIVF9GQUNUT1IgPSAwLjc1LCBDUk9VQ0hfRkFD" ..
+"VE9SID0gMC4yMiwKICBMRUdTID0gNCwgTUlOX0xFR1MgPSAzLCBNQVhfTEVHUyA9IDUsCiAgUkVBQ0hfRkFDVE9SID0gMS4xLCBST09UX1JBRElVUyA9IDIu" ..
+"MiwgTElGVF9IRUlHSFQgPSAxMiwgUEFMTEVUX1RPUCA9IDEuMCwKICBNT1ZFX1NQRUVEID0gMTgsIFNURVBfUkFURSA9IDEuMSwgU1RSSURFID0gMy4yLCBT" ..
+"VEVQX0ggPSAyLjYsIEJPQiA9IDAuMywgVFVSTl9TUEVFRCA9IDYsCiAgUkVTQ1VFX1NQRUVEID0gMTQsIEdSQUJfRkFDVE9SID0gMS4yNSwKICBDQU1fTUlO" ..
+"X1pPT00gPSAxMiwgQ0FNX01BWF9aT09NID0gMTAwLCBDTEFJTV9UUklFUyA9IDYsCiAgU0VHU19QRVJfTEVHID0gMiwgTUlOX1NFR1MgPSAyLCBNQVhfU0VH" ..
+"UyA9IDgsCiB9CiBsb2NhbCBDT05GSUcgPSB0YWJsZS5jbG9uZShERUZBVUxUX0NPTkZJRykKIGxvY2FsIHN0YXRzVGV4dCA9ICJGUFM6MCBQaW5nOj8iCiBs" ..
+"b2NhbCBzdGF0c0xhYmVsID0gbmlsCiBsb2NhbCBwbGF5QnRuID0gbmlsCiBsb2NhbCBjaXJjbGVDcm91Y2hCdG4gPSBuaWwKCiBsb2NhbCBmdW5jdGlvbiBr" ..
+"dW1vTG9nKC4uLikKICBsb2NhbCBwYXJ0cyA9IHt9CiAgZm9yIF8sIHYgaW4gaXBhaXJzKHsgLi4uIH0pIGRvIHBhcnRzWyNwYXJ0cyArIDFdID0gdG9zdHJp" ..
+"bmcodikgZW5kCiAgbG9jYWwgbXNnID0gdGFibGUuY29uY2F0KHBhcnRzLCAiICIpCiAgcHJpbnQoIltTcGlkZXJdICIgLi4gbXNnKQogIHBjYWxsKGZ1bmN0" ..
+"aW9uKCkgTGlicmFyeTpOb3RpZnkoeyBUaXRsZSA9ICJTcGlkZXIgVE9ZTU9EIiwgRGVzY3JpcHRpb24gPSBtc2csIFRpbWUgPSAzIH0pIGVuZCkKIGVuZAoK" ..
+"IGxvY2FsIGZ1bmN0aW9uIGdldENoYXIoKQogIGxvY2FsIGMgPSBwbGF5ZXIuQ2hhcmFjdGVyCiAgaWYgbm90IGMgdGhlbiByZXR1cm4gbmlsLCBuaWwgZW5k" ..
+"CiAgbG9jYWwgciA9IGM6RmluZEZpcnN0Q2hpbGQoIkh1bWFub2lkUm9vdFBhcnQiKQogIGxvY2FsIGggPSBjOkZpbmRGaXJzdENoaWxkT2ZDbGFzcygiSHVt" ..
+"YW5vaWQiKQogIHJldHVybiByLCBoCiBlbmQKIC0tIOi1t+WLleaZguOBr+W+heOBn+OBquOBhO+8iFVJ44KS5YWI44Gr5Ye644GZ77yJ44CCQ2hhcmFjdGVy" ..
+"IOOBr+W+jOOBi+OCiSBob29rQ2hhcmFjdGVyIOOBp+Wfi+OCgeOCiwogbG9jYWwgaHJwLCBodW0gPSBnZXRDaGFyKCkKIGlmIG5vdCBocnAgb3Igbm90IGh1" ..
+"bSB0aGVuCiAgdGFzay5zcGF3bihmdW5jdGlvbigpCiAgIGxvY2FsIGMgPSBwbGF5ZXIuQ2hhcmFjdGVyIG9yIHBsYXllci5DaGFyYWN0ZXJBZGRlZDpXYWl0" ..
+"KCkKICAgaHJwID0gYzpXYWl0Rm9yQ2hpbGQoIkh1bWFub2lkUm9vdFBhcnQiLCA1KQogICBodW0gPSBjOldhaXRGb3JDaGlsZCgiSHVtYW5vaWQiLCA1KQog" ..
+"IGVuZCkKIGVuZAoKIGxvY2FsIGZ1bmN0aW9uIHRveUZvbGRlcigpCiAgcmV0dXJuIFdvcmtzcGFjZTpGaW5kRmlyc3RDaGlsZChwbGF5ZXIuTmFtZSAuLiAi" ..
+"U3Bhd25lZEluVG95cyIpCiBlbmQKCiBsb2NhbCBmdW5jdGlvbiBzY2FuKCkKICBsb2NhbCBwYWxsZXQsIGxhZGRlcnMsIHRvdGFsID0gbmlsLCB7fSwgMAog" ..
+"IGxvY2FsIGYgPSB0b3lGb2xkZXIoKQogIGlmIGYgdGhlbgogICBmb3IgXywgdiBpbiBpcGFpcnMoZjpHZXRDaGlsZHJlbigpKSBkbwogICAgdG90YWwgKz0g" ..
+"MQogICAgbG9jYWwgbiA9IHYuTmFtZTpsb3dlcigpCiAgICBpZiBuOmZpbmQoInBhbGxldCIpIGFuZCBub3QgcGFsbGV0IHRoZW4gcGFsbGV0ID0gdgogICAg" ..
+"ZWxzZWlmIG46ZmluZCgibGFkZGVyIikgYW5kICNsYWRkZXJzIDwgOTYgdGhlbiB0YWJsZS5pbnNlcnQobGFkZGVycywgdikgZW5kCiAgIGVuZAogIGVuZAog" ..
+"IHJldHVybiBwYWxsZXQsIGxhZGRlcnMsIHRvdGFsCiBlbmQKCiBsb2NhbCBmdW5jdGlvbiBnZXRHcm91bmRZKHBvcywgZmFsbGJhY2spCiAgbG9jYWwgcnAg" ..
+"PSBSYXljYXN0UGFyYW1zLm5ldygpCiAgcnAuRmlsdGVyVHlwZSA9IEVudW0uUmF5Y2FzdEZpbHRlclR5cGUuRXhjbHVkZQogIGxvY2FsIGV4ID0ge30KICBp" ..
+"ZiBwbGF5ZXIuQ2hhcmFjdGVyIHRoZW4gZXhbI2V4ICsgMV0gPSBwbGF5ZXIuQ2hhcmFjdGVyIGVuZAogIGxvY2FsIGYgPSB0b3lGb2xkZXIoKQogIGlmIGYg" ..
+"dGhlbiBleFsjZXggKyAxXSA9IGYgZW5kCiAgcnAuRmlsdGVyRGVzY2VuZGFudHNJbnN0YW5jZXMgPSBleAogIGxvY2FsIHIgPSBXb3Jrc3BhY2U6UmF5Y2Fz" ..
+"dChwb3MgKyBWZWN0b3IzLm5ldygwLCAzMCwgMCksIFZlY3RvcjMubmV3KDAsIC0yMDAsIDApLCBycCkKICBpZiByIHRoZW4gcmV0dXJuIHIuUG9zaXRpb24u" ..
+"WSBlbmQKICByZXR1cm4gZmFsbGJhY2sKIGVuZAoKIGxvY2FsIGZ1bmN0aW9uIGZpcmUobmFtZSwgLi4uKQogIGxvY2FsIGdlID0gUlM6RmluZEZpcnN0Q2hp" ..
+"bGQoIkdyYWJFdmVudHMiKQogIGxvY2FsIHIgPSBnZSBhbmQgZ2U6RmluZEZpcnN0Q2hpbGQobmFtZSkKICBpZiBub3QgciB0aGVuIHJldHVybiBmYWxzZSBl" ..
+"bmQKICBsb2NhbCBhcmdzID0gdGFibGUucGFjayguLi4pCiAgbG9jYWwgb2trLCBlcnIgPSBwY2FsbChmdW5jdGlvbigpCiAgIGlmIHI6SXNBKCJSZW1vdGVG" ..
+"dW5jdGlvbiIpIHRoZW4gcjpJbnZva2VTZXJ2ZXIodGFibGUudW5wYWNrKGFyZ3MsIDEsIGFyZ3MubikpCiAgIGVsc2UgcjpGaXJlU2VydmVyKHRhYmxlLnVu" ..
+"cGFjayhhcmdzLCAxLCBhcmdzLm4pKSBlbmQKICBlbmQpCiAgaWYgbm90IG9rayB0aGVuIGt1bW9Mb2cobmFtZSwgIkVycm9yOiIsIHRvc3RyaW5nKGVycik6" ..
+"c3ViKDEsIDYwKSkgZW5kCiAgcmV0dXJuIG9rawogZW5kCgogbG9jYWwgc3RhdGUgPSAiaWRsZSIKIGxvY2FsIGFuY2hvciA9IENGcmFtZS5uZXcoKQogbG9j" ..
+"YWwgbGlmdCA9IDAKIGxvY2FsIHJpZyA9IG5pbAogbG9jYWwgYnVzeSA9IGZhbHNlCiBsb2NhbCBzcGlkZXJQb3MgPSBWZWN0b3IzLnplcm8KIGxvY2FsIHNw" ..
+"aWRlclVwID0gVmVjdG9yMy55QXhpcwogbG9jYWwgc3BpZGVyRndkID0gVmVjdG9yMy5uZXcoMCwgMCwgLTEpCiBsb2NhbCBjcm91Y2gsIGNyb3VjaFRhcmdl" ..
+"dCA9IDAsIDAKIGxvY2FsIHdhbGtULCB3YWxrQmxlbmQsIGJvYlkgPSAwLCAwLCAwCiBsb2NhbCBzYXZlZFdhbGtTcGVlZCA9IDE2CiBsb2NhbCBjaGFyUmVh" ..
+"ZHkgPSB0cnVlCiBsb2NhbCB3YXNSaWRpbmcgPSBmYWxzZQogbG9jYWwgcmVzY3VlLCBjYXJyeSA9IG5pbCwgbmlsCiBsb2NhbCBsZWdDb3VudCA9IERFRkFV" ..
+"TFRfQ09ORklHLkxFR1MKCiBsb2NhbCBmdW5jdGlvbiBiYXNlSGVpZ2h0KEwxKQogIGxvY2FsIGYgPSBDT05GSUcuSEVJR0hUX0ZBQ1RPUiAtIChDT05GSUcu" ..
+"SEVJR0hUX0ZBQ1RPUiAtIENPTkZJRy5DUk9VQ0hfRkFDVE9SKSAqIGNyb3VjaAogIHJldHVybiBMMSAqIGYgKyAwLjMKIGVuZAogbG9jYWwgZnVuY3Rpb24g" ..
+"bG9uZ0F4aXMocGFydCkKICBsb2NhbCBzID0gcGFydC5TaXplCiAgaWYgcy5YID49IHMuWSBhbmQgcy5YID49IHMuWiB0aGVuIHJldHVybiBWZWN0b3IzLnhB" ..
+"eGlzLCBzLlgKICBlbHNlaWYgcy5ZID49IHMuWiB0aGVuIHJldHVybiBWZWN0b3IzLnlBeGlzLCBzLlkKICBlbHNlIHJldHVybiBWZWN0b3IzLnpBeGlzLCBz" ..
+"LlogZW5kCiBlbmQKIGxvY2FsIGZ1bmN0aW9uIHNob3J0QXhpcyhwYXJ0KQogIGxvY2FsIHMgPSBwYXJ0LlNpemUKICBpZiBzLlggPD0gcy5ZIGFuZCBzLlgg" ..
+"PD0gcy5aIHRoZW4gcmV0dXJuIFZlY3RvcjMueEF4aXMKICBlbHNlaWYgcy5ZIDw9IHMuWiB0aGVuIHJldHVybiBWZWN0b3IzLnlBeGlzCiAgZWxzZSByZXR1" ..
+"cm4gVmVjdG9yMy56QXhpcyBlbmQKIGVuZAogbG9jYWwgZnVuY3Rpb24gcm90RnJvbVRvKGEsIGIpCiAgbG9jYWwgYyA9IGE6Q3Jvc3MoYikKICBsb2NhbCBk" ..
+"ID0gYTpEb3QoYikKICBpZiBjLk1hZ25pdHVkZSA8IDFlLTQgdGhlbgogICBpZiBkID4gMCB0aGVuIHJldHVybiBDRnJhbWUubmV3KCkgZW5kCiAgIHJldHVy" ..
+"biBDRnJhbWUuQW5nbGVzKG1hdGgucGksIDAsIDApCiAgZW5kCiAgcmV0dXJuIENGcmFtZS5mcm9tQXhpc0FuZ2xlKGMuVW5pdCwgbWF0aC5hY29zKG1hdGgu" ..
+"Y2xhbXAoZCwgLTEsIDEpKSkKIGVuZAogbG9jYWwgZnVuY3Rpb24gdHdvQm9uZShILCBGLCBMMSwgTDIsIG91dHdhcmQpCiAgbG9jYWwgZCA9IEYgLSBICiAg" ..
+"bG9jYWwgRCA9IGQuTWFnbml0dWRlCiAgbG9jYWwgbWluRCA9IG1hdGguYWJzKEwxIC0gTDIpICsgMC4wNQogIGxvY2FsIG1heEQgPSAoTDEgKyBMMikgKiAw" ..
+"Ljk5OQogIEQgPSBtYXRoLmNsYW1wKEQsIG1pbkQsIG1heEQpCiAgbG9jYWwgZGlyID0gZC5Vbml0CiAgbG9jYWwgZm9vdCA9IEggKyBkaXIgKiBECiAgbG9j" ..
+"YWwgYSA9IChMMSAqIEwxIC0gTDIgKiBMMiArIEQgKiBEKSAvICgyICogRCkKICBsb2NhbCBoaCA9IG1hdGguc3FydChtYXRoLm1heChMMSAqIEwxIC0gYSAq" ..
+"IGEsIDApKQogIGxvY2FsIHBvbGUgPSBWZWN0b3IzLnlBeGlzIC0gZGlyICogVmVjdG9yMy55QXhpczpEb3QoZGlyKQogIGlmIHBvbGUuTWFnbml0dWRlIDwg" ..
+"MWUtMyB0aGVuIHBvbGUgPSBvdXR3YXJkIGVuZAogIGxvY2FsIGtuZWUgPSBIICsgZGlyICogYSArIHBvbGUuVW5pdCAqIGhoCiAgcmV0dXJuIGtuZWUsIGZv" ..
+"b3QKIGVuZAoKIGxvY2FsIGZ1bmN0aW9uIHByZXBhcmUodG95KQogIGxvY2FsIHBhcnRzID0ge30KICBpZiB0b3k6SXNBKCJCYXNlUGFydCIpIHRoZW4gcGFy" ..
+"dHNbMV0gPSB0b3kKICBlbHNlIGZvciBfLCBkIGluIGlwYWlycyh0b3k6R2V0RGVzY2VuZGFudHMoKSkgZG8gaWYgZDpJc0EoIkJhc2VQYXJ0IikgdGhlbiBw" ..
+"YXJ0c1sjcGFydHMgKyAxXSA9IGQgZW5kIGVuZCBlbmQKICBpZiAjcGFydHMgPT0gMCB0aGVuIHJldHVybiBuaWwgZW5kCiAgbG9jYWwgbWFpbiwgYmVzdCwg" ..
+"c3VtID0gcGFydHNbMV0sIDAsIFZlY3RvcjMuemVybwogIGZvciBfLCBwIGluIGlwYWlycyhwYXJ0cykgZG8KICAgbG9jYWwgcyA9IHAuU2l6ZQogICBsb2Nh" ..
+"bCBtID0gbWF0aC5tYXgocy5YLCBzLlksIHMuWikKICAgaWYgbSA+IGJlc3QgdGhlbiBiZXN0ID0gbTsgbWFpbiA9IHAgZW5kCiAgIHN1bSArPSBwLlBvc2l0" ..
+"aW9uCiAgZW5kCiAgbG9jYWwgY2VudGVyID0gc3VtIC8gI3BhcnRzCiAgbG9jYWwgb2ZmID0gbWFpbi5DRnJhbWU6UG9pbnRUb09iamVjdFNwYWNlKGNlbnRl" ..
+"cikKICBsb2NhbCBheGlzLCBsZW4gPSBsb25nQXhpcyhtYWluKQogIGZvciBfLCBwIGluIGlwYWlycyhwYXJ0cykgZG8KICAgZm9yIF8sIGMgaW4gaXBhaXJz" ..
+"KHA6R2V0Q2hpbGRyZW4oKSkgZG8KICAgIGlmIGMuTmFtZSA9PSAiS3Vtb0JQIiBvciBjLk5hbWUgPT0gIkt1bW9CRyIgdGhlbiBjOkRlc3Ryb3koKSBlbmQK" ..
+"ICAgZW5kCiAgZW5kCiAgbG9jYWwgcm9vdHMsIHNlZW4gPSB7fSwge30KICBmb3IgXywgcCBpbiBpcGFpcnMocGFydHMpIGRvCiAgIGxvY2FsIHIgPSBwLkFz" ..
+"c2VtYmx5Um9vdFBhcnQgb3IgcAogICBpZiBub3Qgc2VlbltyXSB0aGVuIHNlZW5bcl0gPSB0cnVlOyByb290c1sjcm9vdHMgKyAxXSA9IHIgZW5kCiAgZW5k" ..
+"CiAgbG9jYWwgbW92ZXJzID0ge30KICBmb3IgXywgciBpbiBpcGFpcnMocm9vdHMpIGRvCiAgIGxvY2FsIGJwID0gSW5zdGFuY2UubmV3KCJCb2R5UG9zaXRp" ..
+"b24iKQogICBicC5OYW1lID0gIkt1bW9CUCI7IGJwLk1heEZvcmNlID0gVmVjdG9yMy5uZXcoMWU3LCAxZTcsIDFlNyk7IGJwLlAgPSAyMDAwMDsgYnAuRCA9" ..
+"IDEwMDAKICAgYnAuUG9zaXRpb24gPSByLlBvc2l0aW9uOyBicC5QYXJlbnQgPSByCiAgIGxvY2FsIGJnID0gSW5zdGFuY2UubmV3KCJCb2R5R3lybyIpCiAg" ..
+"IGJnLk5hbWUgPSAiS3Vtb0JHIjsgYmcuTWF4VG9ycXVlID0gVmVjdG9yMy5uZXcoMWU3LCAxZTcsIDFlNyk7IGJnLlAgPSAyMDAwMDsgYmcuRCA9IDUwMAog" ..
+"ICBiZy5DRnJhbWUgPSByLkNGcmFtZTsgYmcuUGFyZW50ID0gcgogICBtb3ZlcnNbI21vdmVycyArIDFdID0geyBwYXJ0ID0gciwgYnAgPSBicCwgYmcgPSBi" ..
+"ZywgcmVsID0gbWFpbi5DRnJhbWU6VG9PYmplY3RTcGFjZShyLkNGcmFtZSkgfQogIGVuZAogIHJldHVybiB7IHRveSA9IHRveSwgcGFydCA9IG1haW4sIHBh" ..
+"cnRzID0gcGFydHMsIG1vdmVycyA9IG1vdmVycywgb2ZmID0gb2ZmLCBheGlzID0gYXhpcywgbGVuID0gbGVuLCB1cEF4aXMgPSBzaG9ydEF4aXMobWFpbiks" ..
+"IHN0YXJ0UG9zID0gbWFpbi5Qb3NpdGlvbiwgaG93ID0gMCB9CiBlbmQKCiBsb2NhbCBmdW5jdGlvbiBhbGxJdGVtcygpCiAgbG9jYWwgbGlzdCA9IHt9CiAg" ..
+"aWYgbm90IHJpZyB0aGVuIHJldHVybiBsaXN0IGVuZAogIGxpc3RbMV0gPSByaWcuYm9keQogIGZvciBfLCBsIGluIGlwYWlycyhyaWcubGVncykgZG8gZm9y" ..
+"IF8sIHNlZyBpbiBpcGFpcnMobC5zZWdzKSBkbyBsaXN0WyNsaXN0ICsgMV0gPSBzZWcgZW5kIGVuZAogIHJldHVybiBsaXN0CiBlbmQKIGxvY2FsIGZ1bmN0" ..
+"aW9uIHVwZGF0ZUNvbGxpZGUoKQogIGZvciBfLCBpdGVtIGluIGlwYWlycyhhbGxJdGVtcygpKSBkbwogICBmb3IgXywgcCBpbiBpcGFpcnMoaXRlbS5wYXJ0" ..
+"cykgZG8gcC5DYW5Db2xsaWRlID0gZmFsc2U7IHAuQ2FuVG91Y2ggPSBmYWxzZSBlbmQKICBlbmQKIGVuZAogbG9jYWwgZnVuY3Rpb24gc2V0VGFyZ2V0KGl0" ..
+"ZW0sIGNmKQogIGl0ZW0udGFyZ2V0UG9zID0gY2YuUG9zaXRpb24KICBmb3IgXywgbSBpbiBpcGFpcnMoaXRlbS5tb3ZlcnMpIGRvCiAgIGxvY2FsIHQgPSBj" ..
+"ZiAqIG0ucmVsCiAgIG0uYnAuUG9zaXRpb24gPSB0LlBvc2l0aW9uOyBtLmJnLkNGcmFtZSA9IHQKICBlbmQKIGVuZAogbG9jYWwgZnVuY3Rpb24gb3duZWQo" ..
+"aXRlbSkKICBpZiBpc25ldHdvcmtvd25lciB0aGVuCiAgIGxvY2FsIG9raywgciA9IHBjYWxsKGlzbmV0d29ya293bmVyLCBpdGVtLnBhcnQpCiAgIGlmIG9r" ..
+"ayBhbmQgciB0aGVuIHJldHVybiB0cnVlIGVuZAogIGVuZAogIGlmIGl0ZW0uc3RyaWN0IHRoZW4gcmV0dXJuIGZhbHNlIGVuZAogIHJldHVybiAoaXRlbS5w" ..
+"YXJ0LlBvc2l0aW9uIC0gaXRlbS5zdGFydFBvcykuTWFnbml0dWRlID4gMwogZW5kCiBsb2NhbCBmdW5jdGlvbiBtYWtlU3RyYXRlZ2llcyhpdGVtKQogIHJl" ..
+"dHVybiB7CiAgIGZ1bmN0aW9uKCkgZm9yIF8sIG0gaW4gaXBhaXJzKGl0ZW0ubW92ZXJzKSBkbyBmaXJlKCJTZXROZXR3b3JrT3duZXIiLCBtLnBhcnQsIG0u" ..
+"cGFydC5DRnJhbWUpIGVuZCBlbmQsCiAgIGZ1bmN0aW9uKCkgZm9yIF8sIHAgaW4gaXBhaXJzKGl0ZW0ucGFydHMpIGRvIGZpcmUoIlNldE5ldHdvcmtPd25l" ..
+"ciIsIHAsIHAuQ0ZyYW1lKSBlbmQgZW5kLAogICBmdW5jdGlvbigpIGZpcmUoIkNyZWF0ZUdyYWJMaW5lIiwgaXRlbS5wYXJ0LCBpdGVtLnBhcnQuQ0ZyYW1l" ..
+"KTsgdGFzay53YWl0KDAuMDUpOyBmaXJlKCJTZXROZXR3b3JrT3duZXIiLCBpdGVtLnBhcnQsIGl0ZW0ucGFydC5DRnJhbWUpIGVuZCwKICAgZnVuY3Rpb24o" ..
+"KSBmaXJlKCJDcmVhdGVHcmFiTGluZSIsIGl0ZW0ucGFydCwgaXRlbS5wYXJ0LlBvc2l0aW9uKTsgdGFzay53YWl0KDAuMDUpOyBmaXJlKCJTZXROZXR3b3Jr" ..
+"T3duZXIiLCBpdGVtLnBhcnQsIGl0ZW0ucGFydC5DRnJhbWUpIGVuZCwKICB9CiBlbmQKIGxvY2FsIGZ1bmN0aW9uIGNsYWltKGl0ZW0pCiAgaXRlbS5zdGFy" ..
+"dFBvcyA9IGl0ZW0ucGFydC5Qb3NpdGlvbgogIGlmIG5vdCBocnAgdGhlbiBocnAsIGh1bSA9IGdldENoYXIoKSBlbmQKICBpZiBub3QgaHJwIHRoZW4gcmV0" ..
+"dXJuIGZhbHNlIGVuZAogIGhycC5DRnJhbWUgPSBDRnJhbWUubmV3KGl0ZW0uc3RhcnRQb3MgKyBWZWN0b3IzLm5ldygwLCA0LCAwKSkKICBocnAuQXNzZW1i" ..
+"bHlMaW5lYXJWZWxvY2l0eSA9IFZlY3RvcjMuemVybwogIHRhc2sud2FpdCgwLjMpCiAgbG9jYWwgc3RyYXRlZ2llcyA9IG1ha2VTdHJhdGVnaWVzKGl0ZW0p" ..
+"CiAgZm9yIGksIGZuIGluIGlwYWlycyhzdHJhdGVnaWVzKSBkbwogICBwY2FsbChmbikKICAgZm9yIF8gPSAxLCBDT05GSUcuQ0xBSU1fVFJJRVMgZG8KICAg" ..
+"IHRhc2sud2FpdCgwLjEpCiAgICBpZiBvd25lZChpdGVtKSB0aGVuIGl0ZW0uaG93ID0gaTsgcmV0dXJuIHRydWUgZW5kCiAgIGVuZAogIGVuZAogIHJldHVy" ..
+"biBmYWxzZQogZW5kCiBsb2NhbCBmdW5jdGlvbiBnYXRoZXIoKQogIGxvY2FsIGhvbWUgPSBocnAuQ0ZyYW1lCiAgbG9jYWwgb2tDb3VudCwgaG93cyA9IDAs" ..
+"IHt9CiAgZm9yIF8sIGl0ZW0gaW4gaXBhaXJzKGFsbEl0ZW1zKCkpIGRvCiAgIGlmIG93bmVkKGl0ZW0pIHRoZW4KICAgIGlmIGl0ZW0uaG93ID09IDAgdGhl" ..
+"biBpdGVtLmhvdyA9IDEgZW5kCiAgICBva0NvdW50ICs9IDE7IGhvd3NbI2hvd3MgKyAxXSA9IHRvc3RyaW5nKGl0ZW0uaG93KQogICBlbHNlaWYgY2xhaW0o" ..
+"aXRlbSkgdGhlbgogICAgb2tDb3VudCArPSAxOyBob3dzWyNob3dzICsgMV0gPSB0b3N0cmluZyhpdGVtLmhvdykKICAgZWxzZSBob3dzWyNob3dzICsgMV0g" ..
+"PSAieCIgZW5kCiAgZW5kCiAgaHJwLkNGcmFtZSA9IGhvbWU7IGhycC5Bc3NlbWJseUxpbmVhclZlbG9jaXR5ID0gVmVjdG9yMy56ZXJvCiAga3Vtb0xvZyhz" ..
+"dHJpbmcuZm9ybWF0KCJHb3QgJWQvJWQgTWV0aG9kOiVzIiwgb2tDb3VudCwgI2FsbEl0ZW1zKCksIHRhYmxlLmNvbmNhdChob3dzLCAiIikpKQogIHJldHVy" ..
+"biBva0NvdW50LCAjYWxsSXRlbXMoKQogZW5kCgogbG9jYWwgZnVuY3Rpb24gYnVpbGRSaWcoKQogIGxvY2FsIHBhbGxldCwgbGFkZGVycyA9IHNjYW4oKQog" ..
+"IGxvY2FsIG5lZWQgPSBsZWdDb3VudCAqIENPTkZJRy5TRUdTX1BFUl9MRUcKICBpZiBub3QgcGFsbGV0IG9yICNsYWRkZXJzIDwgbmVlZCB0aGVuCiAgIHJl" ..
+"dHVybiBmYWxzZSwgc3RyaW5nLmZvcm1hdCgiTWlzc2luZzogUGFsbGV0cyAlZC8xIExhZGRlcnMgJWQvJWQiLCBwYWxsZXQgYW5kIDEgb3IgMCwgI2xhZGRl" ..
+"cnMsIG5lZWQpCiAgZW5kCiAgbG9jYWwgYm9keSA9IHByZXBhcmUocGFsbGV0KQogIGlmIG5vdCBib2R5IHRoZW4gcmV0dXJuIGZhbHNlLCAiQ2Fubm90IHJl" ..
+"YWQgcGFsbGV0IiBlbmQKICByaWcgPSB7IGJvZHkgPSBib2R5LCBsZWdzID0ge30gfQogIGxvY2FsIG4gPSBDT05GSUcuU0VHU19QRVJfTEVHCiAgbG9jYWwg" ..
+"aGFsZiA9IG1hdGguY2VpbChuIC8gMikKICBmb3IgaSA9IDEsIGxlZ0NvdW50IGRvCiAgIGxvY2FsIGxlZ1NlZ3MgPSB7fQogICBmb3IgcyA9IDEsIG4gZG8K" ..
+"ICAgIGxvY2FsIGlkeCA9IChpIC0gMSkgKiBuICsgcwogICAgbG9jYWwgaXQgPSBwcmVwYXJlKGxhZGRlcnNbaWR4XSkKICAgIGlmIG5vdCBpdCB0aGVuIHJp" ..
+"ZyA9IG5pbDsgcmV0dXJuIGZhbHNlLCAiQ2Fubm90IHJlYWQgbGFkZGVyIiBlbmQKICAgIGxlZ1NlZ3Nbc10gPSBpdAogICBlbmQKICAgbG9jYWwgdXBwZXJT" ..
+"ZWdzLCBsb3dlclNlZ3MsIEx1LCBMbCA9IHt9LCB7fSwgMCwgMAogICBmb3IgcyA9IDEsIGhhbGYgZG8gdXBwZXJTZWdzWyN1cHBlclNlZ3MgKyAxXSA9IGxl" ..
+"Z1NlZ3Nbc107IEx1ICs9IGxlZ1NlZ3Nbc10ubGVuIGVuZAogICBmb3IgcyA9IGhhbGYgKyAxLCBuIGRvIGxvd2VyU2Vnc1sjbG93ZXJTZWdzICsgMV0gPSBs" ..
+"ZWdTZWdzW3NdOyBMbCArPSBsZWdTZWdzW3NdLmxlbiBlbmQKICAgdGFibGUuaW5zZXJ0KHJpZy5sZWdzLCB7CiAgICBzZWdzID0gbGVnU2VncywgdXBwZXJT" ..
+"ZWdzID0gdXBwZXJTZWdzLCBsb3dlclNlZ3MgPSBsb3dlclNlZ3MsIEx1ID0gTHUsIExsID0gTGwsCiAgICBheiA9IDIgKiBtYXRoLnBpICogKGkgLSAwLjUp" ..
+"IC8gbGVnQ291bnQsIHBoYXNlID0gKGkgJSAyID09IDApIGFuZCAwIG9yIG1hdGgucGksCiAgIH0pCiAgZW5kCiAgdXBkYXRlQ29sbGlkZSgpCiAga3Vtb0xv" ..
+"ZygiUGFsbGV0IHBhcnRzIiwgI2JvZHkucGFydHMsICIgLyBsYWRkZXJzIHBlciBsZWc6ICIsIG4sICIiKQogIHJldHVybiB0cnVlCiBlbmQKCiBsb2NhbCBm" ..
+"dW5jdGlvbiBwbGFjZShpdGVtLCBjZW50ZXJMb2NhbCwgZGlyTG9jYWwpCiAgbG9jYWwgZGlyVyA9IGFuY2hvcjpWZWN0b3JUb1dvcmxkU3BhY2UoZGlyTG9j" ..
+"YWwpCiAgbG9jYWwgcG9zID0gYW5jaG9yOlBvaW50VG9Xb3JsZFNwYWNlKGNlbnRlckxvY2FsKQogIGxvY2FsIGNmID0gQ0ZyYW1lLm5ldyhwb3MpICogcm90" ..
+"RnJvbVRvKGl0ZW0uYXhpcywgZGlyVykgKiBDRnJhbWUubmV3KC1pdGVtLm9mZikKICBzZXRUYXJnZXQoaXRlbSwgY2YpCiBlbmQKIGxvY2FsIGZ1bmN0aW9u" ..
+"IGFwcGx5UG9zZSgpCiAgaWYgbm90IHJpZyB0aGVuIHJldHVybiBlbmQKICBsb2NhbCBMMSA9IHJpZy5sZWdzWzFdLkx1CiAgbG9jYWwgYm9keVkgPSBiYXNl" ..
+"SGVpZ2h0KEwxKSArIGxpZnQgKyBib2JZCiAgbG9jYWwgcmVhY2ggPSBMMSAqIENPTkZJRy5SRUFDSF9GQUNUT1IKICBsb2NhbCB1cFJvdCA9IHJvdEZyb21U" ..
+"byhyaWcuYm9keS51cEF4aXMsIFZlY3RvcjMueUF4aXMpCiAgbG9jYWwgYm9keUNGID0gYW5jaG9yICogQ0ZyYW1lLm5ldygwLCBib2R5WSwgMCkgKiB1cFJv" ..
+"dCAqIENGcmFtZS5uZXcoLXJpZy5ib2R5Lm9mZikKICBzZXRUYXJnZXQocmlnLmJvZHksIGJvZHlDRikKICBsb2NhbCBmb3J3YXJkID0gVmVjdG9yMy5uZXco" ..
+"MCwgMCwgLTEpCiAgZm9yIF8sIGwgaW4gaXBhaXJzKHJpZy5sZWdzKSBkbwogICBsb2NhbCBoID0gVmVjdG9yMy5uZXcobWF0aC5jb3MobC5heiksIDAsIG1h" ..
+"dGguc2luKGwuYXopKQogICBsb2NhbCBIID0gVmVjdG9yMy5uZXcoMCwgYm9keVksIDApICsgaCAqIChDT05GSUcuUk9PVF9SQURJVVMgKyBtYXRoLm1heCgw" ..
+"LCAjcmlnLmxlZ3MgLSA0KSAqIDAuNCkKICAgbG9jYWwgcyA9IHdhbGtUICsgbC5waGFzZQogICBsb2NhbCBzdHJpZGUgPSBtYXRoLnNpbihzKSAqIENPTkZJ" ..
+"Ry5TVFJJREUgKiB3YWxrQmxlbmQKICAgbG9jYWwgc3RlcFVwID0gbWF0aC5tYXgoMCwgbWF0aC5jb3MocykpICogQ09ORklHLlNURVBfSCAqIHdhbGtCbGVu" ..
+"ZAogICBsb2NhbCBGID0gaCAqIHJlYWNoICsgZm9yd2FyZCAqIHN0cmlkZSArIFZlY3RvcjMubmV3KDAsIGxpZnQgKyBzdGVwVXAsIDApCiAgIGlmIGNhcnJ5" ..
+"IGFuZCBjYXJyeS5sZWcgPT0gbCB0aGVuIEYgPSBjYXJyeS5GIGVuZAogICBsb2NhbCBrbmVlLCBmb290ID0gdHdvQm9uZShILCBGLCBsLkx1LCBsLkxsLCBo" ..
+"KQogICBpZiBjYXJyeSBhbmQgY2FycnkubGVnID09IGwgdGhlbiBjYXJyeS5mb290V29ybGQgPSBhbmNob3I6UG9pbnRUb1dvcmxkU3BhY2UoZm9vdCkgZW5k" ..
+"CiAgIGxvY2FsIGRVID0gKGtuZWUgLSBIKS5Vbml0CiAgIGxvY2FsIGN1ciA9IEgKICAgZm9yIF8sIHNlZyBpbiBpcGFpcnMobC51cHBlclNlZ3MpIGRvIHBs" ..
+"YWNlKHNlZywgY3VyICsgZFUgKiAoc2VnLmxlbiAvIDIpLCBkVSk7IGN1ciA9IGN1ciArIGRVICogc2VnLmxlbiBlbmQKICAgbG9jYWwgZEwgPSAoZm9vdCAt" ..
+"IGtuZWUpLlVuaXQKICAgY3VyID0ga25lZQogICBmb3IgXywgc2VnIGluIGlwYWlycyhsLmxvd2VyU2VncykgZG8gcGxhY2Uoc2VnLCBjdXIgKyBkTCAqIChz" ..
+"ZWcubGVuIC8gMiksIGRMKTsgY3VyID0gY3VyICsgZEwgKiBzZWcubGVuIGVuZAogIGVuZAogZW5kCiBsb2NhbCBmdW5jdGlvbiBmbGF0dGVuRndkKCkKICBs" ..
+"b2NhbCBmID0gc3BpZGVyRndkIC0gc3BpZGVyVXAgKiBzcGlkZXJGd2Q6RG90KHNwaWRlclVwKQogIGlmIGYuTWFnbml0dWRlIDwgMC4wNSB0aGVuCiAgIGxv" ..
+"Y2FsIHcgPSBWZWN0b3IzLm5ldygwLCAwLCAtMSkKICAgZiA9IHcgLSBzcGlkZXJVcCAqIHc6RG90KHNwaWRlclVwKQogICBpZiBmLk1hZ25pdHVkZSA8IDAu" ..
+"MDUgdGhlbiB3ID0gVmVjdG9yMy5uZXcoMSwgMCwgMCk7IGYgPSB3IC0gc3BpZGVyVXAgKiB3OkRvdChzcGlkZXJVcCkgZW5kCiAgZW5kCiAgc3BpZGVyRndk" ..
+"ID0gZi5Vbml0CiBlbmQKIGxvY2FsIGZ1bmN0aW9uIG1ha2VBbmNob3IoKQogIGZsYXR0ZW5Gd2QoKQogIGxvY2FsIGJhY2sgPSAtc3BpZGVyRndkCiAgbG9j" ..
+"YWwgcmlnaHQgPSBzcGlkZXJVcDpDcm9zcyhiYWNrKQogIGFuY2hvciA9IENGcmFtZS5mcm9tTWF0cml4KHNwaWRlclBvcywgcmlnaHQsIHNwaWRlclVwLCBi" ..
+"YWNrKQogZW5kCiBsb2NhbCBmdW5jdGlvbiBncm91bmRTbmFwKCkKICBzcGlkZXJVcCA9IFZlY3RvcjMueUF4aXMKICBsb2NhbCBneSA9IGdldEdyb3VuZFko" ..
+"c3BpZGVyUG9zLCBzcGlkZXJQb3MuWSkKICBzcGlkZXJQb3MgPSBWZWN0b3IzLm5ldyhzcGlkZXJQb3MuWCwgZ3ksIHNwaWRlclBvcy5aKQogZW5kCiBsb2Nh" ..
+"bCBmdW5jdGlvbiB0dXJuVG93YXJkKGRpciwgcmF0ZSwgZHQpCiAgbG9jYWwgZCA9IGRpciAtIHNwaWRlclVwICogZGlyOkRvdChzcGlkZXJVcCkKICBpZiBk" ..
+"Lk1hZ25pdHVkZSA8IDAuMDUgdGhlbiByZXR1cm4gZW5kCiAgZCA9IGQuVW5pdAogIGxvY2FsIGFuZyA9IG1hdGguYXRhbjIoc3BpZGVyVXA6RG90KHNwaWRl" ..
+"ckZ3ZDpDcm9zcyhkKSksIHNwaWRlckZ3ZDpEb3QoZCkpCiAgbG9jYWwgc3RlcCA9IG1hdGguY2xhbXAoYW5nLCAtcmF0ZSAqIGR0LCByYXRlICogZHQpCiAg" ..
+"c3BpZGVyRndkID0gQ0ZyYW1lLmZyb21BeGlzQW5nbGUoc3BpZGVyVXAsIHN0ZXApOlZlY3RvclRvV29ybGRTcGFjZShzcGlkZXJGd2QpCiAgZmxhdHRlbkZ3" ..
+"ZCgpCiBlbmQKCiBsb2NhbCBzdXJmYWNlUGFyYW1zID0gUmF5Y2FzdFBhcmFtcy5uZXcoKQogc3VyZmFjZVBhcmFtcy5GaWx0ZXJUeXBlID0gRW51bS5SYXlj" ..
+"YXN0RmlsdGVyVHlwZS5FeGNsdWRlCiBwY2FsbChmdW5jdGlvbigpIHN1cmZhY2VQYXJhbXMuUmVzcGVjdENhbkNvbGxpZGUgPSB0cnVlIGVuZCkKIGxvY2Fs" ..
+"IGZ1bmN0aW9uIHJlZnJlc2hGaWx0ZXIoKQogIGxvY2FsIGV4ID0ge30KICBmb3IgXywgcGwgaW4gaXBhaXJzKFBsYXllcnM6R2V0UGxheWVycygpKSBkbyBp" ..
+"ZiBwbC5DaGFyYWN0ZXIgdGhlbiBleFsjZXggKyAxXSA9IHBsLkNoYXJhY3RlciBlbmQgZW5kCiAgZm9yIF8sIGMgaW4gaXBhaXJzKFdvcmtzcGFjZTpHZXRD" ..
+"aGlsZHJlbigpKSBkbyBpZiBjLk5hbWU6ZmluZCgiU3Bhd25lZEluVG95cyIpIHRoZW4gZXhbI2V4ICsgMV0gPSBjIGVuZCBlbmQKICBzdXJmYWNlUGFyYW1z" ..
+"LkZpbHRlckRlc2NlbmRhbnRzSW5zdGFuY2VzID0gZXgKIGVuZAogcmVmcmVzaEZpbHRlcigpCgogbG9jYWwgZnVuY3Rpb24gaW5wdXREaXIoKQogIGxvY2Fs" ..
+"IG1kID0gaHVtLk1vdmVEaXJlY3Rpb24KICBpZiBtZC5NYWduaXR1ZGUgPCAwLjEgdGhlbiByZXR1cm4gbmlsIGVuZAogIGlmIHNwaWRlclVwLlkgPiAwLjcg" ..
+"dGhlbiByZXR1cm4gbWQuVW5pdCBlbmQKICBsb2NhbCB1cCA9IHNwaWRlclVwCiAgbG9jYWwgd2FsbFVwID0gVmVjdG9yMy55QXhpcyAtIHVwICogdXAuWQog" ..
+"IGlmIHdhbGxVcC5NYWduaXR1ZGUgPCAwLjA1IHRoZW4gcmV0dXJuIG1kLlVuaXQgZW5kCiAgd2FsbFVwID0gd2FsbFVwLlVuaXQKICBsb2NhbCB0YW5nZW50" ..
+"ID0gbWQgLSB1cCAqIG1kOkRvdCh1cCkKICByZXR1cm4gdGFuZ2VudCArIHdhbGxVcCAqICgtbWQ6RG90KHVwKSkKIGVuZAogbG9jYWwgZnVuY3Rpb24gcmVz" ..
+"Y3VlRGlyKHRvUCkKICBsb2NhbCB1cCA9IHNwaWRlclVwCiAgaWYgdXAuWSA+IDAuNyB0aGVuIHJldHVybiB0b1AgZW5kCiAgbG9jYWwgd2FsbFVwID0gVmVj" ..
+"dG9yMy55QXhpcyAtIHVwICogdXAuWQogIGlmIHdhbGxVcC5NYWduaXR1ZGUgPCAwLjA1IHRoZW4gcmV0dXJuIHRvUCBlbmQKICB3YWxsVXAgPSB3YWxsVXAu" ..
+"VW5pdAogIGxvY2FsIHYgPSB0b1A6RG90KHdhbGxVcCkKICBsb2NhbCB0YW5nZW50ID0gdG9QIC0gdXAgKiB0b1A6RG90KHVwKSAtIHdhbGxVcCAqIHYKICBs" ..
+"b2NhbCBkID0gd2FsbFVwICogKCh2ID4gMykgYW5kIDEgb3IgLTEpCiAgaWYgdGFuZ2VudC5NYWduaXR1ZGUgPiAwLjUgdGhlbiBkID0gZCArIHRhbmdlbnQu" ..
+"VW5pdCAqIDAuNCBlbmQKICByZXR1cm4gZAogZW5kCiBsb2NhbCBmdW5jdGlvbiBjcmF3bChkaXIsIHNwZWVkLCBkdCkKICBsb2NhbCBMMSA9IHJpZy5sZWdz" ..
+"WzFdLkx1CiAgbG9jYWwgaHkgPSBiYXNlSGVpZ2h0KEwxKQogIGxvY2FsIHJlYWNoID0gTDEgKiBDT05GSUcuUkVBQ0hfRkFDVE9SCiAgbG9jYWwgdXAgPSBz" ..
+"cGlkZXJVcAogIGxvY2FsIHRkaXIgPSBuaWwKICBpZiBkaXIgdGhlbgogICBsb2NhbCB0ID0gZGlyIC0gdXAgKiBkaXI6RG90KHVwKQogICBpZiB0Lk1hZ25p" ..
+"dHVkZSA+IDAuMDUgdGhlbiB0ZGlyID0gdC5Vbml0IGVuZAogIGVuZAogIGxvY2FsIHN1cmYgPSBuaWwKICBpZiB0ZGlyIHRoZW4KICAgdHVyblRvd2FyZCh0" ..
+"ZGlyLCBDT05GSUcuVFVSTl9TUEVFRCwgZHQpCiAgIGxvY2FsIG9yaWdpbiA9IHNwaWRlclBvcyArIHVwICogKGh5ICogMC42KQogICBsb2NhbCBoaXQgPSBX" ..
+"b3Jrc3BhY2U6UmF5Y2FzdChvcmlnaW4sIHRkaXIgKiAocmVhY2ggKyAwLjUpLCBzdXJmYWNlUGFyYW1zKQogICBpZiBoaXQgdGhlbgogICAgbG9jYWwgbiA9" ..
+"IGhpdC5Ob3JtYWwKICAgIGlmIG4uWSA8IC0wLjMgdGhlbgogICAgIGlmIGhpdC5EaXN0YW5jZSA8PSByZWFjaCArIDAuNSB0aGVuIHRkaXIgPSBuaWwgZW5k" ..
+"CiAgICBlbHNlaWYgbi5ZIDwgMC43IG9yIHVwLlkgPCAwLjcgdGhlbgogICAgIGxvY2FsIGxpbSA9IChuLlkgPj0gMC43KSBhbmQgcmVhY2ggKiAwLjYgb3Ig" ..
+"cmVhY2ggKyAwLjUKICAgICBpZiBoaXQuRGlzdGFuY2UgPD0gbGltIHRoZW4gc3VyZiA9IGhpdDsgdGRpciA9IG5pbCBlbmQKICAgIGVuZAogICBlbmQKICBl" ..
+"bmQKICBpZiB0ZGlyIHRoZW4gc3BpZGVyUG9zICs9IHRkaXIgKiBzcGVlZCAqIGR0IGVuZAogIGlmIG5vdCBzdXJmIHRoZW4gc3VyZiA9IFdvcmtzcGFjZTpS" ..
+"YXljYXN0KHNwaWRlclBvcyArIHVwICogaHksIC11cCAqIChoeSArIDgpLCBzdXJmYWNlUGFyYW1zKSBlbmQKICBpZiBub3Qgc3VyZiBhbmQgdGRpciB0aGVu" ..
+"CiAgIGxvY2FsIG8gPSBzcGlkZXJQb3MgKyB1cCAqIGh5ICsgdGRpciAqIHJlYWNoCiAgIGxvY2FsIGQgPSAoLXVwIC0gdGRpcikuVW5pdCAqICgoaHkgKyBy" ..
+"ZWFjaCkgKiAxLjYpCiAgIHN1cmYgPSBXb3Jrc3BhY2U6UmF5Y2FzdChvLCBkLCBzdXJmYWNlUGFyYW1zKQogIGVuZAogIGlmIG5vdCBzdXJmIHRoZW4gc3Vy" ..
+"ZiA9IFdvcmtzcGFjZTpSYXljYXN0KHNwaWRlclBvcyArIFZlY3RvcjMubmV3KDAsIGh5LCAwKSwgVmVjdG9yMy5uZXcoMCwgLTMwMCwgMCksIHN1cmZhY2VQ" ..
+"YXJhbXMpIGVuZAogIGlmIHN1cmYgYW5kIHN1cmYuTm9ybWFsLlkgPiAtMC4zIHRoZW4KICAgc3BpZGVyVXAgPSBzcGlkZXJVcDpMZXJwKHN1cmYuTm9ybWFs" ..
+"LCBtYXRoLm1pbigxLCBkdCAqIDEwKSkuVW5pdAogICBzcGlkZXJQb3MgPSBzcGlkZXJQb3M6TGVycChzdXJmLlBvc2l0aW9uLCBtYXRoLm1pbigxLCBkdCAq" ..
+"IDE1KSkKICBlbmQKIGVuZAogbG9jYWwgZnVuY3Rpb24gZWFzZSh4KQogIHggPSBtYXRoLmNsYW1wKHgsIDAsIDEpCiAgcmV0dXJuIHggKiB4ICogKDMgLSAy" ..
+"ICogeCkKIGVuZAogbG9jYWwgZnVuY3Rpb24gc2V0dXBDYW1lcmEoKQogIC0tIG9ubHkgdXNlZCB3aGlsZSByaWRpbmcgc3BpZGVyOyBkbyBOT1QgZm9yY2Ug" ..
+"M3JkIHBlcnNvbiBvbiBzY3JpcHQgbG9hZAogIHBjYWxsKGZ1bmN0aW9uKCkKICAgcGxheWVyLkNhbWVyYU1vZGUgPSBFbnVtLkNhbWVyYU1vZGUuQ2xhc3Np" ..
+"YwogICBwbGF5ZXIuQ2FtZXJhTWluWm9vbURpc3RhbmNlID0gQ09ORklHLkNBTV9NSU5fWk9PTQogICBwbGF5ZXIuQ2FtZXJhTWF4Wm9vbURpc3RhbmNlID0g" ..
+"Q09ORklHLkNBTV9NQVhfWk9PTQogIGVuZCkKIGVuZAogbG9jYWwgZnVuY3Rpb24gcmVzdG9yZUZpcnN0UGVyc29uQ2FtZXJhKCkKICBwY2FsbChmdW5jdGlv" ..
+"bigpCiAgIHBsYXllci5DYW1lcmFNb2RlID0gRW51bS5DYW1lcmFNb2RlLkxvY2tGaXJzdFBlcnNvbgogICBwbGF5ZXIuQ2FtZXJhTWluWm9vbURpc3RhbmNl" ..
+"ID0gMC41CiAgIHBsYXllci5DYW1lcmFNYXhab29tRGlzdGFuY2UgPSAxMjgKICAgbG9jYWwgaHVtID0gcGxheWVyLkNoYXJhY3RlciBhbmQgcGxheWVyLkNo" ..
+"YXJhY3RlcjpGaW5kRmlyc3RDaGlsZE9mQ2xhc3MoIkh1bWFub2lkIikKICAgaWYgaHVtIGFuZCB3b3Jrc3BhY2UuQ3VycmVudENhbWVyYSB0aGVuCiAgICB3" ..
+"b3Jrc3BhY2UuQ3VycmVudENhbWVyYS5DYW1lcmFTdWJqZWN0ID0gaHVtCiAgIGVuZAogIGVuZCkKIGVuZAogLS0gZG8gbm90IGNhbGwgc2V0dXBDYW1lcmEo" ..
+"KSBoZXJlICh3YXMgZm9yY2luZyAzcmQgcGVyc29uIGZyb20gc3RhcnQpCiBsb2NhbCBmdW5jdGlvbiBzZXRQbGF5QnV0dG9uTGFiZWwodGV4dCkKICBpZiBw" ..
+"bGF5QnRuIHRoZW4KICAgcGNhbGwoZnVuY3Rpb24oKQogICAgaWYgcGxheUJ0bi5TZXRUZXh0IHRoZW4gcGxheUJ0bjpTZXRUZXh0KHRleHQpCiAgICBlbHNl" ..
+"aWYgcGxheUJ0bi5UZXh0TGFiZWwgdGhlbiBwbGF5QnRuLlRleHRMYWJlbC5UZXh0ID0gdGV4dCBlbmQKICAgZW5kKQogIGVuZAogZW5kCiBsb2NhbCBmdW5j" ..
+"dGlvbiBzZXRDcm91Y2hTdGF0ZShhY3RpdmUpCiAgY3JvdWNoVGFyZ2V0ID0gYWN0aXZlIGFuZCAxIG9yIDAKICBpZiBjaXJjbGVDcm91Y2hCdG4gdGhlbiBj" ..
+"aXJjbGVDcm91Y2hCdG4uVGV4dCA9IGFjdGl2ZSBhbmQgIlN0YW5kIiBvciAiQ3JvdWNoIiBlbmQKIGVuZAogbG9jYWwgZnVuY3Rpb24gc3RvcFJpZGluZygp" ..
+"CiAgcGNhbGwoZnVuY3Rpb24oKSBodW0uV2Fsa1NwZWVkID0gc2F2ZWRXYWxrU3BlZWQgZW5kKQogIHdhbGtCbGVuZCA9IDA7IGJvYlkgPSAwOyBzZXRDcm91" ..
+"Y2hTdGF0ZShmYWxzZSkKICB3YXNSaWRpbmcgPSBmYWxzZTsgcmVzY3VlID0gbmlsOyBjYXJyeSA9IG5pbAogIGlmIHJlc3RvcmVGaXJzdFBlcnNvbkNhbWVy" ..
+"YSB0aGVuIHJlc3RvcmVGaXJzdFBlcnNvbkNhbWVyYSgpIGVuZAogZW5kCgogbG9jYWwgZ29vZE5hbWVzID0ge30KIGxvY2FsIGd1ZXNzTmFtZXMgPSB7CiAg" ..
+"cGFsbGV0ID0geyAiUGFsbGV0TGlnaHRCcm93biIsICJQYWxsZXQiLCAiUGFsbGV0RGFya0Jyb3duIiwgIldvb2RlblBhbGxldCIgfSwKICBsYWRkZXIgPSB7" ..
+"ICJMYWRkZXIiLCAiTGFkZGVyTGlnaHRCcm93biIsICJMYWRkZXJEYXJrQnJvd24iLCAiV29vZGVuTGFkZGVyIiB9LAogfQogbG9jYWwgZnVuY3Rpb24gZmlu" ..
+"ZFJlbW90ZShuYW1lKQogIGZvciBfLCBkIGluIGlwYWlycyhSUzpHZXREZXNjZW5kYW50cygpKSBkbwogICBpZiBkLk5hbWUgPT0gbmFtZSBhbmQgKGQ6SXNB" ..
+"KCJSZW1vdGVGdW5jdGlvbiIpIG9yIGQ6SXNBKCJSZW1vdGVFdmVudCIpKSB0aGVuIHJldHVybiBkIGVuZAogIGVuZAogIHJldHVybiBuaWwKIGVuZAogbG9j" ..
+"YWwgZnVuY3Rpb24gY291bnRLaW5kKGtleXdvcmQpCiAgbG9jYWwgZiA9IHRveUZvbGRlcigpOyBsb2NhbCBjID0gMAogIGlmIGYgdGhlbiBmb3IgXywgdiBp" ..
+"biBpcGFpcnMoZjpHZXRDaGlsZHJlbigpKSBkbyBpZiB2Lk5hbWU6bG93ZXIoKTpmaW5kKGtleXdvcmQpIHRoZW4gYyArPSAxIGVuZCBlbmQgZW5kCiAgcmV0" ..
+"dXJuIGMKIGVuZAogbG9jYWwgZnVuY3Rpb24gc3Bhd25Ub3lCeU5hbWUobmFtZSwgY2YpCiAgbG9jYWwgcmVtb3RlID0gZmluZFJlbW90ZSgiU3Bhd25Ub3lS" ..
+"ZW1vdGVGdW5jdGlvbiIpCiAgaWYgbm90IHJlbW90ZSB0aGVuIHJldHVybiBmYWxzZSBlbmQKICBsb2NhbCBva2sgPSBwY2FsbChmdW5jdGlvbigpCiAgIGlm" ..
+"IHJlbW90ZTpJc0EoIlJlbW90ZUZ1bmN0aW9uIikgdGhlbiByZW1vdGU6SW52b2tlU2VydmVyKG5hbWUsIGNmLCBWZWN0b3IzLm5ldygwLCAwLCAwKSkKICAg" ..
+"ZWxzZSByZW1vdGU6RmlyZVNlcnZlcihuYW1lLCBjZiwgVmVjdG9yMy5uZXcoMCwgMCwgMCkpIGVuZAogIGVuZCkKICByZXR1cm4gb2trCiBlbmQKIGxvY2Fs" ..
+"IGZ1bmN0aW9uIGNhbmRpZGF0ZXMoa2luZCwga2V5d29yZCkKICBsb2NhbCBsaXN0LCBzZWVuID0ge30sIHt9CiAgbG9jYWwgZnVuY3Rpb24gYWRkKG4pIGlm" ..
+"IG4gYW5kIG5vdCBzZWVuW25dIHRoZW4gc2VlbltuXSA9IHRydWU7IGxpc3RbI2xpc3QgKyAxXSA9IG4gZW5kIGVuZAogIGFkZChnb29kTmFtZXNba2luZF0p" ..
+"CiAgZm9yIF8sIG4gaW4gaXBhaXJzKGd1ZXNzTmFtZXNba2luZF0gb3Ige30pIGRvIGFkZChuKSBlbmQKICByZXR1cm4gbGlzdAogZW5kCiBsb2NhbCBmdW5j" ..
+"dGlvbiBhdXRvU3Bhd24oKQogIGlmIG5vdCBmaW5kUmVtb3RlKCJTcGF3blRveVJlbW90ZUZ1bmN0aW9uIikgdGhlbiBrdW1vTG9nKCJTcGF3biByZW1vdGUg" ..
+"bm90IGZvdW5kIik7IHJldHVybiBmYWxzZSBlbmQKICBsb2NhbCBwYWxsZXQsIGxhZGRlcnMgPSBzY2FuKCkKICBsb2NhbCBuZWVkUGFsbGV0ID0gcGFsbGV0" ..
+"IGFuZCAwIG9yIDEKICBsb2NhbCBuZWVkTGFkZGVyID0gbWF0aC5tYXgoMCwgbGVnQ291bnQgKiBDT05GSUcuU0VHU19QRVJfTEVHIC0gI2xhZGRlcnMpCiAg" ..
+"aWYgbmVlZFBhbGxldCA9PSAwIGFuZCBuZWVkTGFkZGVyID09IDAgdGhlbiByZXR1cm4gdHJ1ZSBlbmQKICBrdW1vTG9nKHN0cmluZy5mb3JtYXQoIkF1dG8g" ..
+"c3Bhd246IFBhbGxldHMgJWQgTGFkZGVycyAlZCIsIG5lZWRQYWxsZXQsIG5lZWRMYWRkZXIpKQogIGxvY2FsIGJhc2UgPSBocnAuQ0ZyYW1lICogQ0ZyYW1l" ..
+"Lm5ldygwLCAwLCAtMTIpCiAgbG9jYWwgayA9IDAKICBsb2NhbCBmdW5jdGlvbiBzcGF3bktpbmQoa2luZCwga2V5d29yZCwgbmVlZCkKICAgZm9yIF8gPSAx" ..
+"LCBuZWVkIGRvCiAgICBsb2NhbCBiZWZvcmUgPSBjb3VudEtpbmQoa2V5d29yZCkKICAgIGxvY2FsIHBsYWNlZCwgdHJpZWQgPSBmYWxzZSwge30KICAgIGZv" ..
+"ciBfLCBubSBpbiBpcGFpcnMoY2FuZGlkYXRlcyhraW5kLCBrZXl3b3JkKSkgZG8KICAgICBsb2NhbCBjZiA9IGJhc2UgKiBDRnJhbWUubmV3KCgoayAlIDQp" ..
+"IC0gMS41KSAqIDQsIDMgKyBtYXRoLmZsb29yKGsgLyA0KSAqIDMsIDApCiAgICAgc3Bhd25Ub3lCeU5hbWUobm0sIGNmKTsgdGFzay53YWl0KDAuNCkKICAg" ..
+"ICB0cmllZFsjdHJpZWQgKyAxXSA9IG5tCiAgICAgaWYgY291bnRLaW5kKGtleXdvcmQpID4gYmVmb3JlIHRoZW4gZ29vZE5hbWVzW2tpbmRdID0gbm07IHBs" ..
+"YWNlZCA9IHRydWU7IGsgKz0gMTsgYnJlYWsgZW5kCiAgICBlbmQKICAgIGlmIG5vdCBwbGFjZWQgdGhlbiBrdW1vTG9nKGtpbmQgLi4gIiBjYW5ub3QgYmUg" ..
+"c3Bhd25lZCIpOyByZXR1cm4gZmFsc2UgZW5kCiAgIGVuZAogICByZXR1cm4gdHJ1ZQogIGVuZAogIGxvY2FsIG9rMSA9IHNwYXduS2luZCgicGFsbGV0Iiwg" ..
+"InBhbGxldCIsIG5lZWRQYWxsZXQpCiAgbG9jYWwgb2syID0gb2sxIGFuZCBzcGF3bktpbmQoImxhZGRlciIsICJsYWRkZXIiLCBuZWVkTGFkZGVyKQogIHRh" ..
+"c2sud2FpdCgwLjMpCiAgbG9jYWwgcDIsIGwyID0gc2NhbigpCiAgcmV0dXJuIChwMiB+PSBuaWwpIGFuZCAoI2wyID49IGxlZ0NvdW50ICogQ09ORklHLlNF" ..
+"R1NfUEVSX0xFRykKIGVuZAoKIGxvY2FsIGZ1bmN0aW9uIGRvQXNzZW1ibGUoKQogIGlmIGJ1c3kgdGhlbiByZXR1cm4gZW5kCiAgbG9jYWwgb2tiLCBtc2cg" ..
+"PSBidWlsZFJpZygpCiAgaWYgbm90IG9rYiB0aGVuIGt1bW9Mb2cobXNnKTsgcmV0dXJuIGVuZAogIGJ1c3kgPSB0cnVlOyBzdG9wUmlkaW5nKCk7IHN0YXRl" ..
+"ID0gImFzc2VtYmxpbmciCiAgc2V0UGxheUJ1dHRvbkxhYmVsKCJQbGF5IikKICBsb2NhbCBmcm9udCA9IGhycC5DRnJhbWUgKiBDRnJhbWUubmV3KDAsIDAs" ..
+"IC0xMCkKICBzcGlkZXJQb3MgPSBWZWN0b3IzLm5ldyhmcm9udC5Qb3NpdGlvbi5YLCBocnAuUG9zaXRpb24uWSAtIDMsIGZyb250LlBvc2l0aW9uLlopCiAg" ..
+"bG9jYWwgbHYgPSBocnAuQ0ZyYW1lLkxvb2tWZWN0b3IKICBzcGlkZXJGd2QgPSBWZWN0b3IzLm5ldyhsdi5YLCAwLCBsdi5aKQogIGlmIHNwaWRlckZ3ZC5N" ..
+"YWduaXR1ZGUgPCAwLjA1IHRoZW4gc3BpZGVyRndkID0gVmVjdG9yMy5uZXcoMCwgMCwgLTEpIGVuZAogIHNwaWRlckZ3ZCA9IHNwaWRlckZ3ZC5Vbml0CiAg" ..
+"Z3JvdW5kU25hcCgpOyBtYWtlQW5jaG9yKCk7IGxpZnQgPSBDT05GSUcuTElGVF9IRUlHSFQKICB0YXNrLnNwYXduKGZ1bmN0aW9uKCkKICAgbG9jYWwgb2tD" ..
+"b3VudCwgdG90YWwgPSBnYXRoZXIoKQogICB0YXNrLndhaXQoMS41KQogICBmb3IgaSA9IDQwLCAwLCAtMSBkbyBsaWZ0ID0gQ09ORklHLkxJRlRfSEVJR0hU" ..
+"ICogKGkgLyA0MCk7IHRhc2sud2FpdCgwLjA0KSBlbmQKICAgc3RhdGUgPSAiYXNzZW1ibGVkIjsgYnVzeSA9IGZhbHNlCiAgIGlmIG9rQ291bnQgPCB0b3Rh" ..
+"bCB0aGVuIGt1bW9Mb2coIlNvbWUgcGFydHMgYXJlIG1pc3NpbmcuIFRyeSBSZWNsYWltIikKICAgZWxzZSBrdW1vTG9nKCJBc3NlbWJsZWQiKSBlbmQKICBl" ..
+"bmQpCiBlbmQKIGxvY2FsIGZ1bmN0aW9uIHJlbGVhc2VSaWcoKQogIGZvciBfLCBpdGVtIGluIGlwYWlycyhhbGxJdGVtcygpKSBkbwogICBmb3IgXywgbSBp" ..
+"biBpcGFpcnMoaXRlbS5tb3ZlcnMpIGRvIG0uYnA6RGVzdHJveSgpOyBtLmJnOkRlc3Ryb3koKSBlbmQKICBlbmQKICByaWcgPSBuaWw7IHN0YXRlID0gImlk" ..
+"bGUiOyBsaWZ0ID0gMDsgYnVzeSA9IGZhbHNlCiAgc2V0UGxheUJ1dHRvbkxhYmVsKCJQbGF5Iik7IHN0b3BSaWRpbmcoKTsga3Vtb0xvZygiUmVsZWFzZWQi" ..
+"KQogZW5kCgogLS0gQ3JvdWNo44Oc44K/44Oz44Gv5raI44GX44Gf44KICiBkbyBsb2NhbCBwZyA9IHBsYXllcjpGaW5kRmlyc3RDaGlsZCgiUGxheWVyR3Vp" ..
+"IikgbG9jYWwgb2xkID0gcGcgYW5kIHBnOkZpbmRGaXJzdENoaWxkKCJLdW1vQ3JvdWNoQ2lyY2xlR3VpIikgaWYgb2xkIHRoZW4gb2xkOkRlc3Ryb3koKSBl" ..
+"bmQgZW5kCiBsb2NhbCBmdW5jdGlvbiBwaW5SaWRlcigpCiAgaWYgbm90IHJpZyB0aGVuIHJldHVybiBlbmQKICBsb2NhbCBMMSA9IHJpZy5sZWdzWzFdLkx1" ..
+"CiAgbG9jYWwgYm9keVkgPSBiYXNlSGVpZ2h0KEwxKSArIGxpZnQgKyBib2JZCiAgbG9jYWwgc3RhbmRPZmZzZXQgPSBodW0uSGlwSGVpZ2h0ICsgaHJwLlNp" ..
+"emUuWSAvIDIKICBocnAuQ0ZyYW1lID0gYW5jaG9yICogQ0ZyYW1lLm5ldygwLCBib2R5WSArIENPTkZJRy5QQUxMRVRfVE9QICsgc3RhbmRPZmZzZXQsIDAp" ..
+"CiAgaHJwLkFzc2VtYmx5TGluZWFyVmVsb2NpdHkgPSBWZWN0b3IzLnplcm8KICBocnAuQXNzZW1ibHlBbmd1bGFyVmVsb2NpdHkgPSBWZWN0b3IzLnplcm8K" ..
+"IGVuZAogbG9jYWwgZnVuY3Rpb24gY291bnRMb3N0KCkKICBsb2NhbCBsb3N0ID0gMAogIGZvciBfLCBpdCBpbiBpcGFpcnMoYWxsSXRlbXMoKSkgZG8KICAg" ..
+"aWYgaXQudGFyZ2V0UG9zIGFuZCAoaXQucGFydC5Qb3NpdGlvbiAtIGl0LnRhcmdldFBvcykuTWFnbml0dWRlID4gNiB0aGVuIGxvc3QgKz0gMSBlbmQKICBl" ..
+"bmQKICByZXR1cm4gbG9zdAogZW5kCiBsb2NhbCBsYXN0TG9zdExvZyA9IDAKIGxvY2FsIGZ1bmN0aW9uIHN0YXJ0UmVzY3VlKCkKICBzYXZlZFdhbGtTcGVl" ..
+"ZCA9IChodW0uV2Fsa1NwZWVkID4gMCBhbmQgaHVtLldhbGtTcGVlZCkgb3IgMTYKICByZXNjdWUgPSB7IHBoYXNlID0gIndhbGsiLCB0ID0gMCB9OyBjYXJy" ..
+"eSA9IG5pbDsgc3RhdGUgPSAicmVzY3VlIgogIGt1bW9Mb2coIkNvbWluZyB0byBnZXQgeW91IikKIGVuZAogbG9jYWwgZnVuY3Rpb24gaG9va0NoYXJhY3Rl" ..
+"cihjaGFyLCBpc1Jlc3Bhd24pCiAgY2hhclJlYWR5ID0gZmFsc2UKICBsb2NhbCBoID0gY2hhcjpXYWl0Rm9yQ2hpbGQoIkh1bWFub2lkIikKICBsb2NhbCBy" ..
+"ID0gY2hhcjpXYWl0Rm9yQ2hpbGQoIkh1bWFub2lkUm9vdFBhcnQiKQogIGhycCwgaHVtID0gciwgaDsgY2hhclJlYWR5ID0gdHJ1ZQogIGguRGllZDpDb25u" ..
+"ZWN0KGZ1bmN0aW9uKCkKICAgY2hhclJlYWR5ID0gZmFsc2UKICAgaWYgc3RhdGUgPT0gInBsYXlpbmciIG9yIHN0YXRlID09ICJyZXNjdWUiIHRoZW4KICAg" ..
+"IHdhc1JpZGluZyA9IHRydWU7IHJlc2N1ZSA9IG5pbDsgY2FycnkgPSBuaWw7IHN0YXRlID0gIndhaXRpbmciCiAgICB3YWxrQmxlbmQgPSAwOyBib2JZID0g" ..
+"MDsgc2V0Q3JvdWNoU3RhdGUoZmFsc2UpCiAgICBrdW1vTG9nKCJZb3UgZGllZC4gV2FpdGluZyBmb3IgcmVzcGF3biIpCiAgIGVuZAogIGVuZCkKICBpZiBp" ..
+"c1Jlc3Bhd24gYW5kIHdhc1JpZGluZyBhbmQgcmlnIHRoZW4KICAgd2FzUmlkaW5nID0gZmFsc2U7IHRhc2sud2FpdCgwLjUpCiAgIGlmIHN0YXRlID09ICJ3" ..
+"YWl0aW5nIiB0aGVuIHN0YXJ0UmVzY3VlKCkgZW5kCiAgZW5kCiBlbmQKIHBsYXllci5DaGFyYWN0ZXJBZGRlZDpDb25uZWN0KGZ1bmN0aW9uKGMpIGhvb2tD" ..
+"aGFyYWN0ZXIoYywgdHJ1ZSkgZW5kKQogaWYgcGxheWVyLkNoYXJhY3RlciB0aGVuIHRhc2suc3Bhd24oaG9va0NoYXJhY3RlciwgcGxheWVyLkNoYXJhY3Rl" ..
+"ciwgZmFsc2UpIGVuZAoKIGxvY2FsIGZ1bmN0aW9uIGlzTG9zdChpdGVtKQogIGlmIG5vdCBpc25ldHdvcmtvd25lciB0aGVuIHJldHVybiBmYWxzZSBlbmQK" ..
+"ICBmb3IgXywgbSBpbiBpcGFpcnMoaXRlbS5tb3ZlcnMpIGRvCiAgIGxvY2FsIG9raywgciA9IHBjYWxsKGlzbmV0d29ya293bmVyLCBtLnBhcnQpCiAgIGlm" ..
+"IG9rayBhbmQgbm90IHIgdGhlbiByZXR1cm4gdHJ1ZSBlbmQKICBlbmQKICByZXR1cm4gZmFsc2UKIGVuZAogbG9jYWwgZnVuY3Rpb24gZW5zdXJlTW92ZXJz" ..
+"KGl0ZW0pCiAgZm9yIF8sIG0gaW4gaXBhaXJzKGl0ZW0ubW92ZXJzKSBkbwogICBpZiBtLnBhcnQuUGFyZW50IHRoZW4KICAgIGlmIG5vdCBtLmJwLlBhcmVu" ..
+"dCB0aGVuCiAgICAgbG9jYWwgYnAgPSBJbnN0YW5jZS5uZXcoIkJvZHlQb3NpdGlvbiIpCiAgICAgYnAuTmFtZSA9ICJLdW1vQlAiOyBicC5NYXhGb3JjZSA9" ..
+"IFZlY3RvcjMubmV3KDFlNywxZTcsMWU3KTsgYnAuUCA9IDIwMDAwOyBicC5EID0gMTAwMAogICAgIGJwLlBvc2l0aW9uID0gbS5wYXJ0LlBvc2l0aW9uOyBi" ..
+"cC5QYXJlbnQgPSBtLnBhcnQ7IG0uYnAgPSBicAogICAgZW5kCiAgICBpZiBub3QgbS5iZy5QYXJlbnQgdGhlbgogICAgIGxvY2FsIGJnID0gSW5zdGFuY2Uu" ..
+"bmV3KCJCb2R5R3lybyIpCiAgICAgYmcuTmFtZSA9ICJLdW1vQkciOyBiZy5NYXhUb3JxdWUgPSBWZWN0b3IzLm5ldygxZTcsMWU3LDFlNyk7IGJnLlAgPSAy" ..
+"MDAwMDsgYmcuRCA9IDUwMAogICAgIGJnLkNGcmFtZSA9IG0ucGFydC5DRnJhbWU7IGJnLlBhcmVudCA9IG0ucGFydDsgbS5iZyA9IGJnCiAgICBlbmQKICAg" ..
+"ZW5kCiAgZW5kCiBlbmQKCiBsb2NhbCBsb3N0SWR4LCBsb3N0TG9nVCA9IDAsIDAKIGxvY2FsIGFjYywgYWNjMiwgcmVvd24gPSAwLCAwLCAwCiBsb2NhbCBm" ..
+"cHNBY2MsIGZwc0ZyYW1lcywgZnBzID0gMCwgMCwgMAoKIFJ1blNlcnZpY2UuSGVhcnRiZWF0OkNvbm5lY3QoZnVuY3Rpb24oZHQpCiAgZnBzRnJhbWVzICs9" ..
+"IDE7IGZwc0FjYyArPSBkdAogIGlmIGZwc0FjYyA+PSAxIHRoZW4gZnBzID0gZnBzRnJhbWVzIC8gZnBzQWNjOyBmcHNGcmFtZXMgPSAwOyBmcHNBY2MgPSAw" ..
+"IGVuZAogIGxvY2FsIGFsaXZlID0gY2hhclJlYWR5IGFuZCBocnAuUGFyZW50IH49IG5pbCBhbmQgaHVtLkhlYWx0aCA+IDAKICBjcm91Y2ggKz0gKGNyb3Vj" ..
+"aFRhcmdldCAtIGNyb3VjaCkgKiBtYXRoLm1pbigxLCBkdCAqIDQpCgogIGlmIHN0YXRlID09ICJwbGF5aW5nIiBhbmQgYWxpdmUgdGhlbgogICBodW0uV2Fs" ..
+"a1NwZWVkID0gMAogICBsb2NhbCBkaXIgPSBpbnB1dERpcigpCiAgIGxvY2FsIG1vdmluZyA9IGRpciB+PSBuaWwKICAgaWYgbW92aW5nIHRoZW4gd2Fsa1Qg" ..
+"Kz0gZHQgKiBDT05GSUcuTU9WRV9TUEVFRCAqIENPTkZJRy5TVEVQX1JBVEUgLyAzIGVuZAogICBjcmF3bChkaXIsIENPTkZJRy5NT1ZFX1NQRUVELCBkdCkK" ..
+"ICAgbG9jYWwgdGFyZ2V0ID0gbW92aW5nIGFuZCAxIG9yIDAKICAgd2Fsa0JsZW5kICs9ICh0YXJnZXQgLSB3YWxrQmxlbmQpICogbWF0aC5taW4oMSwgZHQg" ..
+"KiA4KQogICBib2JZID0gbWF0aC5zaW4od2Fsa1QgKiAyKSAqIENPTkZJRy5CT0IgKiB3YWxrQmxlbmQKICAgbWFrZUFuY2hvcigpCiAgZW5kCgogIGlmIHN0" ..
+"YXRlID09ICJ3YWl0aW5nIiBhbmQgcmlnIHRoZW4KICAgd2Fsa0JsZW5kICs9ICgwIC0gd2Fsa0JsZW5kKSAqIG1hdGgubWluKDEsIGR0ICogOCk7IGJvYlkg" ..
+"PSAwOyBtYWtlQW5jaG9yKCkKICBlbHNlaWYgc3RhdGUgPT0gInJlc2N1ZSIgYW5kIHJpZyBhbmQgcmVzY3VlIGFuZCBhbGl2ZSB0aGVuCiAgIGxvY2FsIEwx" ..
+"ID0gcmlnLmxlZ3NbMV0uTHUKICAgbG9jYWwgYm9keVkgPSBiYXNlSGVpZ2h0KEwxKQogICBsb2NhbCBwcG9zID0gaHJwLlBvc2l0aW9uCiAgIGxvY2FsIHRv" ..
+"UCA9IHBwb3MgLSBzcGlkZXJQb3MKICAgbG9jYWwgdGFuZyA9IHRvUCAtIHNwaWRlclVwICogdG9QOkRvdChzcGlkZXJVcCkKICAgbG9jYWwgZGlzdCA9IHRh" ..
+"bmcuTWFnbml0dWRlCiAgIGlmIHJlc2N1ZS5waGFzZSA9PSAid2FsayIgdGhlbgogICAgbG9jYWwgbmQgPSB0b1A6RG90KHNwaWRlclVwKQogICAgbG9jYWwg" ..
+"bmVhciA9IGRpc3QgPD0gTDEgKiBDT05GSUcuR1JBQl9GQUNUT1IgYW5kIG5kID4gLTQgYW5kIG5kIDwgYmFzZUhlaWdodChMMSkgKyA5CiAgICBpZiBub3Qg" ..
+"bmVhciB0aGVuCiAgICAgd2Fsa1QgKz0gZHQgKiBDT05GSUcuUkVTQ1VFX1NQRUVEICogQ09ORklHLlNURVBfUkFURSAvIDMKICAgICB3YWxrQmxlbmQgKz0g" ..
+"KDEgLSB3YWxrQmxlbmQpICogbWF0aC5taW4oMSwgZHQgKiA4KQogICAgIGJvYlkgPSBtYXRoLnNpbih3YWxrVCAqIDIpICogQ09ORklHLkJPQiAqIHdhbGtC" ..
+"bGVuZAogICAgIGNyYXdsKHJlc2N1ZURpcih0b1ApLCBDT05GSUcuUkVTQ1VFX1NQRUVELCBkdCk7IG1ha2VBbmNob3IoKQogICAgZWxzZQogICAgIHJlc2N1" ..
+"ZS5waGFzZSA9ICJyZWFjaCI7IHJlc2N1ZS50ID0gMDsgaHVtLldhbGtTcGVlZCA9IDAKICAgICB3YWxrQmxlbmQgPSAwOyBib2JZID0gMDsgbWFrZUFuY2hv" ..
+"cigpCiAgICAgbG9jYWwgcGwgPSBhbmNob3I6UG9pbnRUb09iamVjdFNwYWNlKHBwb3MpCiAgICAgbG9jYWwgZGwgPSBWZWN0b3IzLm5ldyhwbC5YLCAwLCBw" ..
+"bC5aKQogICAgIGlmIGRsLk1hZ25pdHVkZSA+IDAuMSB0aGVuIGRsID0gZGwuVW5pdCBlbHNlIGRsID0gVmVjdG9yMy5uZXcoMCwgMCwgLTEpIGVuZAogICAg" ..
+"IGxvY2FsIGJlc3QsIGJlc3REb3QgPSByaWcubGVnc1sxXSwgLTIKICAgICBmb3IgXywgbCBpbiBpcGFpcnMocmlnLmxlZ3MpIGRvCiAgICAgIGxvY2FsIGho" ..
+"ID0gVmVjdG9yMy5uZXcobWF0aC5jb3MobC5heiksIDAsIG1hdGguc2luKGwuYXopKQogICAgICBsb2NhbCBkZCA9IGhoOkRvdChkbCkKICAgICAgaWYgZGQg" ..
+"PiBiZXN0RG90IHRoZW4gYmVzdERvdCA9IGRkOyBiZXN0ID0gbCBlbmQKICAgICBlbmQKICAgICBsb2NhbCBoaCA9IFZlY3RvcjMubmV3KG1hdGguY29zKGJl" ..
+"c3QuYXopLCAwLCBtYXRoLnNpbihiZXN0LmF6KSkKICAgICByZXNjdWUucmVzdEYgPSBoaCAqIChMMSAqIENPTkZJRy5SRUFDSF9GQUNUT1IpCiAgICAgY2Fy" ..
+"cnkgPSB7IGxlZyA9IGJlc3QsIEYgPSByZXNjdWUucmVzdEYsIGZvb3RXb3JsZCA9IHBwb3MgfQogICAgZW5kCiAgIGVsc2VpZiByZXNjdWUucGhhc2UgPT0g" ..
+"InJlYWNoIiB0aGVuCiAgICByZXNjdWUudCArPSBkdDsgdHVyblRvd2FyZCh0YW5nLCBDT05GSUcuVFVSTl9TUEVFRCwgZHQpOyBtYWtlQW5jaG9yKCkKICAg" ..
+"IGxvY2FsIGdyYWJMb2NhbCA9IGFuY2hvcjpQb2ludFRvT2JqZWN0U3BhY2UoaHJwLlBvc2l0aW9uKQogICAgY2FycnkuRiA9IHJlc2N1ZS5yZXN0RjpMZXJw" ..
+"KGdyYWJMb2NhbCwgZWFzZShyZXNjdWUudCAvIDAuOSkpCiAgICBpZiByZXNjdWUudCA+PSAwLjkgdGhlbiByZXNjdWUucGhhc2UgPSAiZ3JhYiI7IHJlc2N1" ..
+"ZS50ID0gMCBlbmQKICAgZWxzZWlmIHJlc2N1ZS5waGFzZSA9PSAiZ3JhYiIgdGhlbgogICAgcmVzY3VlLnQgKz0gZHQ7IG1ha2VBbmNob3IoKQogICAgY2Fy" ..
+"cnkuRiA9IGFuY2hvcjpQb2ludFRvT2JqZWN0U3BhY2UoaHJwLlBvc2l0aW9uKQogICAgaWYgcmVzY3VlLnQgPj0gMC4zIHRoZW4gcmVzY3VlLnBoYXNlID0g" ..
+"ImNhcnJ5IjsgcmVzY3VlLnQgPSAwOyByZXNjdWUuZ3JhYkxvY2FsID0gY2FycnkuRiBlbmQKICAgZWxzZWlmIHJlc2N1ZS5waGFzZSA9PSAiY2FycnkiIHRo" ..
+"ZW4KICAgIHJlc2N1ZS50ICs9IGR0OyBtYWtlQW5jaG9yKCkKICAgIGxvY2FsIHUgPSBlYXNlKHJlc2N1ZS50IC8gMS42KQogICAgbG9jYWwgdG9wTG9jYWwg" ..
+"PSBWZWN0b3IzLm5ldygwLCBib2R5WSArIENPTkZJRy5QQUxMRVRfVE9QICsgaHVtLkhpcEhlaWdodCArIGhycC5TaXplLlkgLyAyLCAwKQogICAgY2Fycnku" ..
+"RiA9IHJlc2N1ZS5ncmFiTG9jYWw6TGVycCh0b3BMb2NhbCwgdSkgKyBWZWN0b3IzLm5ldygwLCBtYXRoLnNpbihtYXRoLnBpICogdSkgKiBMMSAqIDAuNiwg" ..
+"MCkKICAgZW5kCiAgZW5kCgogIGlmIHJpZyBhbmQgc3RhdGUgfj0gImlkbGUiIHRoZW4gYXBwbHlQb3NlKCkgZW5kCiAgaWYgcmlnIGFuZCBzdGF0ZSA9PSAi" ..
+"cGxheWluZyIgYW5kIGFsaXZlIGFuZCBub3QgYnVzeSB0aGVuIHBpblJpZGVyKCkgZW5kCiAgaWYgcmlnIGFuZCBzdGF0ZSA9PSAicmVzY3VlIiBhbmQgcmVz" ..
+"Y3VlIGFuZCByZXNjdWUucGhhc2UgPT0gImNhcnJ5IiBhbmQgY2FycnkgYW5kIGNhcnJ5LmZvb3RXb3JsZCBhbmQgYWxpdmUgdGhlbgogICBocnAuQ0ZyYW1l" ..
+"ID0gQ0ZyYW1lLm5ldyhjYXJyeS5mb290V29ybGQpICogKGFuY2hvciAtIGFuY2hvci5Qb3NpdGlvbikKICAgaHJwLkFzc2VtYmx5TGluZWFyVmVsb2NpdHkg" ..
+"PSBWZWN0b3IzLnplcm87IGhycC5Bc3NlbWJseUFuZ3VsYXJWZWxvY2l0eSA9IFZlY3RvcjMuemVybwogICBpZiByZXNjdWUudCA+PSAxLjYgdGhlbiBzdGF0" ..
+"ZSA9ICJwbGF5aW5nIjsgcmVzY3VlID0gbmlsOyBjYXJyeSA9IG5pbDsgd2Fsa0JsZW5kID0gMDsga3Vtb0xvZygiUmVjbGFpbSBjb21wbGV0ZSEiKSBlbmQK" ..
+"ICBlbmQKCiAgaWYgcmlnIGFuZCBzdGF0ZSB+PSAiaWRsZSIgYW5kIG5vdCBidXN5IHRoZW4KICAgbG9jYWwgbGlzdCA9IGFsbEl0ZW1zKCkKICAgbG9jYWwg" ..
+"bG9zdExpc3QgPSB7fQogICBmb3IgXywgaXRlbSBpbiBpcGFpcnMobGlzdCkgZG8gaWYgaXNMb3N0KGl0ZW0pIHRoZW4gbG9zdExpc3RbI2xvc3RMaXN0ICsg" ..
+"MV0gPSBpdGVtIGVuZCBlbmQKICAgaWYgI2xvc3RMaXN0ID4gMCB0aGVuCiAgICBmb3IgXyA9IDEsIG1hdGgubWluKDMsICNsb3N0TGlzdCkgZG8KICAgICBs" ..
+"b3N0SWR4ID0gKGxvc3RJZHggJSAjbG9zdExpc3QpICsgMQogICAgIGxvY2FsIGl0ZW0gPSBsb3N0TGlzdFtsb3N0SWR4XQogICAgIGZvciBfLCBtIGluIGlw" ..
+"YWlycyhpdGVtLm1vdmVycykgZG8gZmlyZSgiU2V0TmV0d29ya093bmVyIiwgbS5wYXJ0LCBtLnBhcnQuQ0ZyYW1lKSBlbmQKICAgIGVuZAogICAgaWYgb3Mu" ..
+"Y2xvY2soKSAtIGxvc3RMb2dUID4gMyB0aGVuIGxvc3RMb2dUID0gb3MuY2xvY2soKTsga3Vtb0xvZyhzdHJpbmcuZm9ybWF0KCJHcmFiYmVkPyBSZWNsYWlt" ..
+"aW5nICVkIHBhcnRzIiwgI2xvc3RMaXN0KSkgZW5kCiAgIGVsc2UKICAgIHJlb3duID0gKHJlb3duICUgbWF0aC5tYXgoMSwjbGlzdCkpICsgMQogICAgbG9j" ..
+"YWwgaXRlbSA9IGxpc3RbcmVvd25dCiAgICBpZiBpdGVtIHRoZW4gZm9yIF8sIG0gaW4gaXBhaXJzKGl0ZW0ubW92ZXJzKSBkbyBmaXJlKCJTZXROZXR3b3Jr" ..
+"T3duZXIiLCBtLnBhcnQsIG0ucGFydC5DRnJhbWUpIGVuZCBlbmQKICAgZW5kCiAgZW5kCgogIGFjYzIgKz0gZHQKICBpZiBhY2MyID4gMSB0aGVuCiAgIGFj" ..
+"YzIgPSAwOyB1cGRhdGVDb2xsaWRlKCk7IHJlZnJlc2hGaWx0ZXIoKTsgc2V0dXBDYW1lcmEoKQogICBmb3IgXywgaXQgaW4gaXBhaXJzKGFsbEl0ZW1zKCkp" ..
+"IGRvIGVuc3VyZU1vdmVycyhpdCkgZW5kCiAgZW5kCiAgYWNjICs9IGR0CiAgaWYgYWNjID4gMC4zIGFuZCBub3QgYnVzeSB0aGVuCiAgIGFjYyA9IDAKICAg" ..
+"aWYgcmlnIGFuZCAoc3RhdGUgPT0gInBsYXlpbmciIG9yIHN0YXRlID09ICJhc3NlbWJsZWQiIG9yIHN0YXRlID09ICJyZXNjdWUiKSB0aGVuCiAgICBsb2Nh" ..
+"bCBsb3N0ID0gY291bnRMb3N0KCkKICAgIGlmIGxvc3QgPiAwIGFuZCBvcy5jbG9jaygpIC0gbGFzdExvc3RMb2cgPiAzIHRoZW4gbGFzdExvc3RMb2cgPSBv" ..
+"cy5jbG9jaygpOyBrdW1vTG9nKHN0cmluZy5mb3JtYXQoIkNvbGxhcHNlIGRldGVjdGVkOiAlZCBwYXJ0cyBzaGlmdGVkIiwgbG9zdCkpIGVuZAogICBlbmQK" ..
+"ICAgbG9jYWwgcGluZyA9ICI/IgogICBwY2FsbChmdW5jdGlvbigpIHBpbmcgPSB0b3N0cmluZyhtYXRoLmZsb29yKFN0YXRzLk5ldHdvcmsuU2VydmVyU3Rh" ..
+"dHNJdGVtWyJEYXRhIFBpbmciXTpHZXRWYWx1ZSgpKSkgZW5kKQogICBzdGF0c1RleHQgPSBzdHJpbmcuZm9ybWF0KCJGUFM6JWQgUGluZzolcyIsIG1hdGgu" ..
+"Zmxvb3IoZnBzICsgMC41KSwgcGluZykKICAgaWYgc3RhdHNMYWJlbCBhbmQgc3RhdHNMYWJlbC5TZXRUZXh0IHRoZW4gcGNhbGwoZnVuY3Rpb24oKSBzdGF0" ..
+"c0xhYmVsOlNldFRleHQoc3RhdHNUZXh0KSBlbmQpIGVuZAogIGVuZAogZW5kKQoKIC0tIGV4cG9ydCBmb3IgVUkKIF9HLkxvdHVzX0t1bW8gPSB7CiAgQXNz" ..
+"ZW1ibGUgPSBmdW5jdGlvbigpCiAgIGlmIGJ1c3kgdGhlbiByZXR1cm4gZW5kCiAgIGxvY2FsIHBhbGxldCwgbGFkZGVycyA9IHNjYW4oKQogICBpZiBub3Qg" ..
+"cGFsbGV0IG9yICNsYWRkZXJzIDwgbGVnQ291bnQgKiBDT05GSUcuU0VHU19QRVJfTEVHIHRoZW4KICAgIGJ1c3kgPSB0cnVlCiAgICB0YXNrLnNwYXduKGZ1" ..
+"bmN0aW9uKCkKICAgICBsb2NhbCBva1NwID0gYXV0b1NwYXduKCk7IGJ1c3kgPSBmYWxzZQogICAgIGlmIG9rU3AgdGhlbiBkb0Fzc2VtYmxlKCkgZW5kCiAg" ..
+"ICBlbmQpCiAgICByZXR1cm4KICAgZW5kCiAgIGRvQXNzZW1ibGUoKQogIGVuZCwKICBQbGF5U3RvcCA9IGZ1bmN0aW9uKCkKICAgaWYgc3RhdGUgPT0gImFz" ..
+"c2VtYmxlZCIgdGhlbgogICAgc3RhdGUgPSAicGxheWluZyI7IHNldFBsYXlCdXR0b25MYWJlbCgiU3RvcCIpOyBzZXR1cENhbWVyYSgpOyB1cGRhdGVDb2xs" ..
+"aWRlKCkKICAgIGxvY2FsIEwxID0gcmlnLmxlZ3NbMV0uTHUKICAgIGxvY2FsIGJvZHlZID0gYmFzZUhlaWdodChMMSkKICAgIHNhdmVkV2Fsa1NwZWVkID0g" ..
+"aHVtLldhbGtTcGVlZCA+IDAgYW5kIGh1bS5XYWxrU3BlZWQgb3IgMTYKICAgIGhycC5DRnJhbWUgPSBDRnJhbWUubmV3KHNwaWRlclBvcyArIFZlY3RvcjMu" ..
+"bmV3KDAsIGJvZHlZICsgNSwgMCkpCiAgICBocnAuQXNzZW1ibHlMaW5lYXJWZWxvY2l0eSA9IFZlY3RvcjMuemVybwogICAga3Vtb0xvZygiT24gdGhlIHBh" ..
+"bGxldC4gV2FsayB3aXRoIHRoZSBqb3lzdGljayIpCiAgIGVsc2VpZiBzdGF0ZSA9PSAicGxheWluZyIgb3Igc3RhdGUgPT0gInJlc2N1ZSIgb3Igc3RhdGUg" ..
+"PT0gIndhaXRpbmciIHRoZW4KICAgIHN0YXRlID0gImFzc2VtYmxlZCI7IHNldFBsYXlCdXR0b25MYWJlbCgiUGxheSIpOyBzdG9wUmlkaW5nKCk7IHVwZGF0" ..
+"ZUNvbGxpZGUoKQogICAga3Vtb0xvZygiU3RvcHBlZCIpCiAgIGVsc2Uga3Vtb0xvZygiUHJlc3MgQXNzZW1ibGUgZmlyc3QiKSBlbmQKICBlbmQsCiAgUmVj" ..
+"bGFpbSA9IGZ1bmN0aW9uKCkKICAgaWYgYnVzeSBvciBub3QgcmlnIHRoZW4gcmV0dXJuIGVuZAogICBidXN5ID0gdHJ1ZQogICBpZiBzdGF0ZSA9PSAicGxh" ..
+"eWluZyIgdGhlbiBzdGF0ZSA9ICJhc3NlbWJsZWQiOyBzZXRQbGF5QnV0dG9uTGFiZWwoIlBsYXkiKTsgc3RvcFJpZGluZygpOyB1cGRhdGVDb2xsaWRlKCkg" ..
+"ZW5kCiAgIHRhc2suc3Bhd24oZnVuY3Rpb24oKSBnYXRoZXIoKTsgYnVzeSA9IGZhbHNlIGVuZCkKICBlbmQsCiAgUmVsZWFzZSA9IHJlbGVhc2VSaWcsCiAg" ..
+"U2V0TGVncyA9IGZ1bmN0aW9uKHYpIGxlZ0NvdW50ID0gdiBlbmQsCiAgU2V0U2VncyA9IGZ1bmN0aW9uKHYpIENPTkZJRy5TRUdTX1BFUl9MRUcgPSB2IGVu" ..
+"ZCwKICBTZXRDb25maWcgPSBmdW5jdGlvbihrZXksIHYpIENPTkZJR1trZXldID0gdiBlbmQsCiAgUmVzZXRDb25maWcgPSBmdW5jdGlvbigpCiAgIENPTkZJ" ..
+"RyA9IHRhYmxlLmNsb25lKERFRkFVTFRfQ09ORklHKTsgbGVnQ291bnQgPSBERUZBVUxUX0NPTkZJRy5MRUdTCiAgZW5kLAogIEJpbmRTdGF0c0xhYmVsID0g" ..
+"ZnVuY3Rpb24obGJsKSBzdGF0c0xhYmVsID0gbGJsIGVuZCwKICBCaW5kUGxheUJ0biA9IGZ1bmN0aW9uKGJ0bikgcGxheUJ0biA9IGJ0biBlbmQsCiAgREVG" ..
+"QVVMVCA9IERFRkFVTFRfQ09ORklHLAogfQoKIHByaW50KCJbU3BpZGVyXSBSZWFkeS4gU3Bhd24gdG95cyBhbmQgcHJlc3MgQXNzZW1ibGUiKQplbmQgLS0g" ..
+"X19Mb3R1c19Mb2FkS3VtbwoKCS0tIOiqreOBv+OBk+OCgO+8iOWkseaVl+OBl+OBpuOCguOCpuOCo+ODs+ODieOCpuOBr+mWi+OBj++8iQoJX0cuTG90dXNf" ..
+"S3VtbyA9IG5pbAoJbG9jYWwgb2tLdW1vLCBlcnJLdW1vID0gcGNhbGwoX19Mb3R1c19Mb2FkS3VtbykKCWxvY2FsIEsgPSBva0t1bW8gYW5kIF9HLkxvdHVz" ..
+"X0t1bW8gb3IgbmlsCglfRy5Mb3R1c19LdW1vID0gbmlsCglpZiBub3Qgb2tLdW1vIHRoZW4gd2FybigiW0dhbGF4eV0gU3BpZGVyIGxvYWQgZmFpbGVkOiIs" ..
+"IGVyckt1bW8pIGVuZAoKCS0tIOicmOibm+OCv+ODluOBrk1lbnXvvIhMb3R1c+OBqOWQjOOBmO+8iQoJbG9jYWwgTGVmdCA9IEt1bW9UYWI6QWRkTGVmdEdy" ..
+"b3VwYm94KCJTcGlkZXIgQ29udHJvbCIsICJidWciKQoJbG9jYWwgUmlnaHQgPSBLdW1vVGFiOkFkZFJpZ2h0R3JvdXBib3goIkRldGFpbGVkIFNldHRpbmdz" ..
+"IiwgInNldHRpbmdzLTIiKQoJaWYgbm90IEsgdGhlbgoJCXNhZmUoZnVuY3Rpb24oKSByZXR1cm4gTGVmdDpBZGRMYWJlbCgiR2FsYXh5S3Vtb05vdExvYWRl" ..
+"ZCIsIHsgVGV4dCA9ICJTcGlkZXIgZmFpbGVkIHRvIGxvYWQiLCBEb2VzV3JhcCA9IHRydWUgfSkgZW5kKQoJZWxzZQoJCWxvY2FsIHN0ID0gc2FmZShmdW5j" ..
+"dGlvbigpIHJldHVybiBMZWZ0OkFkZExhYmVsKCJHYWxheHlLdW1vU3RhdHMiLCB7IFRleHQgPSAiRlBTOjAgUGluZzo/IiwgRG9lc1dyYXAgPSB0cnVlIH0p" ..
+"IGVuZCkKCQlpZiBzdCB0aGVuIHBjYWxsKGZ1bmN0aW9uKCkgSy5CaW5kU3RhdHNMYWJlbChzdCkgZW5kKSBlbmQKCQlzYWZlKGZ1bmN0aW9uKCkgcmV0dXJu" ..
+"IExlZnQ6QWRkQnV0dG9uKHsgVGV4dCA9ICJBc3NlbWJsZSIsIEZ1bmMgPSBmdW5jdGlvbigpIEsuQXNzZW1ibGUoKSBlbmQgfSkgZW5kKQoJCWxvY2FsIHBi" ..
+"ID0gc2FmZShmdW5jdGlvbigpIHJldHVybiBMZWZ0OkFkZEJ1dHRvbih7IFRleHQgPSAiUGxheSAvIFN0b3AiLCBGdW5jID0gZnVuY3Rpb24oKSBLLlBsYXlT" ..
+"dG9wKCkgZW5kIH0pIGVuZCkKCQlpZiBwYiB0aGVuIHBjYWxsKGZ1bmN0aW9uKCkgSy5CaW5kUGxheUJ0bihwYikgZW5kKSBlbmQKCQlzYWZlKGZ1bmN0aW9u" ..
+"KCkgcmV0dXJuIExlZnQ6QWRkQnV0dG9uKHsgVGV4dCA9ICJSZWNsYWltIiwgRnVuYyA9IGZ1bmN0aW9uKCkgSy5SZWNsYWltKCkgZW5kIH0pIGVuZCkKCQlz" ..
+"YWZlKGZ1bmN0aW9uKCkgcmV0dXJuIExlZnQ6QWRkQnV0dG9uKHsgVGV4dCA9ICJSZWxlYXNlIiwgRnVuYyA9IGZ1bmN0aW9uKCkgSy5SZWxlYXNlKCkgZW5k" ..
+"IH0pIGVuZCkKCQlsb2NhbCBEID0gSy5ERUZBVUxUCgkJc2FmZShmdW5jdGlvbigpIHJldHVybiBSaWdodDpBZGRTbGlkZXIoIkdhbGF4eUt1bW9MZWdzIiwg" ..
+"eyBUZXh0ID0gIkxlZyBDb3VudCIsIERlZmF1bHQgPSBELkxFR1MsIE1pbiA9IEQuTUlOX0xFR1MsIE1heCA9IEQuTUFYX0xFR1MsIFJvdW5kaW5nID0gMCwg" ..
+"Q2FsbGJhY2sgPSBmdW5jdGlvbih2KSBLLlNldExlZ3ModikgZW5kIH0pIGVuZCkKCQlzYWZlKGZ1bmN0aW9uKCkgcmV0dXJuIFJpZ2h0OkFkZFNsaWRlcigi" ..
+"R2FsYXh5S3Vtb1NlZ3MiLCB7IFRleHQgPSAiTGVnIExlbmd0aCIsIERlZmF1bHQgPSBELlNFR1NfUEVSX0xFRywgTWluID0gRC5NSU5fU0VHUywgTWF4ID0g" ..
+"RC5NQVhfU0VHUywgUm91bmRpbmcgPSAwLCBDYWxsYmFjayA9IGZ1bmN0aW9uKHYpIEsuU2V0U2Vncyh2KSBlbmQgfSkgZW5kKQoJCXNhZmUoZnVuY3Rpb24o" ..
+"KSByZXR1cm4gUmlnaHQ6QWRkU2xpZGVyKCJHYWxheHlLdW1vTW92ZSIsIHsgVGV4dCA9ICJXYWxrIFNwZWVkIiwgRGVmYXVsdCA9IEQuTU9WRV9TUEVFRCwg" ..
+"TWluID0gNCwgTWF4ID0gNTAsIFJvdW5kaW5nID0gMCwgQ2FsbGJhY2sgPSBmdW5jdGlvbih2KSBLLlNldENvbmZpZygiTU9WRV9TUEVFRCIsIHYpIGVuZCB9" ..
+"KSBlbmQpCgkJc2FmZShmdW5jdGlvbigpIHJldHVybiBSaWdodDpBZGRTbGlkZXIoIkdhbGF4eUt1bW9IZWlnaHQiLCB7IFRleHQgPSAiUGFsbGV0IEhlaWdo" ..
+"dCIsIERlZmF1bHQgPSBELkhFSUdIVF9GQUNUT1IsIE1pbiA9IDAuMiwgTWF4ID0gMS41LCBSb3VuZGluZyA9IDIsIENhbGxiYWNrID0gZnVuY3Rpb24odikg" ..
+"Sy5TZXRDb25maWcoIkhFSUdIVF9GQUNUT1IiLCB2KSBlbmQgfSkgZW5kKQoJCXNhZmUoZnVuY3Rpb24oKSByZXR1cm4gUmlnaHQ6QWRkQnV0dG9uKHsgVGV4" ..
+"dCA9ICJSZXNldCBTZXR0aW5ncyIsIEZ1bmMgPSBmdW5jdGlvbigpIEsuUmVzZXRDb25maWcoKSBlbmQgfSkgZW5kKQoJZW5kCmVuZAoKCi0tIENlbnRpcGVk" ..
+"ZeOBruapn+iDve+8iOWFg+OBruOCpuOCo+ODs+ODieOCpuOBr+a2iOOBl+OBpuOAgUdhbGF4eeOBruOCv+ODluOBq+WFpeOCjOOBn+OCiO+8iQpkbwpsb2Nh" ..
+"bCBnZW52ID0gZ2V0Z2VudiBhbmQgZ2V0Z2VudigpIG9yIF9HCmdlbnYuX19Ub3lCb3hDZW50aXBlZGUgPSBnZW52Ll9fVG95Qm94Q2VudGlwZWRlIG9yIHt9" ..
+"CmlmIGdlbnYuX19Ub3lCb3hDZW50aXBlZGUuVW5sb2FkIHRoZW4gcGNhbGwoZ2Vudi5fX1RveUJveENlbnRpcGVkZS5VbmxvYWQpIGVuZAoKbG9jYWwgUGxh" ..
+"eWVycyA9IGdhbWU6R2V0U2VydmljZSgiUGxheWVycyIpCmxvY2FsIFJlcGxpY2F0ZWRTdG9yYWdlID0gZ2FtZTpHZXRTZXJ2aWNlKCJSZXBsaWNhdGVkU3Rv" ..
+"cmFnZSIpCmxvY2FsIFJ1blNlcnZpY2UgPSBnYW1lOkdldFNlcnZpY2UoIlJ1blNlcnZpY2UiKQpsb2NhbCBXb3Jrc3BhY2UgPSBnYW1lOkdldFNlcnZpY2Uo" ..
+"IldvcmtzcGFjZSIpCmxvY2FsIFVzZXJJbnB1dFNlcnZpY2UgPSBnYW1lOkdldFNlcnZpY2UoIlVzZXJJbnB1dFNlcnZpY2UiKQpsb2NhbCBDb250ZXh0QWN0" ..
+"aW9uU2VydmljZSA9IGdhbWU6R2V0U2VydmljZSgiQ29udGV4dEFjdGlvblNlcnZpY2UiKQpsb2NhbCBsb2NhbFBsYXllciA9IFBsYXllcnMuTG9jYWxQbGF5" ..
+"ZXIKCi0tIOODquODouODvOODiOOBr+S9v+OBhuOBqOOBjeOBq+aOouOBme+8iOeEoeOBhOOCsuODvOODoOOBp+OCgkdhbGF4eeOBjOmWi+OBj+OCiOOBhuOB" ..
+"q++8iQpsb2NhbCBmdW5jdGlvbiBnZXRNZW51VG95cygpCiAgICByZXR1cm4gUmVwbGljYXRlZFN0b3JhZ2U6RmluZEZpcnN0Q2hpbGQoIk1lbnVUb3lzIikg" ..
+"b3IgUmVwbGljYXRlZFN0b3JhZ2U6V2FpdEZvckNoaWxkKCJNZW51VG95cyIsIDUpCmVuZApsb2NhbCBmdW5jdGlvbiBnZXREZXN0cm95VG95UmVtb3RlKCkK" ..
+"ICAgIGxvY2FsIG0gPSBnZXRNZW51VG95cygpCiAgICByZXR1cm4gbSBhbmQgKG06RmluZEZpcnN0Q2hpbGQoIkRlc3Ryb3lUb3kiKSBvciBtOldhaXRGb3JD" ..
+"aGlsZCgiRGVzdHJveVRveSIsIDUpKSBvciBuaWwKZW5kCmxvY2FsIGZ1bmN0aW9uIGdldFNwYXduVG95UkYoKQogICAgbG9jYWwgbSA9IGdldE1lbnVUb3lz" ..
+"KCkKICAgIHJldHVybiBtIGFuZCAobTpGaW5kRmlyc3RDaGlsZCgiU3Bhd25Ub3lSZW1vdGVGdW5jdGlvbiIpIG9yIG06V2FpdEZvckNoaWxkKCJTcGF3blRv" ..
+"eVJlbW90ZUZ1bmN0aW9uIiwgNSkpIG9yIG5pbAplbmQKbG9jYWwgZnVuY3Rpb24gZ2V0U2V0TmV0d29ya093bmVyUmVtb3RlKCkKICAgIGxvY2FsIGcgPSBS" ..
+"ZXBsaWNhdGVkU3RvcmFnZTpGaW5kRmlyc3RDaGlsZCgiR3JhYkV2ZW50cyIpIG9yIFJlcGxpY2F0ZWRTdG9yYWdlOldhaXRGb3JDaGlsZCgiR3JhYkV2ZW50" ..
+"cyIsIDUpCiAgICByZXR1cm4gZyBhbmQgKGc6RmluZEZpcnN0Q2hpbGQoIlNldE5ldHdvcmtPd25lciIpIG9yIGc6V2FpdEZvckNoaWxkKCJTZXROZXR3b3Jr" ..
+"T3duZXIiLCA1KSkgb3IgbmlsCmVuZAoKLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLQot" ..
+"LSBTZXR0aW5ncwotLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tCmxvY2FsIFBMQVRFID0g" ..
+"MTAuMgpsb2NhbCBQTEFURV9OQU1FID0gIlBhbGxldExpZ2h0QnJvd24iCmxvY2FsIExBRERFUl9OQU1FID0gIkxhZGRlckxpZ2h0QnJvd24iCmxvY2FsIExB" ..
+"RERFUl9MRU4gPSBQTEFURSAqIDIKbG9jYWwgTEFEREVSX0ZJWCA9IENGcmFtZS5pZGVudGl0eQpsb2NhbCBTRUFSQ0hfUkFESVVTID0gMTIwCmxvY2FsIEZP" ..
+"TExPV19TUEVFRCA9IDYwCmxvY2FsIFNFR19DT1VOVCA9IDE1CmxvY2FsIFNFR19TUEFDSU5HID0gMC45ICogUExBVEUKbG9jYWwgQk9EWV9IID0gMS40ICog" ..
+"UExBVEUKbG9jYWwgVFJBSUxfU1RFUCA9IDIKbG9jYWwgU1RSSURFID0gUExBVEUgKiAxLjIKbG9jYWwgUk9UX1JBVEUgPSBtYXRoLnJhZCgxNTApCmxvY2Fs" ..
+"IEdSQVZJVFkgPSA4MApsb2NhbCBGUk9OVF9ESVNUID0gNDAKbG9jYWwgQVBQUk9BQ0hfU1BFRUQgPSAzMApsb2NhbCBBUFBST0FDSF9TVE9QX0RJU1RBTkNF" ..
+"ID0gNwpsb2NhbCBBTlRFTk5BX1JFQUNIX1RJTUUgPSAwLjgKbG9jYWwgQU5URU5OQV9MSUZUX1RJTUUgPSAxLjE1CmxvY2FsIEFOVEVOTkFfUExBQ0VfVElN" ..
+"RSA9IDAuNjUKCmxvY2FsIG1vdmVTcGVlZCA9IDMwCmxvY2FsIHR1cm5SYXRlRGVnID0gNzAKbG9jYWwgVFJBQ0tfRElTVEFOQ0UgPSAyMApsb2NhbCBUUkFD" ..
+"S19NQVhfQ0FUQ0hVUF9TUEVFRCA9IDMwCmxvY2FsIHJhZCA9IG1hdGgucmFkCgotLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t" ..
+"LS0tLS0tLS0tLS0tLS0tLS0tLS0tCi0tIOODrOOCpOOCouOCpuODiAotLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t" ..
+"LS0tLS0tLS0tLS0tLS0tCmxvY2FsIGxheW91dCA9IHt9CmxvY2FsIGZ1bmN0aW9uIHNjYWxlQ0YoY2YpCiAgICBsb2NhbCBwID0gY2YuUG9zaXRpb24gKiBQ" ..
+"TEFURQogICAgcmV0dXJuIENGcmFtZS5uZXcocCkgKiAoY2YgLSBjZi5Qb3NpdGlvbikKZW5kCmxvY2FsIGZ1bmN0aW9uIHBsYXRlKHNlZywgeCwgeSwgeiwg" ..
+"cngsIHJ5LCByeikKICAgIGxvY2FsIGNmID0gQ0ZyYW1lLm5ldyh4LCB5LCB6KSAqIENGcmFtZS5BbmdsZXMocmFkKHJ4IG9yIDApLCByYWQocnkgb3IgMCks" ..
+"IHJhZChyeiBvciAwKSkKICAgIHRhYmxlLmluc2VydChsYXlvdXQsIHsga2luZCA9ICJwbGF0ZSIsIHNlZyA9IHNlZywgY2YgPSBzY2FsZUNGKGNmKSB9KQpl" ..
+"bmQKbG9jYWwgZnVuY3Rpb24gdHViZShzZWcpCiAgICBwbGF0ZShzZWcsIDAsIDAuNSwgMCkKICAgIHBsYXRlKHNlZywgMCwgLTAuNSwgMCkKICAgIHBsYXRl" ..
+"KHNlZywgLTAuNSwgMCwgMCwgMCwgMCwgOTApCiAgICBwbGF0ZShzZWcsIDAuNSwgMCwgMCwgMCwgMCwgOTApCmVuZApmb3IgaSA9IDAsIFNFR19DT1VOVCAt" ..
+"IDEgZG8KICAgIHR1YmUoaSkKICAgIGlmIGkgPj0gMSB0aGVuCiAgICAgICAgZm9yIF8sIHMgaW4gaXBhaXJzKHstMSwgMX0pIGRvCiAgICAgICAgICAgIHRh" ..
+"YmxlLmluc2VydChsYXlvdXQsIHtraW5kID0gImxlZyIsIHNlZyA9IGksIHNpZGUgPSBzLCBiYXNlID0gVmVjdG9yMy5uZXcocyAqIDAuNSwgLTAuMSwgMCl9" ..
+"KQogICAgICAgIGVuZAogICAgZW5kCiAgICBpZiBpID09IDAgdGhlbgogICAgICAgIGxvY2FsIGEsIHAgPSAzNSwgMC4xCiAgICAgICAgcGxhdGUoaSwgMCwg" ..
+"MC41LXAsIC0wLjksIC1hKQogICAgICAgIHBsYXRlKGksIDAsIC0wLjUrcCwgLTAuOSwgYSkKICAgICAgICBwbGF0ZShpLCAtMC41K3AsIDAsIC0wLjksIDAs" ..
+"IC1hLCA5MCkKICAgICAgICBwbGF0ZShpLCAwLjUtcCwgMCwgLTAuOSwgMCwgYSwgOTApCiAgICAgICAgZm9yIF8sIHMgaW4gaXBhaXJzKHstMSwgMX0pIGRv" ..
+"CiAgICAgICAgICAgIHRhYmxlLmluc2VydChsYXlvdXQsIHtraW5kID0gImFudGVubmEiLCBzZWcgPSBpLCBzaWRlID0gcywgYmFzZSA9IFZlY3RvcjMubmV3" ..
+"KHMgKiAwLjM1LCAwLjUsIC0wLjQpfSkKICAgICAgICBlbmQKICAgIGVuZAogICAgaWYgaSA9PSBTRUdfQ09VTlQgLSAxIHRoZW4KICAgICAgICBsb2NhbCBh" ..
+"LCBwID0gMzUsIDAuMQogICAgICAgIHBsYXRlKGksIDAsIDAuNS1wLCAwLjksIGEpCiAgICAgICAgcGxhdGUoaSwgMCwgLTAuNStwLCAwLjksIC1hKQogICAg" ..
+"ICAgIHBsYXRlKGksIC0wLjUrcCwgMCwgMC45LCAwLCBhLCA5MCkKICAgICAgICBwbGF0ZShpLCAwLjUtcCwgMCwgMC45LCAwLCAtYSwgOTApCiAgICAgICAg" ..
+"Zm9yIF8sIHMgaW4gaXBhaXJzKHstMSwgMX0pIGRvCiAgICAgICAgICAgIHRhYmxlLmluc2VydChsYXlvdXQsIHtraW5kID0gInRhaWxob3JuIiwgc2VnID0g" ..
+"aSwgc2lkZSA9IHMsIGJhc2UgPSBWZWN0b3IzLm5ldyhzICogMC4yLCAwLCAwLjgpfSkKICAgICAgICBlbmQKICAgIGVuZAplbmQKbG9jYWwgcGxhdGVJdGVt" ..
+"cywgbGFkZGVySXRlbXMgPSB7fSwge30KZm9yIF8sIGl0ZW0gaW4gaXBhaXJzKGxheW91dCkgZG8KICAgIHRhYmxlLmluc2VydChpdGVtLmtpbmQgPT0gInBs" ..
+"YXRlIiBhbmQgcGxhdGVJdGVtcyBvciBsYWRkZXJJdGVtcywgaXRlbSkKZW5kCmxvY2FsIE5QLCBOTCA9ICNwbGF0ZUl0ZW1zLCAjbGFkZGVySXRlbXMKCmxv" ..
+"Y2FsIGZ1bmN0aW9uIGxhZGRlckxvY2FsKHN0YXJ0UG9zLCBkaXIpCiAgICBkaXIgPSBkaXIuVW5pdAogICAgbG9jYWwgY2VudGVyID0gc3RhcnRQb3MgKyBk" ..
+"aXIgKiAoTEFEREVSX0xFTiAvIFBMQVRFIC8gMikKICAgIGxvY2FsIHVwID0gVmVjdG9yMy55QXhpcwogICAgbG9jYWwgYXhpcyA9IHVwOkNyb3NzKGRpcikK" ..
+"ICAgIGxvY2FsIHJvdAogICAgaWYgYXhpcy5NYWduaXR1ZGUgPCAxZS00IHRoZW4KICAgICAgICByb3QgPSBkaXIuWSA+IDAgYW5kIENGcmFtZS5pZGVudGl0" ..
+"eSBvciBDRnJhbWUuQW5nbGVzKG1hdGgucGksIDAsIDApCiAgICBlbHNlCiAgICAgICAgcm90ID0gQ0ZyYW1lLmZyb21BeGlzQW5nbGUoYXhpcy5Vbml0LCBt" ..
+"YXRoLmFjb3MobWF0aC5jbGFtcCh1cDpEb3QoZGlyKSwgLTEsIDEpKSkKICAgIGVuZAogICAgcmV0dXJuIHNjYWxlQ0YoQ0ZyYW1lLm5ldyhjZW50ZXIpICog" ..
+"cm90KSAqIExBRERFUl9GSVgKZW5kCgotLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tCi0t" ..
+"IOeKtuaFiwotLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tCmxvY2FsIGVudHJpZXMsIGZp" ..
+"bHRlck1vZGVscywgY29ubmVjdGlvbnMgPSB7fSwge30sIHt9CmxvY2FsIGFjdGl2ZSwgc3RhcnRpbmcsIHVubG9hZGVkID0gZmFsc2UsIGZhbHNlLCBmYWxz" ..
+"ZQpsb2NhbCBocCwgaHUsIGhmID0gVmVjdG9yMy56ZXJvLCBWZWN0b3IzLnlBeGlzLCBWZWN0b3IzLm5ldygwLCAwLCAtMSkKbG9jYWwgdHJhaWwsIHNlZ0Zy" ..
+"YW1lcyA9IHt9LCB7fQpsb2NhbCBjdXJTcGVlZCwgY3VyVHVybiwgbGVnUGhhc2UgPSAwLCAwLCAwCmxvY2FsIGNvbnRyb2xsaW5nID0gZmFsc2UKbG9jYWwg" ..
+"aGVsZCA9IHt9CmxvY2FsIHRyYWNraW5nID0gZmFsc2UKbG9jYWwgc2VsZWN0ZWRUYXJnZXROYW1lID0gbmlsCmxvY2FsIHRyYWNraW5nU3BlZWQgPSAwCgps" ..
+"b2NhbCBhdXRvQXBwcm9hY2ggPSBmYWxzZQpsb2NhbCBhcHByb2FjaFRhcmdldCA9IG5pbApsb2NhbCBwaWNrdXBQaGFzZSA9ICJpZGxlIgpsb2NhbCBwaWNr" ..
+"dXBDbG9jayA9IDAKbG9jYWwgcGlja3VwU3RhcnRDRnJhbWUgPSBuaWwKbG9jYWwgcGlja3VwUm9vdCA9IG5pbAoKbG9jYWwgZnVuY3Rpb24gZ2V0Um9vdFBh" ..
+"cnQoKQogICAgbG9jYWwgY2hhcmFjdGVyID0gbG9jYWxQbGF5ZXIuQ2hhcmFjdGVyCiAgICBpZiBub3QgY2hhcmFjdGVyIHRoZW4gcmV0dXJuIG5pbCBlbmQK" ..
+"ICAgIHJldHVybiBjaGFyYWN0ZXI6RmluZEZpcnN0Q2hpbGQoIkh1bWFub2lkUm9vdFBhcnQiKSBvciBjaGFyYWN0ZXI6RmluZEZpcnN0Q2hpbGQoIlRvcnNv" ..
+"IikKZW5kCgpsb2NhbCBmdW5jdGlvbiBnZXRQbGF5ZXJMaXN0KCkKICAgIGxvY2FsIGxpc3QgPSB7fQogICAgZm9yIF8sIHBsYXllciBpbiBpcGFpcnMoUGxh" ..
+"eWVyczpHZXRQbGF5ZXJzKCkpIGRvCiAgICAgICAgaWYgcGxheWVyIH49IGxvY2FsUGxheWVyIHRoZW4KICAgICAgICAgICAgdGFibGUuaW5zZXJ0KGxpc3Qs" ..
+"IHBsYXllci5EaXNwbGF5TmFtZSAuLiAiICgiIC4uIHBsYXllci5OYW1lIC4uICIpIikKICAgICAgICBlbmQKICAgIGVuZAogICAgdGFibGUuc29ydChsaXN0" ..
+"KQogICAgcmV0dXJuIGxpc3QKZW5kCgpsb2NhbCBmdW5jdGlvbiBnZXRQbGF5ZXJOYW1lRnJvbURpc3BsYXkoZGlzcGxheSkKICAgIGlmIG5vdCBkaXNwbGF5" ..
+"IG9yIGRpc3BsYXkgPT0gIiIgdGhlbiByZXR1cm4gbmlsIGVuZAogICAgbG9jYWwgc3RhcnRQb3MgPSBzdHJpbmcuZmluZChkaXNwbGF5LCAiJSgiKQogICAg" ..
+"aWYgc3RhcnRQb3MgdGhlbiByZXR1cm4gc3RyaW5nLnN1YihkaXNwbGF5LCBzdGFydFBvcyArIDEsIC0yKSBlbmQKICAgIHJldHVybiBuaWwKZW5kCgpsb2Nh" ..
+"bCBmdW5jdGlvbiBnZXRTZWxlY3RlZFRhcmdldCgpCiAgICBpZiBub3Qgc2VsZWN0ZWRUYXJnZXROYW1lIHRoZW4gcmV0dXJuIG5pbCBlbmQKICAgIGxvY2Fs" ..
+"IHBsYXllciA9IFBsYXllcnM6RmluZEZpcnN0Q2hpbGQoc2VsZWN0ZWRUYXJnZXROYW1lKQogICAgaWYgbm90IHBsYXllciBvciBwbGF5ZXIgPT0gbG9jYWxQ" ..
+"bGF5ZXIgdGhlbiByZXR1cm4gbmlsIGVuZAogICAgbG9jYWwgY2hhcmFjdGVyID0gcGxheWVyLkNoYXJhY3RlcgogICAgaWYgbm90IGNoYXJhY3RlciB0aGVu" ..
+"IHJldHVybiBuaWwgZW5kCiAgICBsb2NhbCByb290ID0gY2hhcmFjdGVyOkZpbmRGaXJzdENoaWxkKCJIdW1hbm9pZFJvb3RQYXJ0Iikgb3IgY2hhcmFjdGVy" ..
+"OkZpbmRGaXJzdENoaWxkKCJUb3JzbyIpCiAgICBpZiBub3Qgcm9vdCB0aGVuIHJldHVybiBuaWwgZW5kCiAgICByZXR1cm4gcGxheWVyLCBjaGFyYWN0ZXIs" ..
+"IHJvb3QKZW5kCmxvY2FsIGZ1bmN0aW9uIGdldE1haW5QYXJ0KG1vZGVsKQogICAgcmV0dXJuIG1vZGVsOkZpbmRGaXJzdENoaWxkKCJQeXJhbWlkT2N0YWdv" ..
+"biIsIHRydWUpCiAgICAgICAgb3IgbW9kZWw6RmluZEZpcnN0Q2hpbGQoIlNxdWFyZVRhcGVyIiwgdHJ1ZSkKICAgICAgICBvciBtb2RlbDpGaW5kRmlyc3RD" ..
+"aGlsZCgiU291bmRQYXJ0IiwgdHJ1ZSkKICAgICAgICBvciBtb2RlbDpGaW5kRmlyc3RDaGlsZCgiSGFuZGxlIiwgdHJ1ZSkKICAgICAgICBvciBtb2RlbDpG" ..
+"aW5kRmlyc3RDaGlsZFdoaWNoSXNBKCJCYXNlUGFydCIsIHRydWUpCmVuZApsb2NhbCBmdW5jdGlvbiBnZXRNb2RlbEJ5TmFtZShwYXJ0LCBuYW1lKQogICAg" ..
+"bG9jYWwgY3VycmVudCA9IHBhcnQKICAgIHdoaWxlIGN1cnJlbnQgYW5kIGN1cnJlbnQgfj0gV29ya3NwYWNlIGRvCiAgICAgICAgaWYgY3VycmVudDpJc0Eo" ..
+"Ik1vZGVsIikgYW5kIGN1cnJlbnQuTmFtZSA9PSBuYW1lIHRoZW4gcmV0dXJuIGN1cnJlbnQgZW5kCiAgICAgICAgY3VycmVudCA9IGN1cnJlbnQuUGFyZW50" ..
+"CiAgICBlbmQKZW5kCgotLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tCi0tIOi7jOi3oeOB" ..
+"qOevgOODleODrOODvOODoAotLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tCmxvY2FsIGZ1" ..
+"bmN0aW9uIHNhbXBsZVRyYWlsKGQpCiAgICBsb2NhbCBwcmV2UCwgcHJldlUsIGFjYyA9IGhwLCBodSwgMAogICAgZm9yIGkgPSAxLCAjdHJhaWwgZG8KICAg" ..
+"ICAgICBsb2NhbCBwdCA9IHRyYWlsW2ldCiAgICAgICAgbG9jYWwgbGVuID0gKHByZXZQIC0gcHQucCkuTWFnbml0dWRlCiAgICAgICAgaWYgYWNjICsgbGVu" ..
+"ID49IGQgdGhlbgogICAgICAgICAgICBsb2NhbCB0ID0gbGVuID4gMWUtNiBhbmQgKGQgLSBhY2MpIC8gbGVuIG9yIDAKICAgICAgICAgICAgbG9jYWwgdSA9" ..
+"IHByZXZVOkxlcnAocHQudSwgdCkKICAgICAgICAgICAgcmV0dXJuIHByZXZQOkxlcnAocHQucCwgdCksICh1Lk1hZ25pdHVkZSA+IDFlLTMgYW5kIHUuVW5p" ..
+"dCBvciBwcmV2VSkKICAgICAgICBlbmQKICAgICAgICBhY2MgKz0gbGVuCiAgICAgICAgcHJldlAsIHByZXZVID0gcHQucCwgcHQudQogICAgZW5kCiAgICBy" ..
+"ZXR1cm4gcHJldlAsIHByZXZVCmVuZApsb2NhbCBmdW5jdGlvbiBjb21wdXRlRnJhbWVzKCkKICAgIGZvciBpID0gMCwgU0VHX0NPVU5UIC0gMSBkbwogICAg" ..
+"ICAgIGxvY2FsIHBvcywgdXAsIGZ3ZAogICAgICAgIGlmIGkgPT0gMCB0aGVuCiAgICAgICAgICAgIHBvcywgdXAsIGZ3ZCA9IGhwLCBodSwgaGYKICAgICAg" ..
+"ICBlbHNlCiAgICAgICAgICAgIGxvY2FsIGQgPSBpICogU0VHX1NQQUNJTkcKICAgICAgICAgICAgcG9zLCB1cCA9IHNhbXBsZVRyYWlsKGQpCiAgICAgICAg" ..
+"ICAgIGxvY2FsIHBmID0gc2FtcGxlVHJhaWwobWF0aC5tYXgoMCwgZCAtIFNFR19TUEFDSU5HICogMC40KSkKICAgICAgICAgICAgbG9jYWwgcGIgPSBzYW1w" ..
+"bGVUcmFpbChkICsgU0VHX1NQQUNJTkcgKiAwLjQpCiAgICAgICAgICAgIGZ3ZCA9IHBmIC0gcGIKICAgICAgICAgICAgZndkID0gZndkLk1hZ25pdHVkZSA+" ..
+"IDFlLTMgYW5kIGZ3ZC5Vbml0IG9yIGhmCiAgICAgICAgZW5kCiAgICAgICAgbG9jYWwgdSA9IHVwIC0gZndkICogdXA6RG90KGZ3ZCkKICAgICAgICB1ID0g" ..
+"dS5NYWduaXR1ZGUgPiAxZS0zIGFuZCB1LlVuaXQgb3IgaHUKICAgICAgICBsb2NhbCByaWdodCA9IGZ3ZDpDcm9zcyh1KS5Vbml0CiAgICAgICAgdSA9IHJp" ..
+"Z2h0OkNyb3NzKGZ3ZCkKICAgICAgICBzZWdGcmFtZXNbaV0gPSBDRnJhbWUuZnJvbU1hdHJpeChwb3MsIHJpZ2h0LCB1KQogICAgZW5kCmVuZAoKLS0tLS0t" ..
+"LS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLQotLSDop6bop5Ljg7votrNBbmltYXRpb24KLS0tLS0t" ..
+"LS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLQpsb2NhbCBmdW5jdGlvbiBwaWNrdXBCbGVuZCgpCiAg" ..
+"ICBpZiBwaWNrdXBQaGFzZSA9PSAicmVhY2giIHRoZW4KICAgICAgICByZXR1cm4gbWF0aC5jbGFtcChwaWNrdXBDbG9jayAvIEFOVEVOTkFfUkVBQ0hfVElN" ..
+"RSwgMCwgMSkKICAgIGVsc2VpZiBwaWNrdXBQaGFzZSA9PSAibGlmdCIgdGhlbgogICAgICAgIHJldHVybiAxCiAgICBlbHNlaWYgcGlja3VwUGhhc2UgPT0g" ..
+"InBsYWNlIiBvciBwaWNrdXBQaGFzZSA9PSAicmlkaW5nIiB0aGVuCiAgICAgICAgcmV0dXJuIDAKICAgIGVuZAogICAgcmV0dXJuIDAKZW5kCmxvY2FsIGZ1" ..
+"bmN0aW9uIGxhZGRlckRpcihpdGVtLCB0KQogICAgbG9jYWwgcyA9IGl0ZW0uc2lkZQogICAgaWYgaXRlbS5raW5kID09ICJsZWciIHRoZW4KICAgICAgICBs" ..
+"b2NhbCBwaCA9IGxlZ1BoYXNlIC0gaXRlbS5zZWcgKiAwLjY1ICsgKHMgPiAwIGFuZCBtYXRoLnBpIG9yIDApCiAgICAgICAgbG9jYWwgbGlmdCA9IG1hdGgu" ..
+"bWF4KDAsIG1hdGguY29zKHBoKSkKICAgICAgICBsb2NhbCBhID0gcmFkKDU0ICsgMTQgKiBsaWZ0KQogICAgICAgIHJldHVybiBWZWN0b3IzLm5ldyhzICog" ..
+"bWF0aC5zaW4oYSksIC1tYXRoLmNvcyhhKSwgLTAuNDUgKiBtYXRoLnNpbihwaCkpCiAgICBlbHNlaWYgaXRlbS5raW5kID09ICJhbnRlbm5hIiB0aGVuCiAg" ..
+"ICAgICAgbG9jYWwgYmFzZSA9IFZlY3RvcjMubmV3KAogICAgICAgICAgICBzICogKDAuNDUgKyAwLjE1ICogbWF0aC5zaW4odCAqIDIuMyArIHMpKSAtIGN1" ..
+"clR1cm4gKiAwLjM1LAogICAgICAgICAgICAwLjYgKyAwLjE4ICogbWF0aC5zaW4odCAqIDMuMSArIHMgKiAxLjcpLAogICAgICAgICAgICAtMC43ICsgMC4x" ..
+"NSAqIG1hdGguc2luKHQgKiAxLjcgKyBzKQogICAgICAgICkKICAgICAgICBpZiBwaWNrdXBQaGFzZSA9PSAicmVhY2giIG9yIHBpY2t1cFBoYXNlID09ICJs" ..
+"aWZ0IiB0aGVuCiAgICAgICAgICAgIGxvY2FsIHRhcmdldCA9IGFwcHJvYWNoVGFyZ2V0IG9yIChocCArIGhmICogNSkKICAgICAgICAgICAgbG9jYWwgZiA9" ..
+"IHNlZ0ZyYW1lc1swXQogICAgICAgICAgICBsb2NhbCBiYXNlUG9zID0gKGYgKiBDRnJhbWUubmV3KGl0ZW0uYmFzZSAqIFBMQVRFKSkuUG9zaXRpb24KICAg" ..
+"ICAgICAgICAgbG9jYWwgdG9QbGF5ZXIgPSB0YXJnZXQgLSBiYXNlUG9zCiAgICAgICAgICAgIGlmIHRvUGxheWVyLk1hZ25pdHVkZSA+IDAuMSB0aGVuCiAg" ..
+"ICAgICAgICAgICAgICBsb2NhbCBzaWRlQXhpcyA9IGYuUmlnaHRWZWN0b3IKICAgICAgICAgICAgICAgIGxvY2FsIHJlYWNoVmVjdG9yID0gdG9QbGF5ZXIg" ..
+"KyBzaWRlQXhpcyAqIChzICogNSkgKyBodSAqIDIgKyBoZiAqIDEuNQogICAgICAgICAgICAgICAgbG9jYWwgcmVhY2hEaXIgPSByZWFjaFZlY3Rvci5Vbml0" ..
+"CiAgICAgICAgICAgICAgICBpZiBwaWNrdXBQaGFzZSA9PSAibGlmdCIgdGhlbgogICAgICAgICAgICAgICAgICAgIGxvY2FsIGxpZnQgPSBtYXRoLmNsYW1w" ..
+"KHBpY2t1cENsb2NrIC8gQU5URU5OQV9MSUZUX1RJTUUsIDAsIDEpCiAgICAgICAgICAgICAgICAgICAgcmVhY2hEaXIgPSAocmVhY2hWZWN0b3IgKyBodSAq" ..
+"ICg4ICsgbGlmdCAqIDEyKSArIHNpZGVBeGlzICogKHMgKiAyKSkuVW5pdAogICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICBsb2NhbCBhbHBo" ..
+"YSA9IHBpY2t1cEJsZW5kKCkKICAgICAgICAgICAgICAgIGlmIHBpY2t1cFBoYXNlID09ICJsaWZ0IiB0aGVuIGFscGhhID0gMSBlbmQKICAgICAgICAgICAg" ..
+"ICAgIHJldHVybiBiYXNlOkxlcnAocmVhY2hEaXIsIGFscGhhKS5Vbml0CiAgICAgICAgICAgIGVuZAogICAgICAgIGVsc2VpZiBwaWNrdXBQaGFzZSA9PSAi" ..
+"cGxhY2UiIHRoZW4KICAgICAgICAgICAgbG9jYWwgcmV0dXJuQWxwaGEgPSBtYXRoLmNsYW1wKHBpY2t1cENsb2NrIC8gQU5URU5OQV9QTEFDRV9USU1FLCAw" ..
+"LCAxKQogICAgICAgICAgICBsb2NhbCB0YXJnZXQgPSBWZWN0b3IzLm5ldyhzICogMC42NSwgMC45NSwgLTAuMjUpCiAgICAgICAgICAgIHJldHVybiBiYXNl" ..
+"OkxlcnAodGFyZ2V0LCByZXR1cm5BbHBoYSkuVW5pdAogICAgICAgIGVuZAogICAgICAgIHJldHVybiBiYXNlCiAgICBlbHNlCiAgICAgICAgcmV0dXJuIFZl" ..
+"Y3RvcjMubmV3KHMgKiAwLjM1ICsgMC4xMiAqIG1hdGguc2luKHQgKiAyICsgcykgKyBjdXJUdXJuICogMC4yLAogICAgICAgICAgICAwLjEgKyAwLjA4ICog" ..
+"bWF0aC5zaW4odCAqIDIuNyArIHMpLCAwLjkpCiAgICBlbmQKZW5kCmxvY2FsIGZ1bmN0aW9uIHRhcmdldEZvcihpdGVtLCB0KQogICAgbG9jYWwgZiA9IHNl" ..
+"Z0ZyYW1lc1tpdGVtLnNlZ10KICAgIGlmIGl0ZW0ua2luZCA9PSAicGxhdGUiIHRoZW4gcmV0dXJuIGYgKiBpdGVtLmNmIGVuZAogICAgcmV0dXJuIGYgKiBs" ..
+"YWRkZXJMb2NhbChpdGVtLmJhc2UsIGxhZGRlckRpcihpdGVtLCB0KSkKZW5kCgotLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t" ..
+"LS0tLS0tLS0tLS0tLS0tLS0tLS0tCi0tIOODkeODvOODhOaknOefpeODu+eJqeeQhgotLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t" ..
+"LS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tCmxvY2FsIGZ1bmN0aW9uIHNwYXduVG95cyhjb3VudFBsYXRlLCBjb3VudExhZGRlcikKICAgIGxvY2FsIHJvb3Qg" ..
+"PSBnZXRSb290UGFydCgpCiAgICBpZiBub3Qgcm9vdCB0aGVuIHJldHVybiBmYWxzZSBlbmQKICAgIGxvY2FsIHNwYXduVG95UkYgPSBnZXRTcGF3blRveVJG" ..
+"KCkKICAgIGlmIG5vdCBzcGF3blRveVJGIHRoZW4KICAgICAgICBMaWJyYXJ5Ok5vdGlmeSh7VGl0bGU9IkNlbnRpcGVkZSIsIERlc2NyaXB0aW9uPSJUb3kg" ..
+"cmVtb3RlIG5vdCBmb3VuZCIsIFRpbWU9M30pCiAgICAgICAgcmV0dXJuIGZhbHNlCiAgICBlbmQKICAgIGxvY2FsIGJhc2VDRiA9IHJvb3QuQ0ZyYW1lICog" ..
+"Q0ZyYW1lLm5ldygwLCA0LCAtMTApCiAgICBMaWJyYXJ5Ok5vdGlmeSh7VGl0bGU9IkNlbnRpcGVkZSIsIERlc2NyaXB0aW9uPXN0cmluZy5mb3JtYXQoIkF1" ..
+"dG8gc3Bhd25pbmcgJWQgcGFsbGV0cyBhbmQgJWQgbGFkZGVycy4uLiIsIGNvdW50UGxhdGUsIGNvdW50TGFkZGVyKSwgVGltZT0yfSkKICAgIGZvciBpID0g" ..
+"MSwgY291bnRQbGF0ZSBkbwogICAgICAgIGxvY2FsIGNvbCA9IChpIC0gMSkgJSA4CiAgICAgICAgbG9jYWwgcm93ID0gbWF0aC5mbG9vcigoaSAtIDEpIC8g" ..
+"OCkKICAgICAgICBsb2NhbCBvZmZzZXQgPSBDRnJhbWUubmV3KChjb2wgLSAzLjUpICogMy4yLCByb3cgKiAyLjAsIDApCiAgICAgICAgcGNhbGwoZnVuY3Rp" ..
+"b24oKQogICAgICAgICAgICBzcGF3blRveVJGOkludm9rZVNlcnZlcihQTEFURV9OQU1FLCBiYXNlQ0YgKiBvZmZzZXQsIFZlY3RvcjMubmV3KDAsIDAsIDAp" ..
+"KQogICAgICAgIGVuZCkKICAgICAgICBpZiBpICUgNCA9PSAwIHRoZW4gdGFzay53YWl0KCkgZW5kCiAgICBlbmQKICAgIHRhc2sud2FpdCgwLjE1KQogICAg" ..
+"Zm9yIGkgPSAxLCBjb3VudExhZGRlciBkbwogICAgICAgIGxvY2FsIGNvbCA9IChpIC0gMSkgJSA4CiAgICAgICAgbG9jYWwgcm93ID0gbWF0aC5mbG9vcigo" ..
+"aSAtIDEpIC8gOCkKICAgICAgICBsb2NhbCBvZmZzZXQgPSBDRnJhbWUubmV3KChjb2wgLSAzLjUpICogMy4yLCByb3cgKiAyLjAgKyAwLjYsIDYpCiAgICAg" ..
+"ICAgcGNhbGwoZnVuY3Rpb24oKQogICAgICAgICAgICBzcGF3blRveVJGOkludm9rZVNlcnZlcihMQURERVJfTkFNRSwgYmFzZUNGICogb2Zmc2V0LCBWZWN0" ..
+"b3IzLm5ldygwLCAwLCAwKSkKICAgICAgICBlbmQpCiAgICAgICAgaWYgaSAlIDQgPT0gMCB0aGVuIHRhc2sud2FpdCgpIGVuZAogICAgZW5kCiAgICB0YXNr" ..
+"LndhaXQoMC41KQogICAgcmV0dXJuIHRydWUKZW5kCgpsb2NhbCBmdW5jdGlvbiBjb2xsZWN0KG5lZWRzLCB0aW1lb3V0KQogICAgbG9jYWwgZm91bmQsIHNl" ..
+"ZW4gPSB7fSwge30KICAgIGZvciBuYW1lIGluIHBhaXJzKG5lZWRzKSBkbyBmb3VuZFtuYW1lXSA9IHt9IGVuZAogICAgbG9jYWwgZnVuY3Rpb24gZG9uZSgp" ..
+"CiAgICAgICAgZm9yIG5hbWUsIG4gaW4gcGFpcnMobmVlZHMpIGRvIGlmICNmb3VuZFtuYW1lXSA8IG4gdGhlbiByZXR1cm4gZmFsc2UgZW5kIGVuZAogICAg" ..
+"ICAgIHJldHVybiB0cnVlCiAgICBlbmQKICAgIGxvY2FsIHNldE5ldHdvcmtPd25lclJlbW90ZSA9IGdldFNldE5ldHdvcmtPd25lclJlbW90ZSgpCiAgICBs" ..
+"b2NhbCBkZWFkbGluZSA9IG9zLmNsb2NrKCkgKyAodGltZW91dCBvciAyMCkKICAgIHdoaWxlIG9zLmNsb2NrKCkgPCBkZWFkbGluZSBhbmQgbm90IGRvbmUo" ..
+"KSBkbwogICAgICAgIGxvY2FsIHJvb3QgPSBnZXRSb290UGFydCgpCiAgICAgICAgaWYgcm9vdCB0aGVuCiAgICAgICAgICAgIGZvciBfLCBwYXJ0IGluIGlw" ..
+"YWlycyhXb3Jrc3BhY2U6R2V0UGFydEJvdW5kc0luUmFkaXVzKHJvb3QuUG9zaXRpb24sIFNFQVJDSF9SQURJVVMpKSBkbwogICAgICAgICAgICAgICAgZm9y" ..
+"IG5hbWUsIG4gaW4gcGFpcnMobmVlZHMpIGRvCiAgICAgICAgICAgICAgICAgICAgaWYgI2ZvdW5kW25hbWVdIDwgbiB0aGVuCiAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgIGxvY2FsIG1vZGVsID0gZ2V0TW9kZWxCeU5hbWUocGFydCwgbmFtZSkKICAgICAgICAgICAgICAgICAgICAgICAgaWYgbW9kZWwgYW5kIG5vdCBz" ..
+"ZWVuW21vZGVsXSB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBsb2NhbCBtYWluUGFydCA9IGdldE1haW5QYXJ0KG1vZGVsKQogICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgICAgaWYgbWFpblBhcnQgYW5kIG1haW5QYXJ0OklzRGVzY2VuZGFudE9mKFdvcmtzcGFjZSkgdGhlbgogICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgICAgIHNlZW5bbW9kZWxdID0gdHJ1ZQogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGlmIHNldE5ldHdvcmtPd25lclJlbW90" ..
+"ZSB0aGVuCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIHBjYWxsKGZ1bmN0aW9uKCkgc2V0TmV0d29ya093bmVyUmVtb3RlOkZpcmVTZXJ2" ..
+"ZXIobWFpblBhcnQsIG1haW5QYXJ0LkNGcmFtZSkgZW5kKQogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICAgIHRhYmxlLmluc2VydChmb3VuZFtuYW1lXSwge21vZGVsID0gbW9kZWwsIHBhcnQgPSBtYWluUGFydH0pCiAgICAgICAgICAgICAgICAg" ..
+"ICAgICAgICAgICBlbmQKICAgICAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICBlbmQKICAg" ..
+"ICAgICAgICAgZW5kCiAgICAgICAgZW5kCiAgICAgICAgaWYgbm90IGRvbmUoKSB0aGVuIHRhc2sud2FpdCgwLjA1KSBlbmQKICAgIGVuZAogICAgcmV0dXJu" ..
+"IGZvdW5kCmVuZApsb2NhbCBmdW5jdGlvbiBzZXR1cFBoeXNpY3MocGFydCkKICAgIHBhcnQuQ2FuQ29sbGlkZSwgcGFydC5DYW5Ub3VjaCwgcGFydC5DYW5R" ..
+"dWVyeSA9IGZhbHNlLCBmYWxzZSwgdHJ1ZQogICAgbG9jYWwgYnYgPSBwYXJ0OkZpbmRGaXJzdENoaWxkKCJUb3lCb3hGb3JjZSIpIG9yIEluc3RhbmNlLm5l" ..
+"dygiQm9keVZlbG9jaXR5IikKICAgIGJ2Lk5hbWUgPSAiVG95Qm94Rm9yY2UiCiAgICBidi5NYXhGb3JjZSA9IFZlY3RvcjMubmV3KDEsIDEsIDEpICogMWU4" ..
+"CiAgICBidi5QYXJlbnQgPSBwYXJ0CiAgICBsb2NhbCBiZyA9IHBhcnQ6RmluZEZpcnN0Q2hpbGQoIlRveUJveEd5cm8iKSBvciBJbnN0YW5jZS5uZXcoIkJv" ..
+"ZHlHeXJvIikKICAgIGJnLk5hbWUgPSAiVG95Qm94R3lybyIKICAgIGJnLk1heFRvcnF1ZSA9IFZlY3RvcjMubmV3KDEsIDEsIDEpICogMWU4CiAgICBiZy5Q" ..
+"LCBiZy5EID0gMjAwMDAwLCAyMDAwCiAgICBiZy5QYXJlbnQgPSBwYXJ0CiAgICByZXR1cm4gYnYsIGJnCmVuZApsb2NhbCBmdW5jdGlvbiB1cGRhdGVDZW50" ..
+"aXBlZGUoKQogICAgbG9jYWwgdCA9IG9zLmNsb2NrKCkKICAgIGZvciBfLCBlbnRyeSBpbiBpcGFpcnMoZW50cmllcykgZG8KICAgICAgICBsb2NhbCBwYXJ0" ..
+"ID0gZW50cnkucGFydAogICAgICAgIGlmIHBhcnQgYW5kIHBhcnQuUGFyZW50IHRoZW4KICAgICAgICAgICAgbG9jYWwgdGFyZ2V0ID0gdGFyZ2V0Rm9yKGVu" ..
+"dHJ5Lml0ZW0sIHQpCiAgICAgICAgICAgIGlmICh0YXJnZXQuUG9zaXRpb24gLSBwYXJ0LlBvc2l0aW9uKS5NYWduaXR1ZGUgPiA1MCB0aGVuCiAgICAgICAg" ..
+"ICAgICAgICBwY2FsbChmdW5jdGlvbigpCiAgICAgICAgICAgICAgICAgICAgcGFydC5DRnJhbWUgPSB0YXJnZXQKICAgICAgICAgICAgICAgICAgICBwYXJ0" ..
+"LkFzc2VtYmx5TGluZWFyVmVsb2NpdHkgPSBWZWN0b3IzLnplcm8KICAgICAgICAgICAgICAgICAgICBwYXJ0LkFzc2VtYmx5QW5ndWxhclZlbG9jaXR5ID0g" ..
+"VmVjdG9yMy56ZXJvCiAgICAgICAgICAgICAgICBlbmQpCiAgICAgICAgICAgIGVsc2UKICAgICAgICAgICAgICAgIHBjYWxsKGZ1bmN0aW9uKCkKICAgICAg" ..
+"ICAgICAgICAgICAgICBpZiBlbnRyeS5idiBhbmQgZW50cnkuYnYuUGFyZW50IHRoZW4gZW50cnkuYnYuVmVsb2NpdHkgPSAodGFyZ2V0LlBvc2l0aW9uIC0g" ..
+"cGFydC5Qb3NpdGlvbikgKiBGT0xMT1dfU1BFRUQgZW5kCiAgICAgICAgICAgICAgICAgICAgaWYgZW50cnkuYmcgYW5kIGVudHJ5LmJnLlBhcmVudCB0aGVu" ..
+"IGVudHJ5LmJnLkNGcmFtZSA9IHRhcmdldCBlbmQKICAgICAgICAgICAgICAgIGVuZCkKICAgICAgICAgICAgZW5kCiAgICAgICAgZW5kCiAgICBlbmQKZW5k" ..
+"CgotLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tCi0tIOWcsOW9ouWIpOWumgotLS0tLS0t" ..
+"LS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tCmxvY2FsIHJheVBhcmFtcyA9IFJheWNhc3RQYXJhbXMu" ..
+"bmV3KCkKcmF5UGFyYW1zLkZpbHRlclR5cGUgPSBFbnVtLlJheWNhc3RGaWx0ZXJUeXBlLkV4Y2x1ZGUKcmF5UGFyYW1zLklnbm9yZVdhdGVyID0gdHJ1ZQpy" ..
+"YXlQYXJhbXMuUmVzcGVjdENhbkNvbGxpZGUgPSB0cnVlCmxvY2FsIGZ1bmN0aW9uIHJlYnVpbGRGaWx0ZXIoKQogICAgbG9jYWwgbGlzdCA9IHRhYmxlLmNs" ..
+"b25lKGZpbHRlck1vZGVscykKICAgIGZvciBfLCBwIGluIGlwYWlycyhQbGF5ZXJzOkdldFBsYXllcnMoKSkgZG8gaWYgcC5DaGFyYWN0ZXIgdGhlbiB0YWJs" ..
+"ZS5pbnNlcnQobGlzdCwgcC5DaGFyYWN0ZXIpIGVuZCBlbmQKICAgIHJheVBhcmFtcy5GaWx0ZXJEZXNjZW5kYW50c0luc3RhbmNlcyA9IGxpc3QKZW5kCmxv" ..
+"Y2FsIGZ1bmN0aW9uIHJheShvcmlnaW4sIGRpcikgcmV0dXJuIFdvcmtzcGFjZTpSYXljYXN0KG9yaWdpbiwgZGlyLCByYXlQYXJhbXMpIGVuZApsb2NhbCBm" ..
+"dW5jdGlvbiBhbGlnblRvKG4sIG1heEFuZ2xlKQogICAgbG9jYWwgYW5nID0gbWF0aC5hY29zKG1hdGguY2xhbXAoaHU6RG90KG4pLCAtMSwgMSkpCiAgICBp" ..
+"ZiBhbmcgPCAxZS0zIHRoZW4gcmV0dXJuIGVuZAogICAgbG9jYWwgYXhpcyA9IGh1OkNyb3NzKG4pCiAgICBpZiBheGlzLk1hZ25pdHVkZSA8IDFlLTQgdGhl" ..
+"biBheGlzID0gaGY6Q3Jvc3MoaHUpIGVuZAogICAgbG9jYWwgcm90ID0gQ0ZyYW1lLmZyb21BeGlzQW5nbGUoYXhpcy5Vbml0LCBtYXRoLm1pbihhbmcsIG1h" ..
+"eEFuZ2xlKSkKICAgIGh1ID0gcm90OlZlY3RvclRvV29ybGRTcGFjZShodSkuVW5pdAogICAgaGYgPSByb3Q6VmVjdG9yVG9Xb3JsZFNwYWNlKGhmKQogICAg" ..
+"aGYgPSAoaGYgLSBodSAqIGhmOkRvdChodSkpLlVuaXQKZW5kCmxvY2FsIGZ1bmN0aW9uIGlzRG93biguLi4pCiAgICBmb3IgXywgayBpbiBpcGFpcnMoey4u" ..
+"Ln0pIGRvIGlmIGhlbGRba10gdGhlbiByZXR1cm4gdHJ1ZSBlbmQgZW5kCiAgICByZXR1cm4gZmFsc2UKZW5kCmxvY2FsIGZ1bmN0aW9uIGF4aXNWYWwocG9z" ..
+"LCBuZWcpIHJldHVybiAocG9zIGFuZCAxIG9yIDApIC0gKG5lZyBhbmQgMSBvciAwKSBlbmQKCi0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t" ..
+"LS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0KLS0g6Kem6KeS44GnUGxheWVy44KS5oyB44Gh5LiK44GS44GmSGVhZOS4iuOBuOenu+WLlQotLS0tLS0t" ..
+"LS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tCmxvY2FsIGZ1bmN0aW9uIHVwZGF0ZVBpY2t1cChkdCkK" ..
+"ICAgIGlmIHBpY2t1cFBoYXNlID09ICJpZGxlIiBvciBwaWNrdXBQaGFzZSA9PSAicmlkaW5nIiB0aGVuIHJldHVybiBlbmQKICAgIGxvY2FsIHJvb3QgPSBw" ..
+"aWNrdXBSb290IG9yIGdldFJvb3RQYXJ0KCkKICAgIGlmIG5vdCByb290IG9yIG5vdCByb290LlBhcmVudCB0aGVuIHBpY2t1cFBoYXNlID0gImlkbGUiOyBy" ..
+"ZXR1cm4gZW5kCiAgICBwaWNrdXBDbG9jayArPSBkdAoKICAgIGlmIHBpY2t1cFBoYXNlID09ICJyZWFjaCIgdGhlbgogICAgICAgIGlmIHBpY2t1cENsb2Nr" ..
+"ID49IEFOVEVOTkFfUkVBQ0hfVElNRSB0aGVuCiAgICAgICAgICAgIHBpY2t1cFBoYXNlID0gImxpZnQiCiAgICAgICAgICAgIHBpY2t1cENsb2NrID0gMAog" ..
+"ICAgICAgICAgICBwaWNrdXBTdGFydENGcmFtZSA9IHJvb3QuQ0ZyYW1lCiAgICAgICAgZW5kCiAgICBlbHNlaWYgcGlja3VwUGhhc2UgPT0gImxpZnQiIHRo" ..
+"ZW4KICAgICAgICBsb2NhbCBhbHBoYSA9IG1hdGguY2xhbXAocGlja3VwQ2xvY2sgLyBBTlRFTk5BX0xJRlRfVElNRSwgMCwgMSkKICAgICAgICBhbHBoYSA9" ..
+"IGFscGhhICogYWxwaGEgKiAoMyAtIDIgKiBhbHBoYSkKICAgICAgICBsb2NhbCByaWdodCA9IGhmOkNyb3NzKGh1KS5Vbml0CiAgICAgICAgbG9jYWwgdGFy" ..
+"Z2V0UG9zID0gaHAgKyBodSAqIChQTEFURSAqIDAuNSArIDQpCiAgICAgICAgbG9jYWwgdGFyZ2V0Q0YgPSBDRnJhbWUuZnJvbU1hdHJpeCh0YXJnZXRQb3Ms" ..
+"IHJpZ2h0LCBodSkKICAgICAgICBpZiBwaWNrdXBTdGFydENGcmFtZSB0aGVuCiAgICAgICAgICAgIHJvb3QuQ0ZyYW1lID0gcGlja3VwU3RhcnRDRnJhbWU6" ..
+"TGVycCh0YXJnZXRDRiwgYWxwaGEpCiAgICAgICAgZWxzZQogICAgICAgICAgICByb290LkNGcmFtZSA9IHRhcmdldENGCiAgICAgICAgZW5kCiAgICAgICAg" ..
+"cm9vdC5Bc3NlbWJseUxpbmVhclZlbG9jaXR5ID0gVmVjdG9yMy56ZXJvCiAgICAgICAgcm9vdC5Bc3NlbWJseUFuZ3VsYXJWZWxvY2l0eSA9IFZlY3RvcjMu" ..
+"emVybwogICAgICAgIGlmIGFscGhhID49IDEgdGhlbgogICAgICAgICAgICBwaWNrdXBQaGFzZSA9ICJwbGFjZSIKICAgICAgICAgICAgcGlja3VwQ2xvY2sg" ..
+"PSAwCiAgICAgICAgZW5kCiAgICBlbHNlaWYgcGlja3VwUGhhc2UgPT0gInBsYWNlIiB0aGVuCiAgICAgICAgbG9jYWwgcmlnaHQgPSBoZjpDcm9zcyhodSku" ..
+"VW5pdAogICAgICAgIGxvY2FsIHRhcmdldFBvcyA9IGhwICsgaHUgKiAoUExBVEUgKiAwLjUgKyA0KQogICAgICAgIHJvb3QuQ0ZyYW1lID0gQ0ZyYW1lLmZy" ..
+"b21NYXRyaXgodGFyZ2V0UG9zLCByaWdodCwgaHUpCiAgICAgICAgcm9vdC5Bc3NlbWJseUxpbmVhclZlbG9jaXR5ID0gVmVjdG9yMy56ZXJvCiAgICAgICAg" ..
+"cm9vdC5Bc3NlbWJseUFuZ3VsYXJWZWxvY2l0eSA9IFZlY3RvcjMuemVybwogICAgICAgIGlmIHBpY2t1cENsb2NrID49IEFOVEVOTkFfUExBQ0VfVElNRSB0" ..
+"aGVuCiAgICAgICAgICAgIHBpY2t1cFBoYXNlID0gInJpZGluZyIKICAgICAgICAgICAgcGlja3VwQ2xvY2sgPSAwCiAgICAgICAgICAgIGFwcHJvYWNoVGFy" ..
+"Z2V0ID0gbmlsCiAgICAgICAgICAgIGF1dG9BcHByb2FjaCA9IGZhbHNlCiAgICAgICAgZW5kCiAgICBlbmQKZW5kCgpsb2NhbCBmdW5jdGlvbiBzdGVwSGVh" ..
+"ZChkdCkKICAgIGxvY2FsIEtDID0gRW51bS5LZXlDb2RlCiAgICBsb2NhbCBmdyA9IChpc0Rvd24oS0MuVywgS0MuVXApIGFuZCAxIG9yIDApIC0gKGlzRG93" ..
+"bihLQy5TLCBLQy5Eb3duKSBhbmQgMSBvciAwKQogICAgbG9jYWwgYnJha2UgPSBpc0Rvd24oS0MuUywgS0MuRG93bikKICAgIGxvY2FsIHR1cm4gPSBheGlz" ..
+"VmFsKGlzRG93bihLQy5BLCBLQy5MZWZ0KSwgaXNEb3duKEtDLkQsIEtDLlJpZ2h0KSkKICAgIHRyYWNraW5nU3BlZWQgPSAwCgogICAgaWYgVXNlcklucHV0" ..
+"U2VydmljZS5Ub3VjaEVuYWJsZWQgYW5kIG5vdCB0cmFja2luZyBhbmQgbm90IGF1dG9BcHByb2FjaCBhbmQgcGlja3VwUGhhc2UgPT0gInJpZGluZyIgdGhl" ..
+"bgogICAgICAgIGxvY2FsIGNoYXJhY3RlciA9IGxvY2FsUGxheWVyLkNoYXJhY3RlcgogICAgICAgIGxvY2FsIGh1bWFub2lkID0gY2hhcmFjdGVyIGFuZCBj" ..
+"aGFyYWN0ZXI6RmluZEZpcnN0Q2hpbGRPZkNsYXNzKCJIdW1hbm9pZCIpCiAgICAgICAgaWYgaHVtYW5vaWQgdGhlbgogICAgICAgICAgICBsb2NhbCBtZCA9" ..
+"IGh1bWFub2lkLk1vdmVEaXJlY3Rpb24KICAgICAgICAgICAgbWQgPSBtZCAtIGh1ICogbWQ6RG90KGh1KQogICAgICAgICAgICBpZiBtZC5NYWduaXR1ZGUg" ..
+"PiAwLjEgdGhlbgogICAgICAgICAgICAgICAgbWQgPSBtZC5Vbml0CiAgICAgICAgICAgICAgICBsb2NhbCByaWdodCA9IGhmOkNyb3NzKGh1KS5Vbml0CiAg" ..
+"ICAgICAgICAgICAgICBmdyA9IG1hdGguY2xhbXAobWQ6RG90KGhmKSwgLTEsIDEpCiAgICAgICAgICAgICAgICB0dXJuID0gbWF0aC5jbGFtcCgtbWQ6RG90" ..
+"KHJpZ2h0KSwgLTEsIDEpCiAgICAgICAgICAgICAgICBicmFrZSA9IGZhbHNlCiAgICAgICAgICAgIGVsc2UKICAgICAgICAgICAgICAgIGZ3LCB0dXJuID0g" ..
+"MCwgMAogICAgICAgICAgICBlbmQKICAgICAgICBlbmQKICAgIGVuZAoKICAgIGlmIG5vdCB0cmFja2luZyB0aGVuCiAgICAgICAgaWYgaXNEb3duKEtDLkUp" ..
+"IHRoZW4gbW92ZVNwZWVkID0gbWF0aC5jbGFtcChtb3ZlU3BlZWQgKyA2MCAqIGR0LCAxMCwgMjAwKSBlbmQKICAgICAgICBpZiBpc0Rvd24oS0MuUSkgdGhl" ..
+"biBtb3ZlU3BlZWQgPSBtYXRoLmNsYW1wKG1vdmVTcGVlZCAtIDYwICogZHQsIDEwLCAyMDApIGVuZAogICAgZW5kCgogICAgaWYgdHJhY2tpbmcgdGhlbgog" ..
+"ICAgICAgIGxvY2FsIHRhcmdldFBsYXllciwgdGFyZ2V0Q2hhcmFjdGVyLCB0YXJnZXRSb290ID0gZ2V0U2VsZWN0ZWRUYXJnZXQoKQogICAgICAgIGlmIG5v" ..
+"dCB0YXJnZXRSb290IHRoZW4KICAgICAgICAgICAgdHJhY2tpbmcgPSBmYWxzZQogICAgICAgICAgICB0cmFja2luZ1NwZWVkID0gMAogICAgICAgICAgICBj" ..
+"dXJTcGVlZCA9IDAKICAgICAgICAgICAgTGlicmFyeTpOb3RpZnkoe1RpdGxlID0gIkNlbnRpcGVkZSBUcmFja2luZyIsIERlc2NyaXB0aW9uID0gIlRhcmdl" ..
+"dCBub3QgZm91bmQsIHRyYWNraW5nIHN0b3BwZWQiLCBUaW1lID0gM30pCiAgICAgICAgZWxzZQogICAgICAgICAgICBsb2NhbCBmb2xsb3dQb3NpdGlvbiA9" ..
+"ICh0YXJnZXRSb290LkNGcmFtZSAqIENGcmFtZS5uZXcoMCwgMCwgVFJBQ0tfRElTVEFOQ0UpKS5Qb3NpdGlvbgogICAgICAgICAgICBsb2NhbCBkZWx0YSA9" ..
+"IGZvbGxvd1Bvc2l0aW9uIC0gaHAKICAgICAgICAgICAgZGVsdGEgPSBkZWx0YSAtIGh1ICogZGVsdGE6RG90KGh1KQogICAgICAgICAgICBsb2NhbCBkaXN0" ..
+"YW5jZSA9IGRlbHRhLk1hZ25pdHVkZQogICAgICAgICAgICBsb2NhbCB2ZWxvY2l0eSA9IHRhcmdldFJvb3QuQXNzZW1ibHlMaW5lYXJWZWxvY2l0eQogICAg" ..
+"ICAgICAgICBsb2NhbCBob3Jpem9udGFsVmVsb2NpdHlWZWN0b3IgPSBWZWN0b3IzLm5ldyh2ZWxvY2l0eS5YLCAwLCB2ZWxvY2l0eS5aKQogICAgICAgICAg" ..
+"ICBsb2NhbCBob3Jpem9udGFsVmVsb2NpdHkgPSBob3Jpem9udGFsVmVsb2NpdHlWZWN0b3IuTWFnbml0dWRlCiAgICAgICAgICAgIGxvY2FsIHRhcmdldEh1" ..
+"bWFub2lkID0gdGFyZ2V0Q2hhcmFjdGVyOkZpbmRGaXJzdENoaWxkT2ZDbGFzcygiSHVtYW5vaWQiKQogICAgICAgICAgICBsb2NhbCBtZWFzdXJlZFNwZWVk" ..
+"ID0gaG9yaXpvbnRhbFZlbG9jaXR5CiAgICAgICAgICAgIGlmIHRhcmdldEh1bWFub2lkIGFuZCB0YXJnZXRIdW1hbm9pZC5Nb3ZlRGlyZWN0aW9uLk1hZ25p" ..
+"dHVkZSA+IDAuMDUgdGhlbgogICAgICAgICAgICAgICAgbWVhc3VyZWRTcGVlZCA9IG1hdGgubWF4KG1lYXN1cmVkU3BlZWQsIHRhcmdldEh1bWFub2lkLldh" ..
+"bGtTcGVlZCAqIHRhcmdldEh1bWFub2lkLk1vdmVEaXJlY3Rpb24uTWFnbml0dWRlKQogICAgICAgICAgICAgICAgaWYgaG9yaXpvbnRhbFZlbG9jaXR5VmVj" ..
+"dG9yLk1hZ25pdHVkZSA8IDAuMSB0aGVuCiAgICAgICAgICAgICAgICAgICAgaG9yaXpvbnRhbFZlbG9jaXR5VmVjdG9yID0gdGFyZ2V0SHVtYW5vaWQuTW92" ..
+"ZURpcmVjdGlvbiAqIG1lYXN1cmVkU3BlZWQKICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICBlbmQKICAgICAgICAgICAgbG9jYWwgZGlyZWN0aW9u" ..
+"ID0gbmlsCiAgICAgICAgICAgIGlmIGRpc3RhbmNlID4gMi41IHRoZW4KICAgICAgICAgICAgICAgIHRyYWNraW5nU3BlZWQgPSBtYXRoLm1heChtZWFzdXJl" ..
+"ZFNwZWVkLCBtYXRoLm1pbihUUkFDS19NQVhfQ0FUQ0hVUF9TUEVFRCwgZGlzdGFuY2UgKiAyKSkKICAgICAgICAgICAgICAgIGRpcmVjdGlvbiA9IGRlbHRh" ..
+"LlVuaXQKICAgICAgICAgICAgZWxzZQogICAgICAgICAgICAgICAgdHJhY2tpbmdTcGVlZCA9IG1lYXN1cmVkU3BlZWQKICAgICAgICAgICAgICAgIGlmIGhv" ..
+"cml6b250YWxWZWxvY2l0eVZlY3Rvci5NYWduaXR1ZGUgPiAwLjEgdGhlbgogICAgICAgICAgICAgICAgICAgIGRpcmVjdGlvbiA9IGhvcml6b250YWxWZWxv" ..
+"Y2l0eVZlY3Rvci5Vbml0CiAgICAgICAgICAgICAgICBlbmQKICAgICAgICAgICAgZW5kCiAgICAgICAgICAgIGlmIGRpcmVjdGlvbiB0aGVuCiAgICAgICAg" ..
+"ICAgICAgICBsb2NhbCBhbmdsZSA9IG1hdGguYXRhbjIoaHU6RG90KGhmOkNyb3NzKGRpcmVjdGlvbikpLCBoZjpEb3QoZGlyZWN0aW9uKSkKICAgICAgICAg" ..
+"ICAgICAgIGxvY2FsIHJvdGF0aW9uID0gbWF0aC5jbGFtcChhbmdsZSwgLVJPVF9SQVRFICogZHQsIFJPVF9SQVRFICogZHQpCiAgICAgICAgICAgICAgICBo" ..
+"ZiA9IENGcmFtZS5mcm9tQXhpc0FuZ2xlKGh1LCByb3RhdGlvbik6VmVjdG9yVG9Xb3JsZFNwYWNlKGhmKQogICAgICAgICAgICAgICAgZncsIHR1cm4sIGJy" ..
+"YWtlID0gMSwgMCwgZmFsc2UKICAgICAgICAgICAgZWxzZQogICAgICAgICAgICAgICAgZncsIHR1cm4sIGJyYWtlID0gMCwgMCwgdHJ1ZQogICAgICAgICAg" ..
+"ICBlbmQKICAgICAgICBlbmQKICAgIGVsc2VpZiBhdXRvQXBwcm9hY2ggYW5kIGFwcHJvYWNoVGFyZ2V0IHRoZW4KICAgICAgICBsb2NhbCBkZWx0YSA9IGFw" ..
+"cHJvYWNoVGFyZ2V0IC0gaHAKICAgICAgICBkZWx0YSA9IGRlbHRhIC0gaHUgKiBkZWx0YTpEb3QoaHUpCiAgICAgICAgaWYgZGVsdGEuTWFnbml0dWRlIDw9" ..
+"IEFQUFJPQUNIX1NUT1BfRElTVEFOQ0UgdGhlbgogICAgICAgICAgICBhdXRvQXBwcm9hY2ggPSBmYWxzZQogICAgICAgICAgICBwaWNrdXBQaGFzZSA9ICJy" ..
+"ZWFjaCIKICAgICAgICAgICAgcGlja3VwQ2xvY2sgPSAwCiAgICAgICAgICAgIHBpY2t1cFJvb3QgPSBnZXRSb290UGFydCgpCiAgICAgICAgICAgIHBpY2t1" ..
+"cFN0YXJ0Q0ZyYW1lID0gcGlja3VwUm9vdCBhbmQgcGlja3VwUm9vdC5DRnJhbWUgb3IgbmlsCiAgICAgICAgICAgIGZ3LCB0dXJuLCBicmFrZSA9IDAsIDAs" ..
+"IHRydWUKICAgICAgICBlbHNlCiAgICAgICAgICAgIGxvY2FsIGRpcmVjdGlvbiA9IGRlbHRhLlVuaXQKICAgICAgICAgICAgbG9jYWwgYW5nbGUgPSBtYXRo" ..
+"LmF0YW4yKGh1OkRvdChoZjpDcm9zcyhkaXJlY3Rpb24pKSwgaGY6RG90KGRpcmVjdGlvbikpCiAgICAgICAgICAgIGxvY2FsIHJvdGF0aW9uID0gbWF0aC5j" ..
+"bGFtcChhbmdsZSwgLVJPVF9SQVRFICogZHQsIFJPVF9SQVRFICogZHQpCiAgICAgICAgICAgIGhmID0gQ0ZyYW1lLmZyb21BeGlzQW5nbGUoaHUsIHJvdGF0" ..
+"aW9uKTpWZWN0b3JUb1dvcmxkU3BhY2UoaGYpCiAgICAgICAgICAgIGZ3LCB0dXJuLCBicmFrZSA9IDEsIDAsIGZhbHNlCiAgICAgICAgZW5kCiAgICBlbmQK" ..
+"CiAgICBsb2NhbCB0YXJnZXRTcGVlZCA9IHRyYWNraW5nIGFuZCB0cmFja2luZ1NwZWVkIG9yIChhdXRvQXBwcm9hY2ggYW5kIEFQUFJPQUNIX1NQRUVEIG9y" ..
+"IChicmFrZSBhbmQgMCBvciBmdyAqIG1vdmVTcGVlZCkpCiAgICBjdXJTcGVlZCArPSAodGFyZ2V0U3BlZWQgLSBjdXJTcGVlZCkgKiBtYXRoLmNsYW1wKGR0" ..
+"ICogKGJyYWtlIGFuZCA4IG9yIDMpLCAwLCAxKQogICAgY3VyVHVybiArPSAodHVybiAqIHJhZCh0dXJuUmF0ZURlZykgLSBjdXJUdXJuKSAqIG1hdGguY2xh" ..
+"bXAoZHQgKiA2LCAwLCAxKQogICAgaGYgPSBDRnJhbWUuZnJvbUF4aXNBbmdsZShodSwgY3VyVHVybiAqIGR0KTpWZWN0b3JUb1dvcmxkU3BhY2UoaGYpCgog" ..
+"ICAgcmVidWlsZEZpbHRlcigpCiAgICBsb2NhbCBIID0gQk9EWV9ICiAgICBsb2NhbCBsb29rID0gSCArIFBMQVRFICogMS4yCiAgICBsb2NhbCB0YXJnZXRO" ..
+"LCBzdGVwTGltaXQgPSBuaWwsIG1hdGguaHVnZQogICAgbG9jYWwgaGl0TWlkID0gcmF5KGhwLCBoZiAqIGxvb2spCiAgICBsb2NhbCBoaXRMb3cgPSByYXko" ..
+"aHAgLSBodSAqIChIICogMC43KSwgaGYgKiBsb29rKQogICAgbG9jYWwgaGl0RiA9IGhpdE1pZAogICAgaWYgaGl0TWlkIGFuZCBoaXRMb3cgdGhlbiBoaXRG" ..
+"ID0gaGl0TWlkLkRpc3RhbmNlIDwgaGl0TG93LkRpc3RhbmNlIGFuZCBoaXRNaWQgb3IgaGl0TG93IGVsc2VpZiBoaXRMb3cgdGhlbiBoaXRGID0gaGl0TG93" ..
+"IGVuZAogICAgaWYgaGl0RiBhbmQgaGl0Ri5Ob3JtYWw6RG90KGh1KSA8IDAuOSBhbmQgaGl0Ri5Ob3JtYWw6RG90KGhmKSA8IC0wLjIgdGhlbgogICAgICAg" ..
+"IHRhcmdldE4gPSBoaXRGLk5vcm1hbAogICAgICAgIHN0ZXBMaW1pdCA9IG1hdGgubWF4KDAsIChocCAtIGhpdEYuUG9zaXRpb24pOkRvdChoaXRGLk5vcm1h" ..
+"bCkgLSBIKQogICAgZW5kCiAgICBsb2NhbCBnRG93biA9IHJheShocCArIGh1ICogMiwgLWh1ICogKEggKiAyLjQpKQogICAgbG9jYWwgYWhlYWQgPSBocCAr" ..
+"IGhmICogKEggKiAwLjgpCiAgICBsb2NhbCBnQWhlYWQgPSByYXkoYWhlYWQgKyBodSAqIDIsIC1odSAqIChIICogMi40KSkKICAgIGlmIG5vdCB0YXJnZXRO" ..
+"IHRoZW4KICAgICAgICBpZiBnQWhlYWQgdGhlbgogICAgICAgICAgICB0YXJnZXROID0gZ0FoZWFkLk5vcm1hbAogICAgICAgICAgICBpZiBnRG93biB0aGVu" ..
+"CiAgICAgICAgICAgICAgICBsb2NhbCBzdW0gPSBnQWhlYWQuTm9ybWFsICsgZ0Rvd24uTm9ybWFsCiAgICAgICAgICAgICAgICBpZiBzdW0uTWFnbml0dWRl" ..
+"ID4gMC4xIHRoZW4gdGFyZ2V0TiA9IHN1bS5Vbml0IGVuZAogICAgICAgICAgICBlbmQKICAgICAgICBlbHNlaWYgZ0Rvd24gdGhlbgogICAgICAgICAgICBs" ..
+"b2NhbCBlZGdlID0gcmF5KGFoZWFkIC0gaHUgKiAoSCAqIDEuMiksIC1oZiAqIChIICogMS41KSkKICAgICAgICAgICAgdGFyZ2V0TiA9IChlZGdlIGFuZCBl" ..
+"ZGdlLk5vcm1hbDpEb3QoaGYpID4gMC4zKSBhbmQgZWRnZS5Ob3JtYWwgb3IgZ0Rvd24uTm9ybWFsCiAgICAgICAgZW5kCiAgICBlbmQKICAgIGlmIHRhcmdl" ..
+"dE4gdGhlbiBhbGlnblRvKHRhcmdldE4sIFJPVF9SQVRFICogZHQpIGVuZAoKICAgIGxvY2FsIHN0ZXAgPSBtYXRoLm1pbihjdXJTcGVlZCAqIGR0LCBzdGVw" ..
+"TGltaXQpCiAgICBpZiBzdGVwID4gMCB0aGVuIGhwICs9IGhmICogc3RlcCBlbmQKICAgIGxvY2FsIGdTbmFwID0gcmF5KGhwICsgaHUgKiAyLCAtaHUgKiAo" ..
+"SCAqIDIuNCkpCiAgICBpZiBnU25hcCB0aGVuCiAgICAgICAgaHAgPSBocDpMZXJwKGdTbmFwLlBvc2l0aW9uICsgaHUgKiBILCBtYXRoLmNsYW1wKGR0ICog" ..
+"MTIsIDAsIDEpKQogICAgZWxzZQogICAgICAgIGhwICs9IFZlY3RvcjMubmV3KDAsIC1HUkFWSVRZICogZHQsIDApCiAgICAgICAgYWxpZ25UbyhWZWN0b3Iz" ..
+"LnlBeGlzLCBST1RfUkFURSAqIGR0ICogMC41KQogICAgZW5kCgogICAgbG9jYWwgbGFzdCA9IHRyYWlsWzFdCiAgICBpZiBub3QgbGFzdCBvciAoaHAgLSBs" ..
+"YXN0LnApLk1hZ25pdHVkZSA+PSBUUkFJTF9TVEVQIHRoZW4KICAgICAgICB0YWJsZS5pbnNlcnQodHJhaWwsIDEsIHtwID0gaHAsIHUgPSBodX0pCiAgICAg" ..
+"ICAgbG9jYWwgbWF4TiA9IG1hdGguY2VpbCgoU0VHX0NPVU5UICogU0VHX1NQQUNJTkcgKyBTRUdfU1BBQ0lORyAqIDIpIC8gVFJBSUxfU1RFUCkgKyA4CiAg" ..
+"ICAgICAgd2hpbGUgI3RyYWlsID4gbWF4TiBkbyB0YWJsZS5yZW1vdmUodHJhaWwpIGVuZAogICAgZW5kCiAgICBsZWdQaGFzZSArPSAobWF0aC5hYnMoY3Vy" ..
+"U3BlZWQpICogZHQgLyBTVFJJREUpICogMiAqIG1hdGgucGkKCiAgICBsb2NhbCByb290ID0gZ2V0Um9vdFBhcnQoKQogICAgaWYgcm9vdCBhbmQgbm90IHRy" ..
+"YWNraW5nIHRoZW4KICAgICAgICBpZiBwaWNrdXBQaGFzZSA9PSAicmlkaW5nIiB0aGVuCiAgICAgICAgICAgIGxvY2FsIHJpZ2h0ID0gaGY6Q3Jvc3MoaHUp" ..
+"LlVuaXQKICAgICAgICAgICAgcm9vdC5DRnJhbWUgPSBDRnJhbWUuZnJvbU1hdHJpeChocCArIGh1ICogKFBMQVRFICogMC41ICsgNCksIHJpZ2h0LCBodSkK" ..
+"ICAgICAgICAgICAgcm9vdC5Bc3NlbWJseUxpbmVhclZlbG9jaXR5ID0gVmVjdG9yMy56ZXJvCiAgICAgICAgICAgIHJvb3QuQXNzZW1ibHlBbmd1bGFyVmVs" ..
+"b2NpdHkgPSBWZWN0b3IzLnplcm8KICAgICAgICBlbmQKICAgIGVuZAogICAgdXBkYXRlUGlja3VwKGR0KQplbmQKCi0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t" ..
+"LS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0KLS0gSFVECi0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t" ..
+"LS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0KbG9jYWwgZnVuY3Rpb24gbWFrZShjbGFzcywgcHJvcHMsIHBhcmVudCkKICAgIGxvY2FsIGluc3QgPSBJbnN0YW5j" ..
+"ZS5uZXcoY2xhc3MpCiAgICBmb3IgaywgdiBpbiBwYWlycyhwcm9wcykgZG8gaW5zdFtrXSA9IHYgZW5kCiAgICBpbnN0LlBhcmVudCA9IHBhcmVudAogICAg" ..
+"cmV0dXJuIGluc3QKZW5kCmxvY2FsIGd1aSA9IEluc3RhbmNlLm5ldygiU2NyZWVuR3VpIikKZ3VpLk5hbWUgPSAiVG95Qm94Q2VudGlwZWRlSFVEIgpndWku" ..
+"UmVzZXRPblNwYXduID0gZmFsc2UKZ3VpLklnbm9yZUd1aUluc2V0ID0gdHJ1ZQpndWkuRW5hYmxlZCA9IGZhbHNlCnBjYWxsKGZ1bmN0aW9uKCkgZ3VpLlBh" ..
+"cmVudCA9IChnZXRodWkgYW5kIGdldGh1aSgpKSBvciBsb2NhbFBsYXllcjpXYWl0Rm9yQ2hpbGQoIlBsYXllckd1aSIsIDUpIGVuZCkKaWYgbm90IGd1aS5Q" ..
+"YXJlbnQgdGhlbiBwY2FsbChmdW5jdGlvbigpIGd1aS5QYXJlbnQgPSBsb2NhbFBsYXllcjpXYWl0Rm9yQ2hpbGQoIlBsYXllckd1aSIsIDUpIGVuZCkgZW5k" ..
+"CmxvY2FsIEhVRF9DT0xPUiA9IENvbG9yMy5mcm9tUkdCKDI1NSwgMjAwLCAxMjApCmxvY2FsIHN0YXR1c0xhYmVsID0gbWFrZSgiVGV4dExhYmVsIiwgewog" ..
+"ICAgU2l6ZSA9IFVEaW0yLmZyb21PZmZzZXQoNzAwLCAyNCksIFBvc2l0aW9uID0gVURpbTIubmV3KDAsIDIwLCAxLCAtNTApLAogICAgQmFja2dyb3VuZFRy" ..
+"YW5zcGFyZW5jeSA9IDEsIFRleHQgPSAiIiwgVGV4dENvbG9yMyA9IEhVRF9DT0xPUiwKICAgIEZvbnQgPSBFbnVtLkZvbnQuQ29kZSwgVGV4dFNpemUgPSAx" ..
+"NSwgVGV4dFhBbGlnbm1lbnQgPSBFbnVtLlRleHRYQWxpZ25tZW50LkxlZnQsCn0sIGd1aSkKbG9jYWwgaGVscExhYmVsID0gbWFrZSgiVGV4dExhYmVsIiwg" ..
+"ewogICAgU2l6ZSA9IFVEaW0yLmZyb21PZmZzZXQoNTQwLCA4NiksIFBvc2l0aW9uID0gVURpbTIubmV3KDAsIDIwLCAwLCAyMCksCiAgICBCYWNrZ3JvdW5k" ..
+"Q29sb3IzID0gQ29sb3IzLm5ldygwLCAwLCAwKSwgQmFja2dyb3VuZFRyYW5zcGFyZW5jeSA9IDAuNiwKICAgIFRleHQgPSAiV0FTRC9QaG9uZSBzdGljazog" ..
+"TW92ZSAgUS9FOiBTcGVlZFxuVDogQ29udHJvbCBPTi9PRkYgIFI6IFN0b3AgY29udHJvbFxuVHJhY2tpbmc6IDIwIHN0dWRzIGJlaGluZCBzZWxlY3RlZCBw" ..
+"bGF5ZXIiLAogICAgVGV4dENvbG9yMyA9IEhVRF9DT0xPUiwgRm9udCA9IEVudW0uRm9udC5Db2RlLCBUZXh0U2l6ZSA9IDE0LAogICAgVGV4dFhBbGlnbm1l" ..
+"bnQgPSBFbnVtLlRleHRYQWxpZ25tZW50LkxlZnQsIFRleHRZQWxpZ25tZW50ID0gRW51bS5UZXh0WUFsaWdubWVudC5Ub3AsCn0sIGd1aSkKbWFrZSgiVUlD" ..
+"b3JuZXIiLCB7Q29ybmVyUmFkaXVzID0gVURpbS5uZXcoMCwgNil9LCBoZWxwTGFiZWwpCm1ha2UoIlVJUGFkZGluZyIsIHtQYWRkaW5nTGVmdCA9IFVEaW0u" ..
+"bmV3KDAsIDgpLCBQYWRkaW5nVG9wID0gVURpbS5uZXcoMCwgNil9LCBoZWxwTGFiZWwpCgotLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t" ..
+"LS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tCi0tIOaTjeS9nAotLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t" ..
+"LS0tLS0tLS0tLS0tCmxvY2FsIGZ1bmN0aW9uIHN0b3BDb250cm9sKCkKICAgIGNvbnRyb2xsaW5nID0gZmFsc2UKICAgIGF1dG9BcHByb2FjaCA9IGZhbHNl" ..
+"CiAgICBhcHByb2FjaFRhcmdldCA9IG5pbAogICAgcGlja3VwUGhhc2UgPSAiaWRsZSIKICAgIHBpY2t1cENsb2NrID0gMAogICAgcGlja3VwUm9vdCA9IG5p" ..
+"bAogICAgcGlja3VwU3RhcnRDRnJhbWUgPSBuaWwKICAgIHRhYmxlLmNsZWFyKGhlbGQpCiAgICBjdXJTcGVlZCwgY3VyVHVybiA9IDAsIDAKICAgIGd1aS5F" ..
+"bmFibGVkID0gZmFsc2UKZW5kCgpsb2NhbCBmdW5jdGlvbiBzdGFydENvbnRyb2woKQogICAgaWYgY29udHJvbGxpbmcgdGhlbiByZXR1cm4gZW5kCiAgICBp" ..
+"ZiBub3QgYWN0aXZlIHRoZW4KICAgICAgICBMaWJyYXJ5Ok5vdGlmeSh7VGl0bGUgPSAiQ2VudGlwZWRlIiwgRGVzY3JpcHRpb24gPSAiRW5hYmxlIHRoZSBj" ..
+"ZW50aXBlZGUgZmlyc3QgdG8gYXNzZW1ibGUgaXQiLCBUaW1lID0gM30pCiAgICAgICAgcmV0dXJuCiAgICBlbmQKICAgIGxvY2FsIHJvb3QgPSBnZXRSb290" ..
+"UGFydCgpCiAgICBpZiBub3Qgcm9vdCB0aGVuIHJldHVybiBlbmQKICAgIHRyYWNraW5nID0gZmFsc2UKICAgIGFwcHJvYWNoVGFyZ2V0ID0gcm9vdC5Qb3Np" ..
+"dGlvbgogICAgYXV0b0FwcHJvYWNoID0gdHJ1ZQogICAgcGlja3VwUGhhc2UgPSAiaWRsZSIKICAgIHBpY2t1cENsb2NrID0gMAogICAgcGlja3VwUm9vdCA9" ..
+"IHJvb3QKICAgIGNvbnRyb2xsaW5nID0gdHJ1ZQogICAgdGFibGUuY2xlYXIoaGVsZCkKICAgIGd1aS5FbmFibGVkID0gdHJ1ZQogICAgbG9jYWwgY2hhciA9" ..
+"IGxvY2FsUGxheWVyLkNoYXJhY3RlcgogICAgaWYgY2hhciB0aGVuCiAgICAgICAgZm9yIF8sIGQgaW4gaXBhaXJzKGNoYXI6R2V0RGVzY2VuZGFudHMoKSkg" ..
+"ZG8KICAgICAgICAgICAgaWYgZDpJc0EoIkJhc2VQYXJ0IikgdGhlbiBkLkNhbkNvbGxpZGUgPSBmYWxzZTsgZC5DYW5Ub3VjaCA9IGZhbHNlOyBkLkNhblF1" ..
+"ZXJ5ID0gZmFsc2UgZW5kCiAgICAgICAgZW5kCiAgICBlbmQKZW5kCgpsb2NhbCBmdW5jdGlvbiB0b2dnbGVDb250cm9sKCkKICAgIGlmIGNvbnRyb2xsaW5n" ..
+"IHRoZW4gc3RvcENvbnRyb2woKSBlbHNlIHN0YXJ0Q29udHJvbCgpIGVuZAplbmQKCmxvY2FsIGZ1bmN0aW9uIHN0b3BUcmFja2luZygpCiAgICB0cmFja2lu" ..
+"ZyA9IGZhbHNlCiAgICB0cmFja2luZ1NwZWVkID0gMAogICAgY3VyU3BlZWQsIGN1clR1cm4gPSAwLCAwCmVuZAoKbG9jYWwgZnVuY3Rpb24gc3RhcnRUcmFj" ..
+"a2luZygpCiAgICBpZiBub3QgYWN0aXZlIHRoZW4KICAgICAgICBMaWJyYXJ5Ok5vdGlmeSh7VGl0bGUgPSAiQ2VudGlwZWRlIFRyYWNraW5nIiwgRGVzY3Jp" ..
+"cHRpb24gPSAiQXNzZW1ibGUgdGhlIGNlbnRpcGVkZSBmaXJzdCIsIFRpbWUgPSAzfSkKICAgICAgICByZXR1cm4KICAgIGVuZAogICAgbG9jYWwgcGxheWVy" ..
+"ID0gZ2V0U2VsZWN0ZWRUYXJnZXQoKQogICAgaWYgbm90IHBsYXllciB0aGVuCiAgICAgICAgTGlicmFyeTpOb3RpZnkoe1RpdGxlID0gIkNlbnRpcGVkZSBU" ..
+"cmFja2luZyIsIERlc2NyaXB0aW9uID0gIlNlbGVjdCBhIHRyYWNraW5nIHRhcmdldCBmaXJzdCIsIFRpbWUgPSAzfSkKICAgICAgICByZXR1cm4KICAgIGVu" ..
+"ZAogICAgc3RvcENvbnRyb2woKQogICAgdHJhY2tpbmcgPSB0cnVlCiAgICBhdXRvQXBwcm9hY2ggPSBmYWxzZQogICAgYXBwcm9hY2hUYXJnZXQgPSBuaWwK" ..
+"ICAgIHBpY2t1cFBoYXNlID0gImlkbGUiCiAgICBwaWNrdXBDbG9jayA9IDAKICAgIHBpY2t1cFJvb3QgPSBuaWwKICAgIGN1clNwZWVkLCBjdXJUdXJuLCB0" ..
+"cmFja2luZ1NwZWVkID0gMCwgMCwgMAogICAgTGlicmFyeTpOb3RpZnkoe1RpdGxlID0gIkNlbnRpcGVkZSBUcmFja2luZyIsIERlc2NyaXB0aW9uID0gcGxh" ..
+"eWVyLkRpc3BsYXlOYW1lIC4uICIgLSB0cmFja2luZyBmcm9tIDIwIHN0dWRzIGJlaGluZCIsIFRpbWUgPSAzfSkKZW5kCgpsb2NhbCBmdW5jdGlvbiB0b2dn" ..
+"bGVUcmFja2luZygpCiAgICBpZiB0cmFja2luZyB0aGVuCiAgICAgICAgc3RvcFRyYWNraW5nKCkKICAgICAgICBMaWJyYXJ5Ok5vdGlmeSh7VGl0bGUgPSAi" ..
+"Q2VudGlwZWRlIFRyYWNraW5nIiwgRGVzY3JpcHRpb24gPSAiVHJhY2tpbmcgc3RvcHBlZCIsIFRpbWUgPSAyfSkKICAgIGVsc2UKICAgICAgICBzdGFydFRy" ..
+"YWNraW5nKCkKICAgIGVuZAplbmQKCi0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0KLS0g" ..
+"Q2xpZmbjg4bjg6zjg53jg7zjg4jmqZ/og70KLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t" ..
+"LQpsb2NhbCBmdW5jdGlvbiB0ZWxlcG9ydFRvQ2xpZmYoKQogICAgaWYgbm90IGFjdGl2ZSB0aGVuCiAgICAgICAgTGlicmFyeTpOb3RpZnkoe1RpdGxlID0g" ..
+"IkNlbnRpcGVkZSIsIERlc2NyaXB0aW9uID0gIkNlbnRpcGVkZSBpcyBub3QgZW5hYmxlZCIsIFRpbWUgPSAzfSkKICAgICAgICByZXR1cm4KICAgIGVuZAog" ..
+"ICAgc3RvcENvbnRyb2woKQogICAgc3RvcFRyYWNraW5nKCkKICAgIGhwID0gVmVjdG9yMy5uZXcoNTYwLjA3LCAxNjMuMzQsIDEyOS42NykKICAgIGh1ID0g" ..
+"VmVjdG9yMy55QXhpcwogICAgaGYgPSBWZWN0b3IzLm5ldygwLCAwLCAtMSkKICAgIHRhYmxlLmNsZWFyKHRyYWlsKQogICAgbG9jYWwgbiA9IG1hdGguY2Vp" ..
+"bCgoU0VHX0NPVU5UICogU0VHX1NQQUNJTkcgKyBTRUdfU1BBQ0lORyAqIDIpIC8gVFJBSUxfU1RFUCkgKyA4CiAgICBmb3IgayA9IDEsIG4gZG8KICAgICAg" ..
+"ICBsb2NhbCBwID0gaHAgLSBoZiAqIChUUkFJTF9TVEVQICogaykKICAgICAgICBsb2NhbCBnUmF5ID0gcmF5KHAgKyBWZWN0b3IzLm5ldygwLCA0MCwgMCks" ..
+"IFZlY3RvcjMubmV3KDAsIC00MDAsIDApKQogICAgICAgIGlmIGdSYXkgdGhlbiBwID0gVmVjdG9yMy5uZXcocC5YLCBnUmF5LlBvc2l0aW9uLlkgKyBCT0RZ" ..
+"X0gsIHAuWikgZW5kCiAgICAgICAgdGFibGUuaW5zZXJ0KHRyYWlsLCB7cCA9IHAsIHUgPSBWZWN0b3IzLnlBeGlzfSkKICAgIGVuZAogICAgY29tcHV0ZUZy" ..
+"YW1lcygpCiAgICBsb2NhbCB0ID0gb3MuY2xvY2soKQogICAgZm9yIF8sIGVudHJ5IGluIGlwYWlycyhlbnRyaWVzKSBkbwogICAgICAgIGxvY2FsIHRhcmdl" ..
+"dCA9IHRhcmdldEZvcihlbnRyeS5pdGVtLCB0KQogICAgICAgIHBjYWxsKGZ1bmN0aW9uKCkKICAgICAgICAgICAgZW50cnkucGFydC5DRnJhbWUgPSB0YXJn" ..
+"ZXQKICAgICAgICAgICAgZW50cnkucGFydC5Bc3NlbWJseUxpbmVhclZlbG9jaXR5ID0gVmVjdG9yMy56ZXJvCiAgICAgICAgICAgIGVudHJ5LnBhcnQuQXNz" ..
+"ZW1ibHlBbmd1bGFyVmVsb2NpdHkgPSBWZWN0b3IzLnplcm8KICAgICAgICAgICAgaWYgZW50cnkuYnYgdGhlbiBlbnRyeS5idi5WZWxvY2l0eSA9IFZlY3Rv" ..
+"cjMuemVybyBlbmQKICAgICAgICAgICAgaWYgZW50cnkuYmcgdGhlbiBlbnRyeS5iZy5DRnJhbWUgPSB0YXJnZXQgZW5kCiAgICAgICAgZW5kKQogICAgZW5k" ..
+"CiAgICBMaWJyYXJ5Ok5vdGlmeSh7VGl0bGUgPSAiQ2VudGlwZWRlIiwgRGVzY3JpcHRpb24gPSAiVGVsZXBvcnRlZCB0byBjbGlmZiAoNTYwLjA3LCAxNjMu" ..
+"MzQsIDEyOS42NykiLCBUaW1lID0gM30pCmVuZAoKLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t" ..
+"LS0tLQotLSDlhaXlipsKLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLQpsb2NhbCBBQ1RJ" ..
+"T05fTkFNRSA9ICJUb3lCb3hDZW50aXBlZGVLZXlzIgpsb2NhbCBtb3ZlS2V5U2V0ID0gewogICAgW0VudW0uS2V5Q29kZS5XXT10cnVlLCBbRW51bS5LZXlD" ..
+"b2RlLkFdPXRydWUsIFtFbnVtLktleUNvZGUuU109dHJ1ZSwgW0VudW0uS2V5Q29kZS5EXT10cnVlLAogICAgW0VudW0uS2V5Q29kZS5VcF09dHJ1ZSwgW0Vu" ..
+"dW0uS2V5Q29kZS5Eb3duXT10cnVlLCBbRW51bS5LZXlDb2RlLkxlZnRdPXRydWUsIFtFbnVtLktleUNvZGUuUmlnaHRdPXRydWUsCiAgICBbRW51bS5LZXlD" ..
+"b2RlLlFdPXRydWUsIFtFbnVtLktleUNvZGUuRV09dHJ1ZSwKfQpsb2NhbCBmdW5jdGlvbiBvbkFjdGlvbihfLCBzdGF0ZSwgaW5wdXQpCiAgICBsb2NhbCBr" ..
+"ZXkgPSBpbnB1dC5LZXlDb2RlCiAgICBpZiBrZXkgPT0gRW51bS5LZXlDb2RlLlQgdGhlbiBpZiBzdGF0ZSA9PSBFbnVtLlVzZXJJbnB1dFN0YXRlLkJlZ2lu" ..
+"IHRoZW4gdG9nZ2xlQ29udHJvbCgpIGVuZDsgcmV0dXJuIEVudW0uQ29udGV4dEFjdGlvblJlc3VsdC5TaW5rIGVuZAogICAgaWYga2V5ID09IEVudW0uS2V5" ..
+"Q29kZS5SIHRoZW4KICAgICAgICBpZiBzdGF0ZSA9PSBFbnVtLlVzZXJJbnB1dFN0YXRlLkJlZ2luIHRoZW4KICAgICAgICAgICAgaWYgY29udHJvbGxpbmcg" ..
+"dGhlbiBzdG9wQ29udHJvbCgpIGVsc2VpZiB0cmFja2luZyB0aGVuIHN0b3BUcmFja2luZygpIGVuZAogICAgICAgIGVuZAogICAgICAgIHJldHVybiBFbnVt" ..
+"LkNvbnRleHRBY3Rpb25SZXN1bHQuU2luawogICAgZW5kCiAgICBpZiBub3QgY29udHJvbGxpbmcgdGhlbiByZXR1cm4gRW51bS5Db250ZXh0QWN0aW9uUmVz" ..
+"dWx0LlBhc3MgZW5kCiAgICBpZiBtb3ZlS2V5U2V0W2tleV0gdGhlbgogICAgICAgIGlmIHN0YXRlID09IEVudW0uVXNlcklucHV0U3RhdGUuQmVnaW4gdGhl" ..
+"biBoZWxkW2tleV0gPSB0cnVlCiAgICAgICAgZWxzZWlmIHN0YXRlID09IEVudW0uVXNlcklucHV0U3RhdGUuRW5kIG9yIHN0YXRlID09IEVudW0uVXNlcklu" ..
+"cHV0U3RhdGUuQ2FuY2VsIHRoZW4gaGVsZFtrZXldID0gbmlsIGVuZAogICAgICAgIHJldHVybiBFbnVtLkNvbnRleHRBY3Rpb25SZXN1bHQuU2luawogICAg" ..
+"ZW5kCiAgICByZXR1cm4gRW51bS5Db250ZXh0QWN0aW9uUmVzdWx0LlBhc3MKZW5kCmxvY2FsIGJpbmRLZXlzID0ge0VudW0uS2V5Q29kZS5ULCBFbnVtLktl" ..
+"eUNvZGUuUn0KZm9yIGsgaW4gcGFpcnMobW92ZUtleVNldCkgZG8gdGFibGUuaW5zZXJ0KGJpbmRLZXlzLCBrKSBlbmQKcGNhbGwoZnVuY3Rpb24oKQogICAg" ..
+"Q29udGV4dEFjdGlvblNlcnZpY2U6QmluZEFjdGlvbkF0UHJpb3JpdHkoQUNUSU9OX05BTUUsIG9uQWN0aW9uLCBmYWxzZSwgRW51bS5Db250ZXh0QWN0aW9u" ..
+"UHJpb3JpdHkuSGlnaC5WYWx1ZSwgdGFibGUudW5wYWNrKGJpbmRLZXlzKSkKZW5kKQoKLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t" ..
+"LS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLQotLSBNYWlu44Or44O844OXCi0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t" ..
+"LS0tLS0tLS0tLS0tLS0tLS0KdGFibGUuaW5zZXJ0KGNvbm5lY3Rpb25zLCBSdW5TZXJ2aWNlLkhlYXJ0YmVhdDpDb25uZWN0KGZ1bmN0aW9uKGR0KQogICAg" ..
+"aWYgbm90IGFjdGl2ZSB0aGVuIHJldHVybiBlbmQKICAgIGlmIGNvbnRyb2xsaW5nIG9yIHRyYWNraW5nIHRoZW4gc3RlcEhlYWQoZHQpIGVuZAogICAgY29t" ..
+"cHV0ZUZyYW1lcygpCiAgICB1cGRhdGVDZW50aXBlZGUoKQogICAgbG9jYWwgdGlsdCA9IG1hdGguZGVnKG1hdGguYWNvcyhtYXRoLmNsYW1wKGh1LlksIC0x" ..
+"LCAxKSkpCiAgICBsb2NhbCBtb2RlVGV4dCA9IHRyYWNraW5nIGFuZCAiVHJhY2tpbmciIG9yIChhdXRvQXBwcm9hY2ggYW5kICJBcHByb2FjaGluZyIgb3Ig" ..
+"KHBpY2t1cFBoYXNlID09ICJyZWFjaCIgYW5kICJHcmFiYmluZyB3aXRoIGFudGVubmFlIiBvciAocGlja3VwUGhhc2UgPT0gImxpZnQiIGFuZCAiTGlmdGlu" ..
+"ZyIgb3IgKHBpY2t1cFBoYXNlID09ICJwbGFjZSIgYW5kICJNb3Zpbmcgb3ZlcmhlYWQiIG9yIChjb250cm9sbGluZyBhbmQgIkNvbnRyb2xsaW5nIiBvciAi" ..
+"SWRsZSIpKSkpKQogICAgc3RhdHVzTGFiZWwuVGV4dCA9IHN0cmluZy5mb3JtYXQoIiVzIHwgU1BEICVkIHwgVGlsdCAlZMKwIHwgU2V0IHNwZWVkICVkIiwg" ..
+"bW9kZVRleHQsIG1hdGguZmxvb3IobWF0aC5hYnMoY3VyU3BlZWQpKzAuNSksIG1hdGguZmxvb3IodGlsdCswLjUpLCBtYXRoLmZsb29yKG1vdmVTcGVlZCsw" ..
+"LjUpKQplbmQpKQoKLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLQotLSBTdG9w44O75YmK" ..
+"6Zmk44O75L2c5oiQCi0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0KbG9jYWwgZnVuY3Rp" ..
+"b24gc3RvcEhvbGQoKQogICAgc3RvcENvbnRyb2woKQogICAgc3RvcFRyYWNraW5nKCkKICAgIGFjdGl2ZSA9IGZhbHNlCiAgICBmb3IgXywgZW50cnkgaW4g" ..
+"aXBhaXJzKGVudHJpZXMpIGRvCiAgICAgICAgcGNhbGwoZnVuY3Rpb24oKQogICAgICAgICAgICBsb2NhbCBwYXJ0ID0gZW50cnkucGFydAogICAgICAgICAg" ..
+"ICBpZiBwYXJ0IGFuZCBwYXJ0LlBhcmVudCB0aGVuCiAgICAgICAgICAgICAgICBwYXJ0LkNhbkNvbGxpZGUgPSB0cnVlCiAgICAgICAgICAgICAgICBwYXJ0" ..
+"LkNhblRvdWNoID0gdHJ1ZQogICAgICAgICAgICAgICAgcGFydC5DYW5RdWVyeSA9IHRydWUKICAgICAgICAgICAgICAgIHBhcnQuQXNzZW1ibHlMaW5lYXJW" ..
+"ZWxvY2l0eSA9IFZlY3RvcjMuemVybwogICAgICAgICAgICAgICAgcGFydC5Bc3NlbWJseUFuZ3VsYXJWZWxvY2l0eSA9IFZlY3RvcjMuemVybwogICAgICAg" ..
+"ICAgICBlbmQKICAgICAgICBlbmQpCiAgICAgICAgcGNhbGwoZnVuY3Rpb24oKSBpZiBlbnRyeS5idiB0aGVuIGVudHJ5LmJ2OkRlc3Ryb3koKSBlbmQ7IGlm" ..
+"IGVudHJ5LmJnIHRoZW4gZW50cnkuYmc6RGVzdHJveSgpIGVuZCBlbmQpCiAgICBlbmQKICAgIHRhYmxlLmNsZWFyKGVudHJpZXMpCiAgICB0YWJsZS5jbGVh" ..
+"cihmaWx0ZXJNb2RlbHMpCmVuZApsb2NhbCBmdW5jdGlvbiByZW1vdmVBbGwoKQogICAgbG9jYWwgbW9kZWxzID0ge30KICAgIGZvciBfLCBlbnRyeSBpbiBp" ..
+"cGFpcnMoZW50cmllcykgZG8gdGFibGUuaW5zZXJ0KG1vZGVscywgZW50cnkubW9kZWwpIGVuZAogICAgc3RvcEhvbGQoKQogICAgbG9jYWwgZGVzdHJveVRv" ..
+"eVJlbW90ZSA9IGdldERlc3Ryb3lUb3lSZW1vdGUoKQogICAgZm9yIF8sIG1vZGVsIGluIGlwYWlycyhtb2RlbHMpIGRvCiAgICAgICAgaWYgbW9kZWwgYW5k" ..
+"IG1vZGVsLlBhcmVudCB0aGVuCiAgICAgICAgICAgIGlmIGRlc3Ryb3lUb3lSZW1vdGUgdGhlbiBwY2FsbChmdW5jdGlvbigpIGRlc3Ryb3lUb3lSZW1vdGU6" ..
+"RmlyZVNlcnZlcihtb2RlbCkgZW5kKSBlbmQKICAgICAgICAgICAgdGFzay53YWl0KDAuMDMpCiAgICAgICAgZW5kCiAgICBlbmQKZW5kCmxvY2FsIGZ1bmN0" ..
+"aW9uIGluaXRIZWFkKCkKICAgIGxvY2FsIHJvb3QgPSBnZXRSb290UGFydCgpCiAgICBpZiBub3Qgcm9vdCB0aGVuIHJldHVybiBmYWxzZSBlbmQKICAgIGxv" ..
+"Y2FsIF8sIHlhdyA9IHJvb3QuQ0ZyYW1lOlRvT3JpZW50YXRpb24oKQogICAgaGYgPSBDRnJhbWUuQW5nbGVzKDAsIHlhdywgMCkuTG9va1ZlY3RvcgogICAg" ..
+"aHUgPSBWZWN0b3IzLnlBeGlzCiAgICBocCA9IHJvb3QuUG9zaXRpb24gKyBoZiAqIEZST05UX0RJU1QgKyBWZWN0b3IzLm5ldygwLCBCT0RZX0gsIDApCiAg" ..
+"ICByZWJ1aWxkRmlsdGVyKCkKICAgIGxvY2FsIGhpdCA9IHJheShocCArIFZlY3RvcjMubmV3KDAsIDQwLCAwKSwgVmVjdG9yMy5uZXcoMCwgLTQwMCwgMCkp" ..
+"CiAgICBpZiBoaXQgdGhlbiBocCA9IGhpdC5Qb3NpdGlvbiArIFZlY3RvcjMubmV3KDAsIEJPRFlfSCwgMCkgZW5kCiAgICB0YWJsZS5jbGVhcih0cmFpbCkK" ..
+"ICAgIGxvY2FsIG4gPSBtYXRoLmNlaWwoKFNFR19DT1VOVCAqIFNFR19TUEFDSU5HICsgU0VHX1NQQUNJTkcgKiAyKSAvIFRSQUlMX1NURVApICsgOAogICAg" ..
+"Zm9yIGsgPSAxLCBuIGRvCiAgICAgICAgbG9jYWwgcCA9IGhwIC0gaGYgKiAoVFJBSUxfU1RFUCAqIGspCiAgICAgICAgbG9jYWwgZyA9IHJheShwICsgVmVj" ..
+"dG9yMy5uZXcoMCwgNDAsIDApLCBWZWN0b3IzLm5ldygwLCAtNDAwLCAwKSkKICAgICAgICBpZiBnIHRoZW4gcCA9IFZlY3RvcjMubmV3KHAuWCwgZy5Qb3Np" ..
+"dGlvbi5ZICsgQk9EWV9ILCBwLlopIGVuZAogICAgICAgIHRhYmxlLmluc2VydCh0cmFpbCwge3AgPSBwLCB1ID0gVmVjdG9yMy55QXhpc30pCiAgICBlbmQK" ..
+"ICAgIGN1clNwZWVkLCBjdXJUdXJuLCBsZWdQaGFzZSA9IDAsIDAsIDAKICAgIHBpY2t1cFBoYXNlLCBwaWNrdXBDbG9jaywgYXV0b0FwcHJvYWNoLCBhcHBy" ..
+"b2FjaFRhcmdldCA9ICJpZGxlIiwgMCwgZmFsc2UsIG5pbAogICAgdHJhY2tpbmcsIHRyYWNraW5nU3BlZWQgPSBmYWxzZSwgMAogICAgcmV0dXJuIHRydWUK" ..
+"ZW5kCmxvY2FsIGZ1bmN0aW9uIGNyZWF0ZUFsbCgpCiAgICBzdG9wSG9sZCgpCiAgICBpZiBub3QgZ2V0Um9vdFBhcnQoKSB0aGVuIHJldHVybiBmYWxzZSBl" ..
+"bmQKICAgIGxvY2FsIHByZSA9IGNvbGxlY3Qoe1tQTEFURV9OQU1FXT1OUCwgW0xBRERFUl9OQU1FXT1OTH0sIDMpCiAgICBsb2NhbCBoYXZlUCwgaGF2ZUwg" ..
+"PSAjcHJlW1BMQVRFX05BTUVdLCAjcHJlW0xBRERFUl9OQU1FXQogICAgbG9jYWwgbmVlZFAgPSBtYXRoLm1heCgwLCBOUCAtIGhhdmVQKQogICAgbG9jYWwg" ..
+"bmVlZEwgPSBtYXRoLm1heCgwLCBOTCAtIGhhdmVMKQogICAgaWYgbmVlZFAgPiAwIG9yIG5lZWRMID4gMCB0aGVuCiAgICAgICAgc3Bhd25Ub3lzKG5lZWRQ" ..
+"ICsgMiwgbmVlZEwgKyAyKQogICAgZW5kCiAgICBsb2NhbCBmb3VuZCA9IGNvbGxlY3Qoe1tQTEFURV9OQU1FXT1OUCwgW0xBRERFUl9OQU1FXT1OTH0sIDIw" ..
+"KQogICAgbG9jYWwgZ290UCwgZ290TCA9ICNmb3VuZFtQTEFURV9OQU1FXSwgI2ZvdW5kW0xBRERFUl9OQU1FXQogICAgaWYgZ290UCA8IE5QIG9yIGdvdEwg" ..
+"PCBOTCB0aGVuCiAgICAgICAgTGlicmFyeTpOb3RpZnkoe1RpdGxlPSJDZW50aXBlZGUiLCBEZXNjcmlwdGlvbj1zdHJpbmcuZm9ybWF0KCJOb3QgZW5vdWdo" ..
+"OiBQYWxsZXRzICVkLyVkIExhZGRlcnMgJWQvJWQgKGFmdGVyIGF1dG8gc3Bhd24pIiwgZ290UCwgTlAsIGdvdEwsIE5MKSwgVGltZT00fSkKICAgICAgICBy" ..
+"ZXR1cm4gZmFsc2UKICAgIGVuZAogICAgZm9yIF8sIGxpc3QgaW4gcGFpcnMoZm91bmQpIGRvIGZvciBfLCBmIGluIGlwYWlycyhsaXN0KSBkbyB0YWJsZS5p" ..
+"bnNlcnQoZmlsdGVyTW9kZWxzLCBmLm1vZGVsKSBlbmQgZW5kCiAgICBpZiBub3QgaW5pdEhlYWQoKSB0aGVuIHJldHVybiBmYWxzZSBlbmQKICAgIGNvbXB1" ..
+"dGVGcmFtZXMoKQogICAgbG9jYWwgdCA9IG9zLmNsb2NrKCkKICAgIGxvY2FsIGZ1bmN0aW9uIGF0dGFjaChsaXN0LCBpdGVtcykKICAgICAgICBmb3IgaW5k" ..
+"ZXgsIGYgaW4gaXBhaXJzKGxpc3QpIGRvCiAgICAgICAgICAgIGxvY2FsIGl0ZW0gPSBpdGVtc1tpbmRleF0KICAgICAgICAgICAgbG9jYWwgdGFyZ2V0ID0g" ..
+"dGFyZ2V0Rm9yKGl0ZW0sIHQpCiAgICAgICAgICAgIHBjYWxsKGZ1bmN0aW9uKCkKICAgICAgICAgICAgICAgIGZvciBfLCBkIGluIGlwYWlycyhmLm1vZGVs" ..
+"OkdldERlc2NlbmRhbnRzKCkpIGRvCiAgICAgICAgICAgICAgICAgICAgaWYgZDpJc0EoIkJhc2VQYXJ0IikgdGhlbiBkLkNhbkNvbGxpZGU9ZmFsc2U7IGQu" ..
+"Q2FuVG91Y2g9ZmFsc2U7IGQuQ2FuUXVlcnk9dHJ1ZSBlbmQKICAgICAgICAgICAgICAgIGVuZAogICAgICAgICAgICBlbmQpCiAgICAgICAgICAgIGxvY2Fs" ..
+"IGJ2LCBiZwogICAgICAgICAgICBwY2FsbChmdW5jdGlvbigpCiAgICAgICAgICAgICAgICBidiwgYmcgPSBzZXR1cFBoeXNpY3MoZi5wYXJ0KQogICAgICAg" ..
+"ICAgICAgICAgYnYuVmVsb2NpdHkgPSAodGFyZ2V0LlBvc2l0aW9uIC0gZi5wYXJ0LlBvc2l0aW9uKSAqIEZPTExPV19TUEVFRAogICAgICAgICAgICAgICAg" ..
+"YmcuQ0ZyYW1lID0gdGFyZ2V0CiAgICAgICAgICAgIGVuZCkKICAgICAgICAgICAgdGFibGUuaW5zZXJ0KGVudHJpZXMsIHttb2RlbD1mLm1vZGVsLCBwYXJ0" ..
+"PWYucGFydCwgaXRlbT1pdGVtLCBidj1idiwgYmc9Ymd9KQogICAgICAgIGVuZAogICAgZW5kCiAgICBhdHRhY2goZm91bmRbUExBVEVfTkFNRV0sIHBsYXRl" ..
+"SXRlbXMpCiAgICBhdHRhY2goZm91bmRbTEFEREVSX05BTUVdLCBsYWRkZXJJdGVtcykKICAgIGFjdGl2ZSA9IHRydWUKICAgIHJldHVybiB0cnVlCmVuZAps" ..
+"b2NhbCBmdW5jdGlvbiBzdGFydEhvbGQoKQogICAgaWYgc3RhcnRpbmcgdGhlbiByZXR1cm4gZmFsc2UgZW5kCiAgICBzdGFydGluZyA9IHRydWUKICAgIGxv" ..
+"Y2FsIG9rLCByZXN1bHQgPSBwY2FsbChjcmVhdGVBbGwpCiAgICBzdGFydGluZyA9IGZhbHNlCiAgICByZXR1cm4gb2sgYW5kIHJlc3VsdAplbmQKLS0gQ2Vu" ..
+"dGlwZWRl44Gg44GR5q2i44KB44KL77yIR2FsYXh544GuTWVudeOBr+a2iOOBleOBquOBhOOCiO+8iQpsb2NhbCBmdW5jdGlvbiB1bmxvYWQoKQogICAgaWYg" ..
+"dW5sb2FkZWQgdGhlbiByZXR1cm4gZW5kCiAgICB1bmxvYWRlZCA9IHRydWUKICAgIHN0b3BIb2xkKCkKICAgIGZvciBfLCBjIGluIGlwYWlycyhjb25uZWN0" ..
+"aW9ucykgZG8gcGNhbGwoZnVuY3Rpb24oKSBjOkRpc2Nvbm5lY3QoKSBlbmQpIGVuZAogICAgdGFibGUuY2xlYXIoY29ubmVjdGlvbnMpCiAgICBwY2FsbChm" ..
+"dW5jdGlvbigpIENvbnRleHRBY3Rpb25TZXJ2aWNlOlVuYmluZEFjdGlvbihBQ1RJT05fTkFNRSkgZW5kKQogICAgcGNhbGwoZnVuY3Rpb24oKSBndWk6RGVz" ..
+"dHJveSgpIGVuZCkKICAgIGdlbnYuX19Ub3lCb3hDZW50aXBlZGUuVW5sb2FkID0gbmlsCmVuZApnZW52Ll9fVG95Qm94Q2VudGlwZWRlLlVubG9hZCA9IHVu" ..
+"bG9hZAoKLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLQotLSBHYWxheHnjga5DZW50aXBl" ..
+"ZGXjgr/jg5bjgavjg5zjgr/jg7PjgpLkvZzjgosKLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0t" ..
+"LS0tLQpsb2NhbCBmdW5jdGlvbiBzYWZlKGZuKSBsb2NhbCBvaywgciA9IHBjYWxsKGZuKSBpZiBvayB0aGVuIHJldHVybiByIGVuZCBlbmQKbG9jYWwgZyA9" ..
+"IEt1bW9UYWI6QWRkTGVmdEdyb3VwYm94KCJDZW50aXBlZGUgQ29udHJvbCIsICJidWciKQpzYWZlKGZ1bmN0aW9uKCkgcmV0dXJuIGc6QWRkTGFiZWwoc3Ry" ..
+"aW5nLmZvcm1hdCgiTmVlZDogJWQgcGFsbGV0cyArICVkIGxhZGRlcnMgKGF1dG8gc3Bhd24gaWYgbWlzc2luZykiLCBOUCwgTkwpKSBlbmQpCnNhZmUoZnVu" ..
+"Y3Rpb24oKSByZXR1cm4gZzpBZGRMYWJlbCgiUEM6IFdBU0QgLyBQaG9uZTogam95c3RpY2sgLyBRL0U6IFNwZWVkIikgZW5kKQoKbG9jYWwgdGFyZ2V0RHJv" ..
+"cGRvd24gPSBzYWZlKGZ1bmN0aW9uKCkKICAgIHJldHVybiBnOkFkZERyb3Bkb3duKCJHYWxheHlDZW50aXBlZGVUYXJnZXQiLCB7CiAgICAgICAgVGV4dCA9" ..
+"ICJTZWxlY3QgVHJhY2tpbmcgVGFyZ2V0IiwKICAgICAgICBEZWZhdWx0ID0gIiIsCiAgICAgICAgVmFsdWVzID0gZ2V0UGxheWVyTGlzdCgpLAogICAgICAg" ..
+"IENhbGxiYWNrID0gZnVuY3Rpb24odmFsdWUpCiAgICAgICAgICAgIHNlbGVjdGVkVGFyZ2V0TmFtZSA9IGdldFBsYXllck5hbWVGcm9tRGlzcGxheSh2YWx1" ..
+"ZSkKICAgICAgICBlbmQsCiAgICB9KQplbmQpCgpsb2NhbCBmdW5jdGlvbiB1cGRhdGVQbGF5ZXJMaXN0KCkKICAgIGlmIHRhcmdldERyb3Bkb3duIHRoZW4K" ..
+"ICAgICAgICBwY2FsbChmdW5jdGlvbigpIHRhcmdldERyb3Bkb3duOlNldFZhbHVlcyhnZXRQbGF5ZXJMaXN0KCkpIGVuZCkKICAgIGVuZAplbmQKdGFibGUu" ..
+"aW5zZXJ0KGNvbm5lY3Rpb25zLCBQbGF5ZXJzLlBsYXllckFkZGVkOkNvbm5lY3QoZnVuY3Rpb24oKQogICAgdGFzay53YWl0KDAuNSkKICAgIHVwZGF0ZVBs" ..
+"YXllckxpc3QoKQplbmQpKQp0YWJsZS5pbnNlcnQoY29ubmVjdGlvbnMsIFBsYXllcnMuUGxheWVyUmVtb3Zpbmc6Q29ubmVjdChmdW5jdGlvbihwbGF5ZXIp" ..
+"CiAgICBpZiBzZWxlY3RlZFRhcmdldE5hbWUgPT0gcGxheWVyLk5hbWUgdGhlbgogICAgICAgIHNlbGVjdGVkVGFyZ2V0TmFtZSA9IG5pbAogICAgICAgIGlm" ..
+"IHRyYWNraW5nIHRoZW4gc3RvcFRyYWNraW5nKCkgZW5kCiAgICBlbmQKICAgIHRhc2sud2FpdCgwLjIpCiAgICB1cGRhdGVQbGF5ZXJMaXN0KCkKZW5kKSkK" ..
+"dGFzay5zcGF3bihmdW5jdGlvbigpCiAgICB0YXNrLndhaXQoMSkKICAgIHVwZGF0ZVBsYXllckxpc3QoKQplbmQpCnNhZmUoZnVuY3Rpb24oKQogICAgcmV0" ..
+"dXJuIGc6QWRkVG9nZ2xlKCJHYWxheHlDZW50aXBlZGVUb2dnbGUiLCB7CiAgICAgICAgVGV4dCA9ICJFbmFibGUgQ2VudGlwZWRlIChBc3NlbWJsZSkiLCBE" ..
+"ZWZhdWx0ID0gZmFsc2UsCiAgICAgICAgQ2FsbGJhY2sgPSBmdW5jdGlvbihvbikKICAgICAgICAgICAgaWYgb24gdGhlbgogICAgICAgICAgICAgICAgdGFz" ..
+"ay5zcGF3bihmdW5jdGlvbigpCiAgICAgICAgICAgICAgICAgICAgbG9jYWwgb2sgPSBzdGFydEhvbGQoKQogICAgICAgICAgICAgICAgICAgIGlmIG5vdCBv" ..
+"ayBhbmQgTGlicmFyeS5Ub2dnbGVzIGFuZCBMaWJyYXJ5LlRvZ2dsZXMuR2FsYXh5Q2VudGlwZWRlVG9nZ2xlIHRoZW4KICAgICAgICAgICAgICAgICAgICAg" ..
+"ICAgcGNhbGwoZnVuY3Rpb24oKSBMaWJyYXJ5LlRvZ2dsZXMuR2FsYXh5Q2VudGlwZWRlVG9nZ2xlOlNldFZhbHVlKGZhbHNlKSBlbmQpCiAgICAgICAgICAg" ..
+"ICAgICAgICAgZW5kCiAgICAgICAgICAgICAgICBlbmQpCiAgICAgICAgICAgIGVsc2Ugc3RvcEhvbGQoKSBlbmQKICAgICAgICBlbmQsCiAgICB9KQplbmQp" ..
+"CnNhZmUoZnVuY3Rpb24oKSByZXR1cm4gZzpBZGRCdXR0b24oe1RleHQ9IkNvbnRyb2wgT04vT0ZGIChhcHByb2FjaCBhbmQgbGlmdCB3aXRoIGFudGVubmFl" ..
+"KSIsIEZ1bmM9ZnVuY3Rpb24oKSB0b2dnbGVDb250cm9sKCkgZW5kfSkgZW5kKQpzYWZlKGZ1bmN0aW9uKCkgcmV0dXJuIGc6QWRkQnV0dG9uKHtUZXh0PSJU" ..
+"cmFjayBTZWxlY3RlZCBQbGF5ZXIgT04vT0ZGICgyMCBzdHVkcyBiZWhpbmQpIiwgRnVuYz1mdW5jdGlvbigpIHRvZ2dsZVRyYWNraW5nKCkgZW5kfSkgZW5k" ..
+"KQpzYWZlKGZ1bmN0aW9uKCkgcmV0dXJuIGc6QWRkQnV0dG9uKHtUZXh0PSJDbGlmZiIsIEZ1bmM9ZnVuY3Rpb24oKSB0ZWxlcG9ydFRvQ2xpZmYoKSBlbmR9" ..
+"KSBlbmQpCnNhZmUoZnVuY3Rpb24oKSByZXR1cm4gZzpBZGRCdXR0b24oe1RleHQ9IlJlLXBsYWNlIEhlcmUiLCBGdW5jPWZ1bmN0aW9uKCkgaWYgYWN0aXZl" ..
+"IHRoZW4gc3RvcENvbnRyb2woKTsgaW5pdEhlYWQoKSBlbmQgZW5kfSkgZW5kKQpzYWZlKGZ1bmN0aW9uKCkgcmV0dXJuIGc6QWRkQnV0dG9uKHtUZXh0PSJE" ..
+"ZWxldGUgUGFsbGV0cyBhbmQgTGFkZGVycyIsIEZ1bmM9ZnVuY3Rpb24oKSB0YXNrLnNwYXduKHJlbW92ZUFsbCkgZW5kfSkgZW5kKQplbmQKCi0tIFJvY2tl" ..
+"dCBMYXVuY2jvvIhSZXNvbmFuY2Xjga5FeHBsb3Npb25z44GL44KJ5oyB44Gj44Gm44GN44Gf44KI77yJCmRvCglsb2NhbCBQbGF5ZXJzID0gZ2FtZTpHZXRT" ..
+"ZXJ2aWNlKCJQbGF5ZXJzIikKCWxvY2FsIFJlcGxpY2F0ZWRTdG9yYWdlID0gZ2FtZTpHZXRTZXJ2aWNlKCJSZXBsaWNhdGVkU3RvcmFnZSIpCglsb2NhbCBS" ..
+"dW5TZXJ2aWNlID0gZ2FtZTpHZXRTZXJ2aWNlKCJSdW5TZXJ2aWNlIikKCWxvY2FsIFdvcmtzcGFjZSA9IGdhbWU6R2V0U2VydmljZSgiV29ya3NwYWNlIikK" ..
+"CWxvY2FsIExvY2FsUGxheWVyID0gUGxheWVycy5Mb2NhbFBsYXllcgoKCWxvY2FsIGZ1bmN0aW9uIHNhZmUoZm4pIGxvY2FsIG9rLCByID0gcGNhbGwoZm4p" ..
+"IGlmIG9rIHRoZW4gcmV0dXJuIHIgZW5kIGVuZAoJbG9jYWwgZnVuY3Rpb24gbm90aWZ5KHRleHQpIHBjYWxsKGZ1bmN0aW9uKCkgTGlicmFyeTpOb3RpZnko" ..
+"eyBUaXRsZSA9ICJSb2NrZXQgTGF1bmNoIiwgRGVzY3JpcHRpb24gPSB0ZXh0LCBUaW1lID0gMyB9KSBlbmQpIGVuZAoKCS0tIOODquODouODvOODiOOBr+S9" ..
+"v+OBhuOBqOOBjeOBq+aOouOBme+8iOeEoeOBhOOCsuODvOODoOOBp+OCgkFudGktRmFsbO+8iQoJbG9jYWwgZnVuY3Rpb24gZ2V0UmVtb3RlKGZvbGRlck5h" ..
+"bWUsIHJlbW90ZU5hbWUpCgkJbG9jYWwgZm9sZGVyID0gUmVwbGljYXRlZFN0b3JhZ2U6RmluZEZpcnN0Q2hpbGQoZm9sZGVyTmFtZSkKCQlpZiBub3QgZm9s" ..
+"ZGVyIHRoZW4gZm9sZGVyID0gUmVwbGljYXRlZFN0b3JhZ2U6V2FpdEZvckNoaWxkKGZvbGRlck5hbWUsIDIpIGVuZAoJCWlmIG5vdCBmb2xkZXIgdGhlbiBy" ..
+"ZXR1cm4gbmlsIGVuZAoJCXJldHVybiBmb2xkZXI6RmluZEZpcnN0Q2hpbGQocmVtb3RlTmFtZSkgb3IgZm9sZGVyOldhaXRGb3JDaGlsZChyZW1vdGVOYW1l" ..
+"LCAyKQoJZW5kCgoJbG9jYWwgZnVuY3Rpb24gbXlSb290KCkKCQlsb2NhbCBjaGFyID0gTG9jYWxQbGF5ZXIuQ2hhcmFjdGVyCgkJcmV0dXJuIGNoYXIgYW5k" ..
+"IGNoYXI6RmluZEZpcnN0Q2hpbGQoIkh1bWFub2lkUm9vdFBhcnQiKQoJZW5kCgoJLS0g44GK44KC44Gh44KD44KS5Ye644GZ77yIUmVzb25hbmNl44GuU3Bh" ..
+"d25Ub3njga7nsKHnlaXniYjvvIkKCWxvY2FsIHNwYXduaW5nID0gZmFsc2UKCWxvY2FsIGZ1bmN0aW9uIHNwYXduVG95KHRveU5hbWUpCgkJaWYgc3Bhd25p" ..
+"bmcgdGhlbiByZXR1cm4gbmlsIGVuZAoJCWxvY2FsIHJvb3QgPSBteVJvb3QoKQoJCWlmIG5vdCByb290IHRoZW4gcmV0dXJuIG5pbCBlbmQKCQlsb2NhbCBz" ..
+"cGF3blJlbW90ZSA9IGdldFJlbW90ZSgiTWVudVRveXMiLCAiU3Bhd25Ub3lSZW1vdGVGdW5jdGlvbiIpCgkJaWYgbm90IHNwYXduUmVtb3RlIHRoZW4gcmV0" ..
+"dXJuIG5pbCBlbmQKCQlsb2NhbCB0b3lzRm9sZGVyID0gV29ya3NwYWNlOkZpbmRGaXJzdENoaWxkKExvY2FsUGxheWVyLk5hbWUgLi4gIlNwYXduZWRJblRv" ..
+"eXMiKQoJCQlvciBXb3Jrc3BhY2U6V2FpdEZvckNoaWxkKExvY2FsUGxheWVyLk5hbWUgLi4gIlNwYXduZWRJblRveXMiLCAyKQoJCWlmIG5vdCB0b3lzRm9s" ..
+"ZGVyIHRoZW4gcmV0dXJuIG5pbCBlbmQKCQktLSDlh7rjgZvjgovjgojjgYbjgavjgarjgovjgb7jgaflsJHjgZflvoXjgaQKCQlsb2NhbCBjYW5TcGF3biA9" ..
+"IExvY2FsUGxheWVyOkZpbmRGaXJzdENoaWxkKCJDYW5TcGF3blRveSIpCgkJaWYgY2FuU3Bhd24gYW5kIGNhblNwYXduLlZhbHVlID09IGZhbHNlIHRoZW4K" ..
+"CQkJbG9jYWwgdDAgPSB0aWNrKCkKCQkJd2hpbGUgY2FuU3Bhd24uVmFsdWUgPT0gZmFsc2UgYW5kIHRpY2soKSAtIHQwIDwgMyBkbyB0YXNrLndhaXQoKSBl" ..
+"bmQKCQllbmQKCQlzcGF3bmluZyA9IHRydWUKCQlsb2NhbCBtb2RlbCA9IG5pbAoJCWxvY2FsIGNvbm4gPSB0b3lzRm9sZGVyLkNoaWxkQWRkZWQ6Q29ubmVj" ..
+"dChmdW5jdGlvbihjaGlsZCkKCQkJaWYgY2hpbGQuTmFtZSA9PSB0b3lOYW1lIGFuZCBub3QgbW9kZWwgdGhlbiBtb2RlbCA9IGNoaWxkIGVuZAoJCWVuZCkK" ..
+"CQlsb2NhbCBzcGF3bkNGID0gQ0ZyYW1lLm5ldygocm9vdC5DRnJhbWUgKyBWZWN0b3IzLm5ldygwLCAxNSwgMCkpLlBvc2l0aW9uKSArIFZlY3RvcjMubmV3" ..
+"KDAsIDAsIDIwKQoJCWxvY2FsIHJvdGF0aW9uID0gVmVjdG9yMy56ZXJvCgkJbG9jYWwgb3JpZW50ID0gV29ya3NwYWNlOkZpbmRGaXJzdENoaWxkKCJSb3Rh" ..
+"dGVPcmllbnRQYXJ0IikKCQlpZiBvcmllbnQgdGhlbiByb3RhdGlvbiA9IG9yaWVudC5Sb3RhdGlvbiBlbmQKCQl0YXNrLnNwYXduKGZ1bmN0aW9uKCkgcGNh" ..
+"bGwoZnVuY3Rpb24oKSBzcGF3blJlbW90ZTpJbnZva2VTZXJ2ZXIodG95TmFtZSwgc3Bhd25DRiwgcm90YXRpb24pIGVuZCkgZW5kKQoJCWxvY2FsIHQwID0g" ..
+"dGljaygpCgkJd2hpbGUgbm90IG1vZGVsIGFuZCB0aWNrKCkgLSB0MCA8IDEuMyBkbyBSdW5TZXJ2aWNlLkhlYXJ0YmVhdDpXYWl0KCkgZW5kCgkJaWYgY29u" ..
+"biB0aGVuIGNvbm46RGlzY29ubmVjdCgpIGVuZAoJCXNwYXduaW5nID0gZmFsc2UKCQlyZXR1cm4gbW9kZWwKCWVuZAoKCWxvY2FsIGZ1bmN0aW9uIGRlc3Ry" ..
+"b3lUb3kobW9kZWwpCgkJaWYgbW9kZWwgYW5kIG1vZGVsOklzQSgiTW9kZWwiKSB0aGVuCgkJCWxvY2FsIHJlbW90ZSA9IGdldFJlbW90ZSgiTWVudVRveXMi" ..
+"LCAiRGVzdHJveVRveSIpCgkJCWlmIHJlbW90ZSB0aGVuIHBjYWxsKGZ1bmN0aW9uKCkgcmVtb3RlOkZpcmVTZXJ2ZXIobW9kZWwpIGVuZCkgZW5kCgkJZW5k" ..
+"CgllbmQKCgktLSDpg6jlk4Hjga7mjIHjgaHkuLvjgavjgarjgovvvIhSZXNvbmFuY2Xjga5TTk/jga7nsKHnlaXniYjvvIkKCWxvY2FsIGZ1bmN0aW9uIG93" ..
+"blBhcnQocGFydCkKCQlpZiBub3QgcGFydCBvciBub3QgcGFydDpJc0EoIkJhc2VQYXJ0Iikgb3Igbm90IHBhcnQuUGFyZW50IHRoZW4gcmV0dXJuIGZhbHNl" ..
+"IGVuZAoJCWxvY2FsIG9rLCBvd25lciA9IHBjYWxsKGZ1bmN0aW9uKCkgcmV0dXJuIHBhcnQ6R2V0TmV0d29ya093bmVyKCkgZW5kKQoJCWlmIG9rIGFuZCBv" ..
+"d25lciA9PSBMb2NhbFBsYXllciB0aGVuIHJldHVybiB0cnVlIGVuZAoJCWxvY2FsIHJlbW90ZSA9IGdldFJlbW90ZSgiR3JhYkV2ZW50cyIsICJTZXROZXR3" ..
+"b3JrT3duZXIiKQoJCWlmIG5vdCByZW1vdGUgdGhlbiByZXR1cm4gZmFsc2UgZW5kCgkJbG9jYWwgdDAgPSB0aWNrKCkKCQl3aGlsZSBwYXJ0LlBhcmVudCBh" ..
+"bmQgdGljaygpIC0gdDAgPCAwLjY1IGRvCgkJCXBjYWxsKGZ1bmN0aW9uKCkgcmVtb3RlOkZpcmVTZXJ2ZXIocGFydCwgcGFydC5DRnJhbWUpIGVuZCkKCQkJ" ..
+"UnVuU2VydmljZS5IZWFydGJlYXQ6V2FpdCgpCgkJCWxvY2FsIG9rMiwgb3duZXIyID0gcGNhbGwoZnVuY3Rpb24oKSByZXR1cm4gcGFydDpHZXROZXR3b3Jr" ..
+"T3duZXIoKSBlbmQpCgkJCWlmIG9rMiBhbmQgb3duZXIyID09IExvY2FsUGxheWVyIHRoZW4gcmV0dXJuIHRydWUgZW5kCgkJZW5kCgkJbG9jYWwgb2szLCBv" ..
+"d25lcjMgPSBwY2FsbChmdW5jdGlvbigpIHJldHVybiBwYXJ0OkdldE5ldHdvcmtPd25lcigpIGVuZCkKCQlyZXR1cm4gb2szIGFuZCBvd25lcjMgPT0gTG9j" ..
+"YWxQbGF5ZXIKCWVuZAoKCS0tIOeIhueZuuOBmeOCi+mDqOWTgeOCkueorumhnuOBlOOBqOOBq+aOouOBmQoJbG9jYWwgZnVuY3Rpb24gZ2V0UGFydHMobW9k" ..
+"ZWwsIHRveU5hbWUpCgkJbG9jYWwgaGl0Ym94LCB3ZWRnZQoJCWlmIHRveU5hbWUgPT0gIkJvbWJNaXNzaWxlIiBvciB0b3lOYW1lID09ICJGaXJld29ya01p" ..
+"c3NpbGUiIHRoZW4KCQkJaGl0Ym94ID0gbW9kZWw6V2FpdEZvckNoaWxkKCJQYXJ0SGl0RGV0ZWN0b3IiLCAwLjE1KQoJCQl3ZWRnZSA9IGhpdGJveCBhbmQg" ..
+"bW9kZWw6V2FpdEZvckNoaWxkKCJXZWRnZSIsIDAuMTUpCgkJZWxzZWlmIHRveU5hbWUgPT0gIkJvbWJEYXJrTWF0dGVyIiB0aGVuCgkJCWhpdGJveCA9IG1v" ..
+"ZGVsOldhaXRGb3JDaGlsZCgiUGFydEhpdERldGVjdG9yIiwgMC4xNSkKCQkJd2VkZ2UgPSBoaXRib3ggYW5kIG1vZGVsOldhaXRGb3JDaGlsZCgiU3Bpbm5l" ..
+"ciIsIDAuMTUpCgkJZWxzZWlmIHRveU5hbWUgPT0gIkJvbWJCYWxsb29uIiB0aGVuCgkJCWhpdGJveCA9IG1vZGVsOldhaXRGb3JDaGlsZCgiQmFsbG9vbiIs" ..
+"IDAuMTUpCgkJCXdlZGdlID0gaGl0Ym94CgkJZWxzZWlmIHRveU5hbWUgPT0gIkJhbGxTbm93YmFsbCIgdGhlbgoJCQloaXRib3ggPSBtb2RlbDpXYWl0Rm9y" ..
+"Q2hpbGQoIlNub3dSYWdkb2xsUGFydCIsIDAuMTUpCgkJCXdlZGdlID0gaGl0Ym94IGFuZCBtb2RlbDpXYWl0Rm9yQ2hpbGQoIlNvdW5kUGFydCIsIDAuMTUp" ..
+"CgkJZW5kCgkJcmV0dXJuIGhpdGJveCwgd2VkZ2UKCWVuZAoKCS0tIOODreOCseODg+ODiOOCkueZuuWwhOOBl+OBpuebuOaJi+OBruOBqOOBk+OCjeOBp+eI" ..
+"hueZuuOBleOBm+OCi++8iFJlc29uYW5jZeOBrkV4cGxvZGVNaXNzaWxl77yJCglsb2NhbCBmdW5jdGlvbiBleHBsb2RlTWlzc2lsZSh0YXJnZXRSb290LCB0" ..
+"b3lOYW1lLCBjb3VudCkKCQlpZiBub3QgbXlSb290KCkgb3Igbm90IHRhcmdldFJvb3QgdGhlbiByZXR1cm4gZmFsc2UgZW5kCgkJY291bnQgPSBjb3VudCBv" ..
+"ciAxCgkJbG9jYWwgbW9kZWxzID0ge30KCQlmb3IgXyA9IDEsIGNvdW50IGRvCgkJCWxvY2FsIG1vZGVsID0gc3Bhd25Ub3kodG95TmFtZSkKCQkJaWYgbW9k" ..
+"ZWwgdGhlbgoJCQkJbG9jYWwgaGl0Ym94LCB3ZWRnZSA9IGdldFBhcnRzKG1vZGVsLCB0b3lOYW1lKQoJCQkJaWYgaGl0Ym94IGFuZCB3ZWRnZSBhbmQgb3du" ..
+"UGFydCh3ZWRnZSkgdGhlbgoJCQkJCS0tIOepuumrmOOBj+OBuEZsaW5nCgkJCQkJbG9jYWwgYnAgPSBJbnN0YW5jZS5uZXcoIkJvZHlQb3NpdGlvbiIpCgkJ" ..
+"CQkJYnAuTWF4Rm9yY2UgPSBWZWN0b3IzLm5ldyhtYXRoLmh1Z2UsIG1hdGguaHVnZSwgbWF0aC5odWdlKQoJCQkJCWJwLlBvc2l0aW9uID0gVmVjdG9yMy5u" ..
+"ZXcobWF0aC5yYW5kb20oLTEwMDAsIDEwMDApLCAxMDAwMDAwLCBtYXRoLnJhbmRvbSgtMTAwMCwgMTAwMCkpCgkJCQkJYnAuUGFyZW50ID0gd2VkZ2UKCQkJ" ..
+"CQl0YWJsZS5pbnNlcnQobW9kZWxzLCBtb2RlbCkKCQkJCWVsc2UKCQkJCQlkZXN0cm95VG95KG1vZGVsKQoJCQkJZW5kCgkJCWVuZAoJCWVuZAoJCWlmICNt" ..
+"b2RlbHMgPT0gMCB0aGVuIHJldHVybiBmYWxzZSBlbmQKCQlsb2NhbCBleHBsb2RlUmVtb3RlID0gZ2V0UmVtb3RlKCJCb21iRXZlbnRzIiwgIkJvbWJFeHBs" ..
+"b2RlIikKCQlmb3IgXywgbW9kZWwgaW4gaXBhaXJzKG1vZGVscykgZG8KCQkJbG9jYWwgaGl0Ym94LCB3ZWRnZSA9IGdldFBhcnRzKG1vZGVsLCB0b3lOYW1l" ..
+"KQoJCQlpZiBoaXRib3ggYW5kIHdlZGdlIHRoZW4KCQkJCWlmIHRveU5hbWUgfj0gIkJhbGxTbm93YmFsbCIgdGhlbgoJCQkJCWlmIGV4cGxvZGVSZW1vdGUg" ..
+"dGhlbgoJCQkJCQlwY2FsbChmdW5jdGlvbigpCgkJCQkJCQlleHBsb2RlUmVtb3RlOkZpcmVTZXJ2ZXIoeyBIaXRib3ggPSBoaXRib3gsIFBvc2l0aW9uUGFy" ..
+"dCA9IHRhcmdldFJvb3QgfSwgdGFyZ2V0Um9vdC5Qb3NpdGlvbikKCQkJCQkJZW5kKQoJCQkJCWVuZAoJCQkJZWxzZQoJCQkJCS0tIFNub3diYWxs44Gv55u4" ..
+"5omL44Gu44Go44GT44KN44G4572u44GE44Gm5b2T44Gm44KLCgkJCQkJbG9jYWwgb2xkUG9zID0gaGl0Ym94LlBvc2l0aW9uCgkJCQkJZm9yIF8gPSAxLCAy" ..
+"IGRvCgkJCQkJCWZvciBfLCBjaGlsZCBpbiBpcGFpcnMobW9kZWw6R2V0Q2hpbGRyZW4oKSkgZG8KCQkJCQkJCWlmIGNoaWxkOklzQSgiQmFzZVBhcnQiKSB0" ..
+"aGVuCgkJCQkJCQkJY2hpbGQuQ2FuQ29sbGlkZSA9IGZhbHNlCgkJCQkJCQkJY2hpbGQuQ2FuVG91Y2ggPSB0cnVlCgkJCQkJCQkJY2hpbGQuUG9zaXRpb24g" ..
+"PSB0YXJnZXRSb290LlBvc2l0aW9uCgkJCQkJCQllbmQKCQkJCQkJZW5kCgkJCQkJCWhpdGJveC5WZWxvY2l0eSA9IFZlY3RvcjMubmV3KDAsIDUsIDApCgkJ" ..
+"CQkJCVJ1blNlcnZpY2UuSGVhcnRiZWF0OldhaXQoKQoJCQkJCWVuZAoJCQkJCXBjYWxsKGZ1bmN0aW9uKCkgaGl0Ym94LlBvc2l0aW9uID0gb2xkUG9zIGVu" ..
+"ZCkKCQkJCWVuZAoJCQllbmQKCQkJdGFzay5kZWxheSgwLjI1LCBkZXN0cm95VG95LCBtb2RlbCkKCQllbmQKCQlyZXR1cm4gdHJ1ZQoJZW5kCgoJLS0g566x" ..
+"44GoVUnjgpLkvZzjgosKCWxvY2FsIEJveCA9IEZ1blRhYjpBZGRMZWZ0R3JvdXBib3goIlJvY2tldCBMYXVuY2giLCAiYm9tYiIpCgoJbG9jYWwgc2VsZWN0" ..
+"ZWROYW1lID0gbmlsCglsb2NhbCB0b3lLaW5kcyA9IHsKCQlbIk1pc3NpbGUiXSA9ICJCb21iTWlzc2lsZSIsCgkJWyJEYXJrIE1hdHRlciJdID0gIkJvbWJE" ..
+"YXJrTWF0dGVyIiwKCQlbIkJhbGxvb24gQm9tYiJdID0gIkJvbWJCYWxsb29uIiwKCQlbIlNub3diYWxsIl0gPSAiQmFsbFNub3diYWxsIiwKCQlbIkZpcmV3" ..
+"b3JrIE1pc3NpbGUiXSA9ICJGaXJld29ya01pc3NpbGUiLAoJfQoJbG9jYWwgc2VsZWN0ZWRUb3kgPSAiQm9tYk1pc3NpbGUiCglsb2NhbCBmaXJlQ291bnQg" ..
+"PSAxCglsb2NhbCBhdXRvT24gPSBmYWxzZQoKCWxvY2FsIGZ1bmN0aW9uIHBsYXllckxpc3QoKQoJCWxvY2FsIGxpc3QgPSB7fQoJCWZvciBfLCBwIGluIGlw" ..
+"YWlycyhQbGF5ZXJzOkdldFBsYXllcnMoKSkgZG8KCQkJaWYgcCB+PSBMb2NhbFBsYXllciB0aGVuIHRhYmxlLmluc2VydChsaXN0LCBwLkRpc3BsYXlOYW1l" ..
+"IC4uICIgQCIgLi4gcC5OYW1lKSBlbmQKCQllbmQKCQlpZiAjbGlzdCA9PSAwIHRoZW4gdGFibGUuaW5zZXJ0KGxpc3QsICJObyBwbGF5ZXJzIikgZW5kCgkJ" ..
+"cmV0dXJuIGxpc3QKCWVuZAoJbG9jYWwgZnVuY3Rpb24gZXh0cmFjdE5hbWUoZGlzcGxheSkKCQlpZiBub3QgZGlzcGxheSBvciBkaXNwbGF5ID09ICJObyBw" ..
+"bGF5ZXJzIiB0aGVuIHJldHVybiBuaWwgZW5kCgkJcmV0dXJuIGRpc3BsYXk6bWF0Y2goIkAoLispJCIpCgllbmQKCglsb2NhbCB0YXJnZXRERCA9IHNhZmUo" ..
+"ZnVuY3Rpb24oKQoJCXJldHVybiBCb3g6QWRkRHJvcGRvd24oIkdhbGF4eUZ1blJvY2tldFRhcmdldCIsIHsKCQkJVGV4dCA9ICJTZWxlY3QgVGFyZ2V0IiwK" ..
+"CQkJVmFsdWVzID0gcGxheWVyTGlzdCgpLAoJCQlEZWZhdWx0ID0gMSwKCQkJQ2FsbGJhY2sgPSBmdW5jdGlvbih2YWx1ZSkKCQkJCXNlbGVjdGVkTmFtZSA9" ..
+"IGV4dHJhY3ROYW1lKHZhbHVlKQoJCQllbmQsCgkJfSkKCWVuZCkKCXNlbGVjdGVkTmFtZSA9IGV4dHJhY3ROYW1lKHBsYXllckxpc3QoKVsxXSkKCWxvY2Fs" ..
+"IGZ1bmN0aW9uIHJlZnJlc2hEcm9wZG93bigpCgkJaWYgdGFyZ2V0REQgdGhlbiBwY2FsbChmdW5jdGlvbigpIHRhcmdldEREOlNldFZhbHVlcyhwbGF5ZXJM" ..
+"aXN0KCkpIGVuZCkgZW5kCgllbmQKCVBsYXllcnMuUGxheWVyQWRkZWQ6Q29ubmVjdChmdW5jdGlvbigpIHRhc2sud2FpdCgxKSByZWZyZXNoRHJvcGRvd24o" ..
+"KSBlbmQpCglQbGF5ZXJzLlBsYXllclJlbW92aW5nOkNvbm5lY3QoZnVuY3Rpb24oKSB0YXNrLndhaXQoMSkgcmVmcmVzaERyb3Bkb3duKCkgZW5kKQoKCXNh" ..
+"ZmUoZnVuY3Rpb24oKSByZXR1cm4gQm94OkFkZERpdmlkZXIoKSBlbmQpCglzYWZlKGZ1bmN0aW9uKCkKCQlyZXR1cm4gQm94OkFkZERyb3Bkb3duKCJHYWxh" ..
+"eHlGdW5Sb2NrZXRUeXBlIiwgewoJCQlUZXh0ID0gIkV4cGxvc2lvbiBUeXBlIiwKCQkJVmFsdWVzID0geyAiTWlzc2lsZSIsICJEYXJrIE1hdHRlciIsICJC" ..
+"YWxsb29uIEJvbWIiLCAiU25vd2JhbGwiLCAiRmlyZXdvcmsgTWlzc2lsZSIgfSwKCQkJRGVmYXVsdCA9IDEsCgkJCUNhbGxiYWNrID0gZnVuY3Rpb24odmFs" ..
+"dWUpCgkJCQlpZiB0b3lLaW5kc1t2YWx1ZV0gdGhlbiBzZWxlY3RlZFRveSA9IHRveUtpbmRzW3ZhbHVlXSBlbmQKCQkJZW5kLAoJCX0pCgllbmQpCglzYWZl" ..
+"KGZ1bmN0aW9uKCkKCQlyZXR1cm4gQm94OkFkZFNsaWRlcigiR2FsYXh5RnVuUm9ja2V0Q291bnQiLCB7CgkJCVRleHQgPSAiSG93IG1hbnkgdG8gZmlyZSBh" ..
+"dCBvbmNlIiwKCQkJRGVmYXVsdCA9IDEsCgkJCU1pbiA9IDEsCgkJCU1heCA9IDE3LAoJCQlSb3VuZGluZyA9IDAsCgkJCUNhbGxiYWNrID0gZnVuY3Rpb24o" ..
+"dmFsdWUpIGZpcmVDb3VudCA9IHZhbHVlIGVuZCwKCQl9KQoJZW5kKQoJc2FmZShmdW5jdGlvbigpIHJldHVybiBCb3g6QWRkTGFiZWwoIk9ubHkgZ28gYWJv" ..
+"dmUgOCBpZiB5b3UgaGF2ZSB0aGUgJ1JhaXNlZCBUb3lzIExpbWl0JyBnYW1lcGFzcyEiLCB0cnVlKSBlbmQpCglzYWZlKGZ1bmN0aW9uKCkgcmV0dXJuIEJv" ..
+"eDpBZGREaXZpZGVyKCkgZW5kKQoKCWxvY2FsIGZ1bmN0aW9uIGZpcmVBdFNlbGVjdGVkKCkKCQlsb2NhbCB0YXJnZXQgPSBzZWxlY3RlZE5hbWUgYW5kIFBs" ..
+"YXllcnM6RmluZEZpcnN0Q2hpbGQoc2VsZWN0ZWROYW1lKQoJCWxvY2FsIGNoYXIgPSB0YXJnZXQgYW5kIHRhcmdldC5DaGFyYWN0ZXIKCQlsb2NhbCByb290" ..
+"ID0gY2hhciBhbmQgY2hhcjpGaW5kRmlyc3RDaGlsZCgiSHVtYW5vaWRSb290UGFydCIpCgkJbG9jYWwgaHVtID0gY2hhciBhbmQgY2hhcjpGaW5kRmlyc3RD" ..
+"aGlsZE9mQ2xhc3MoIkh1bWFub2lkIikKCQlpZiBub3Qgcm9vdCBvciBub3QgaHVtIG9yIGh1bS5IZWFsdGggPD0gMCB0aGVuCgkJCW5vdGlmeSgiU2VsZWN0" ..
+"IGEgdGFyZ2V0IGZpcnN0IikKCQkJcmV0dXJuCgkJZW5kCgkJbm90aWZ5KHRhcmdldC5EaXNwbGF5TmFtZSAuLiAiIC0gZmlyaW5nISIpCgkJZXhwbG9kZU1p" ..
+"c3NpbGUocm9vdCwgc2VsZWN0ZWRUb3ksIGZpcmVDb3VudCkKCWVuZAoKCXNhZmUoZnVuY3Rpb24oKQoJCXJldHVybiBCb3g6QWRkQnV0dG9uKHsKCQkJVGV4" ..
+"dCA9ICJGaXJlIiwKCQkJRnVuYyA9IGZ1bmN0aW9uKCkgdGFzay5zcGF3bihmaXJlQXRTZWxlY3RlZCkgZW5kLAoJCX0pCgllbmQpCglzYWZlKGZ1bmN0aW9u" ..
+"KCkKCQlyZXR1cm4gQm94OkFkZFRvZ2dsZSgiR2FsYXh5RnVuUm9ja2V0QXV0byIsIHsKCQkJVGV4dCA9ICJBdXRvIEV4cGxvZGUiLAoJCQlEZWZhdWx0ID0g" ..
+"ZmFsc2UsCgkJCUNhbGxiYWNrID0gZnVuY3Rpb24ob24pCgkJCQlhdXRvT24gPSBvbgoJCQkJaWYgb24gdGhlbgoJCQkJCXRhc2suc3Bhd24oZnVuY3Rpb24o" ..
+"KQoJCQkJCQl3aGlsZSBhdXRvT24gZG8KCQkJCQkJCWZpcmVBdFNlbGVjdGVkKCkKCQkJCQkJCXRhc2sud2FpdCgxKQoJCQkJCQllbmQKCQkJCQllbmQpCgkJ" ..
+"CQllbmQKCQkJZW5kLAoJCX0pCgllbmQpCmVuZAoKLS0g4pGpIFNldHRpbmdz44K/44OW44Gr44CBTWVudeOCkumWi+OBj+OCreODvOOCkuS9nOOCiwpsb2Nh" ..
+"bCBTZXR0aW5nc0JveCA9IFNldHRpbmdzVGFiOkFkZExlZnRHcm91cGJveCgiTWVudSIsICJzZXR0aW5ncyIpClNldHRpbmdzQm94OkFkZExhYmVsKHsgVGV4" ..
+"dCA9ICJUaGlzIGlzIEdhbGF4eSIsIERvZXNXcmFwID0gdHJ1ZSB9KQpTZXR0aW5nc0JveDpBZGRMYWJlbCh7IFRleHQgPSAiUGxlYXNlIHVzZSBpdCBhIGxv" ..
+"dCBpZiB5b3UgbGlrZSEiLCBEb2VzV3JhcCA9IHRydWUgfSkKU2V0dGluZ3NCb3g6QWRkRGl2aWRlcigpClNldHRpbmdzQm94OkFkZExhYmVsKCJNZW51IEtl" ..
+"eSIpOkFkZEtleVBpY2tlcigiTWVudUtleWJpbmQiLCB7CglEZWZhdWx0ID0gIlJpZ2h0U2hpZnQiLAoJTm9VSSA9IHRydWUsCglUZXh0ID0gIk1lbnUgS2V5" ..
+"IiwKfSkKTGlicmFyeS5Ub2dnbGVLZXliaW5kID0gT3B0aW9ucy5NZW51S2V5YmluZAoKLS0gTm90aWNl44KS5Ye644GZCkxpYnJhcnk6Tm90aWZ5KHsKCVRp" ..
+"dGxlID0gIkdhbGF4eSIsCglEZXNjcmlwdGlvbiA9ICJUaGFuayB5b3UhIiwKCVRpbWUgPSA0LAp9KQoK"
+local _b = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+local _t = {}
+for i = 1, #_b do _t[_b:sub(i, i)] = i - 1 end
+local _o = {}
+local _acc, _bits = 0, 0
+for i = 1, #_d do
+    local c = _d:sub(i, i)
+    if c ~= "=" and _t[c] ~= nil then
+        _acc = _acc * 64 + _t[c]
+        _bits = _bits + 6
+        if _bits >= 8 then
+            _bits = _bits - 8
+            local byte = math.floor(_acc / (2 ^ _bits)) % 256
+            _o[#_o + 1] = string.char(byte)
+            _acc = _acc % (2 ^ _bits)
+        end
+    end
+end
+loadstring(table.concat(_o))()
