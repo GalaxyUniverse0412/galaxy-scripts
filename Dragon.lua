@@ -22,13 +22,21 @@ local function spawnBoard(cf)
 	if folder then
 		for _, v in ipairs(folder:GetChildren()) do
 			if not before[v] then
-				for _, p in ipairs(v:GetDescendants()) do
-					if p:IsA("BasePart") then
-						p.Anchored = true
-						p.CanCollide = true
+				task.spawn(function()
+					for _ = 1, 60 do
+						for _, part in ipairs(v:GetDescendants()) do
+							if part:IsA("BasePart") then
+								pcall(function() ReplicatedStorage.GrabEvents.SetNetworkOwner:FireServer(part) end)
+								part.Anchored = true
+								part.CanCollide = false
+								part.AssemblyLinearVelocity = Vector3.zero
+								part.AssemblyAngularVelocity = Vector3.zero
+							end
+						end
+						if v:IsA("Model") then v:PivotTo(cf) end
+						task.wait(0.05)
 					end
-				end
-				if v:IsA("Model") then v:PivotTo(cf) end
+				end)
 				return v
 			end
 		end
@@ -55,10 +63,10 @@ Box:AddButton("ドラゴンを作る", function()
 	local char = lp.Character
 	local hrp = char and char:FindFirstChild("HumanoidRootPart")
 	if not hrp then return end
-	local base = hrp.CFrame * CFrame.new(0, 2, -25)
+	local base = hrp.CFrame * CFrame.new(0, 6, -40)
 	task.spawn(function()
 		for _, pt in ipairs(shape) do
-			spawnBoard(base * CFrame.new(pt[1] * 2, pt[2] * 2, 0) * CFrame.Angles(math.rad(90), 0, 0))
+			spawnBoard(base * CFrame.new(pt[1] * 4, pt[2] * 4, 0) * CFrame.Angles(math.rad(90), 0, 0))
 		end
 		Library:Notify("できた！", "板ドラゴン完成🐉", 3)
 	end)
